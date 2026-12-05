@@ -10,6 +10,7 @@ ENV_FILE=/etc/arkiva/api.env
 cd "$APP_DIR"
 
 echo "→ Instalimi i paketave"
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 corepack enable >/dev/null 2>&1 || true
 pnpm install --frozen-lockfile
 
