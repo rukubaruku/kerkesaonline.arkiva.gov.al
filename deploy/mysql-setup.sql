@@ -1,17 +1,17 @@
--- Ekzekutohet në serverin e databazës, brenda kontejnerit MySQL:
---   podman exec -i mysql mysql -uroot -p < mysql-setup.sql
--- Zëvendësoni FJALEKALIMI_I_FORTE para ekzekutimit.
+-- Databaza e Kërkesave Online, me përdoruesin ekzistues arkiva_katalogu.
+-- Ekzekutohet në serverin e databazës:  podman exec -it mysql mysql -uroot -p
+--
+-- 1) Shikoni nga cilat host-e lejohet përdoruesi (zakonisht '%'):
+SELECT user, host FROM mysql.user WHERE user = 'arkiva_katalogu';
 
-CREATE DATABASE IF NOT EXISTS arkiva_online
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
+-- 2) Krijoni databazën:
+CREATE DATABASE IF NOT EXISTS kerkesa_online CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- '%' sepse me Podman (rootless) MySQL shpesh nuk e sheh IP-në reale të klientit.
--- Aksesi kufizohet te firewall-i: porta 3306 hapet vetëm për serverin e aplikacioneve.
-CREATE USER IF NOT EXISTS 'arkiva'@'%' IDENTIFIED BY 'FJALEKALIMI_I_FORTE';
-
--- Të drejta vetëm mbi këtë databazë. CREATE/ALTER/DROP/INDEX/REFERENCES duhen për migrimet.
+-- 3) Jepni të drejta vetëm mbi këtë databazë. Zëvendësoni % me host-in nga hapi 1
+--    (nëse ka disa rreshta, përsëriteni për secilin). CREATE/ALTER/DROP/INDEX/REFERENCES duhen për migrimet.
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
-  ON arkiva_online.* TO 'arkiva'@'%';
-
+  ON kerkesa_online.* TO 'arkiva_katalogu'@'%';
 FLUSH PRIVILEGES;
+
+-- 4) Kontrolli: duhet të shfaqet rreshti për kerkesa_online
+SHOW GRANTS FOR 'arkiva_katalogu'@'%';

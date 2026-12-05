@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Ndërton dhe publikon versionin e ri. Ekzekutohet në serverin e aplikacioneve:
-#   sudo /opt/arkiva-online/deploy/deploy.sh
+#   sudo /opt/kerkesaonline/deploy/deploy.sh
 set -euo pipefail
 
-APP_DIR=/opt/arkiva-online
-WEB_DIR=/var/www/arkiva-online
-ENV_FILE=/etc/arkiva/api.env
+# Node 22 i këtij projekti (install-node.sh), jo Node-i i sistemit
+NODE_DIR=/opt/node-22
+export PATH="$NODE_DIR/bin:$PATH"
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+[ -x "$NODE_DIR/bin/node" ] || { echo "Mungon $NODE_DIR. Ekzekutoni më parë deploy/install-node.sh" >&2; exit 1; }
+
+APP_DIR=/opt/kerkesaonline
+WEB_DIR=/var/www/kerkesaonline
+ENV_FILE=/etc/kerkesaonline/api.env
 
 cd "$APP_DIR"
 
 echo "→ Instalimi i paketave"
-export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-corepack enable >/dev/null 2>&1 || true
 pnpm install --frozen-lockfile
 
 echo "→ Ndërtimi"
@@ -23,11 +27,14 @@ export DATABASE_URL
 pnpm --filter @arkiva/api exec prisma migrate deploy
 
 echo "→ Publikimi i portalit"
-mkdir -p "$WEB_DIR"
-rsync -a --delete apps/portal/dist/ "$WEB_DIR/"
+# Kopjohet në një dosje të re dhe zëvendësohet menjëherë, që vizitorët të mos shohin gjysmë versioni
+rm -rf "$WEB_DIR.new" && cp -a apps/portal/dist "$WEB_DIR.new"
+chmod -R a+rX "$WEB_DIR.new"
+[ -d "$WEB_DIR" ] && mv "$WEB_DIR" "$WEB_DIR.old"
+mv "$WEB_DIR.new" "$WEB_DIR" && rm -rf "$WEB_DIR.old"
 
 echo "→ Rinisja e API-t"
-systemctl restart arkiva-api
+systemctl restart kerkesaonline-api
 
 for i in $(seq 1 20); do
   if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
@@ -37,5 +44,5 @@ for i in $(seq 1 20); do
   sleep 1
 done
 
-echo "✗ API-ja nuk u përgjigj. Shikoni: journalctl -u arkiva-api -n 50" >&2
+echo "✗ API-ja nuk u përgjigj. Shikoni: journalctl -u kerkesaonline-api -n 50" >&2
 exit 1

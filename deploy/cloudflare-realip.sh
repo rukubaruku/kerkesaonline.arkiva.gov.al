@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Krijon /etc/nginx/snippets/cloudflare-realip.conf me IP-të aktuale të Cloudflare.
+# Krijon /etc/nginx/snippets/kerkesaonline-cloudflare-realip.conf me IP-të aktuale të Cloudflare.
 # Me to, Nginx dhe API-ja shohin IP-në reale të qytetarit edhe kur proxy i Cloudflare
 # (reja portokalli) është aktiv. Pa proxy, ky konfigurim nuk ndikon në asgjë.
-#   sudo /opt/arkiva-online/deploy/cloudflare-realip.sh
+#   sudo /opt/kerkesaonline/deploy/cloudflare-realip.sh
 set -euo pipefail
 
-OUT=/etc/nginx/snippets/cloudflare-realip.conf
+OUT=/etc/nginx/snippets/kerkesaonline-cloudflare-realip.conf
 TMP=$(mktemp)
 
 v4=$(curl -fsS --max-time 20 https://www.cloudflare.com/ips-v4)
