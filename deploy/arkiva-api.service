@@ -1,0 +1,29 @@
+# /etc/systemd/system/arkiva-api.service
+[Unit]
+Description=Arkiva Online API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arkiva
+Group=arkiva
+WorkingDirectory=/opt/arkiva-online/apps/api
+EnvironmentFile=/etc/arkiva/api.env
+ExecStart=/usr/bin/node dist/main.js
+Restart=always
+RestartSec=5
+
+# Kufizime sigurie: shërbimi nuk mund të ndryshojë kodin apo sistemin,
+# shkruan vetëm te dosja e dokumenteve.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/arkiva
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

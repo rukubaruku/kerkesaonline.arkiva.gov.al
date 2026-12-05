@@ -1,0 +1,645 @@
+// Modeli i të dhënave – Sistemi i kërkesave online (biografike dhe pronësore)
+// MySQL 8 + Prisma
+// Shënim: MySQL nuk ka lista vlerash në një kolonë; ato ruhen si JSON (vlerat kontrollohen në aplikacion).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── Enumet ───────────────────────────────
+
+enum StaffRole {
+  ADMIN // Administrator
+  PRANUES // Punonjës pranues
+  KERKIM // Punonjës kërkimi
+  NENSHKRUES // Nënshkrues / përgjegjës
+}
+
+enum IdStatus {
+  E_PAVERIFIKUAR
+  NE_PERPUNIM
+  E_VERIFIKUAR
+  PER_KONTROLL_MANUAL
+  REFUZUAR
+}
+
+enum IdCheckResult {
+  PERPUTHET
+  NUK_PERPUTHET
+  NUK_LEXOHET
+}
+
+enum CodePurpose {
+  REGJISTRIM
+  RIKUPERIM_FJALEKALIMI
+}
+
+enum ServiceType {
+  BIOGRAFIKE
+  PRONESORE
+}
+
+enum Priority {
+  NORMAL
+  PERSHPEJTUAR
+}
+
+enum RequestStatus {
+  DRAFT
+  PRET_PAGESEN
+  NE_VERIFIKIM
+  PER_PLOTESIM
+  REFUZUAR
+  NE_KERKIM
+  PRET_FOTOKOPJET
+  NE_NENSHKRIM
+  PERFUNDUAR
+  RISHIKIM
+}
+
+enum ApplicantRole {
+  KERKUES // mbajtësi i llogarisë është vetë kërkuesi
+  I_AUTORIZUAR // mbajtësi i llogarisë aplikon me prokurë
+}
+
+enum Relation {
+  VETE_PERSONI
+  PRIND
+  GJYSH
+  STERGJYSH
+  KATRAGJYSH
+  TRASHEGIMTAR_TJETER // vetëm pronësore
+  INSTITUCION // vetëm pronësore: institucion shtetëror
+}
+
+enum PersonalDocType {
+  PAGEZIM
+  MARTESE
+  VDEKJE
+  NDRYSHIM_EMRI
+  NDARJE_TRUNGU
+  ADOPTIM_KUJDESTARI
+  E_DREJTE_BANIMI
+}
+
+enum SchoolLevel {
+  CIKLI_FILLOR
+  I_MESEM
+  I_LARTE
+}
+
+enum SchoolMode {
+  ME_SHKEPUTJE
+  PA_SHKEPUTJE
+}
+
+enum PersecutionType {
+  BURGIM
+  DENIM
+  KULAK
+  FALJE
+}
+
+enum VeteranType {
+  MEDALJE_TITUJ_DEKORATA
+  DESHMOR_DENUAR_PARTIZAN_VETERAN
+}
+
+enum PropertyPeriod {
+  PARA_1912
+  NGA_1912_DERI_1945
+  PAS_1945
+}
+
+enum PropertyDocType {
+  LEJE_NDERTIMI
+  SHPRONESIM_SHTETEZIM
+  AKT_NOTERIAL
+  PRIVATIZIM
+  KREDI
+}
+
+enum PreviousIndications {
+  TE_GJITHA
+  ASNJE
+  DISA
+}
+
+enum DocumentType {
+  KARTE_ID_PARA
+  KARTE_ID_MBRAPA
+  TRUNG_FAMILJAR
+  AKT_TRASHEGIMIE
+  KONTRATE
+  VENDIM_GJYKATE
+  AKT_INSTITUCIONI
+  PROKURE
+  NDRYSHIM_GJENERALITETESH
+  MANDAT_PAGESE
+  FLETE_SHTESE
+  PERGJIGJE_DRAFT
+  PERGJIGJE_E_VULOSUR
+}
+
+enum ScanStatus {
+  NE_PRITJE
+  I_PASTER
+  I_INFEKTUAR
+}
+
+enum InvoiceType {
+  TARIFE
+  FOTOKOPJE
+  DIFERENCE
+}
+
+enum InvoiceStatus {
+  E_PAPAGUAR
+  MANDAT_I_NGARKUAR
+  E_KONFIRMUAR
+  E_REFUZUAR
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  NE_PRITJE
+  DERGUAR
+  DESHTOI
+}
+
+enum ActorType {
+  QYTETAR
+  PUNONJES
+  SISTEM
+}
+
+// ─────────────────────────── Qytetari dhe identiteti ───────────────────────────
+
+model Citizen {
+  id              String    @id @default(uuid()) @db.Char(36)
+  email           String    @unique
+  emailVerifiedAt DateTime?
+  passwordHash    String
+  firstName       String
+  fatherName      String
+  lastName        String
+  phone           String
+  address         String?
+
+  // Karta e identitetit, e plotësuar pas verifikimit
+  nid              String?   @unique
+  idDocumentNumber String?
+  idExpiresOn      DateTime? @db.Date
+  idStatus         IdStatus  @default(E_PAVERIFIKUAR)
+  idVerifiedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  emailCodes      EmailCode[]
+  idVerifications IdVerification[]
+  requests        Request[]
+  documents       Document[]
+  notifications   Notification[]
+}
+
+model EmailCode {
+  id        String      @id @default(uuid()) @db.Char(36)
+  citizenId String      @db.Char(36)
+  citizen   Citizen     @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+  purpose   CodePurpose
+  codeHash  String
+  attempts  Int         @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime    @default(now())
+
+  @@index([citizenId, purpose])
+}
+
+// Çdo përpjekje për verifikimin e kartës: çfarë shkroi qytetari dhe çfarë lexoi sistemi
+model IdVerification {
+  id        String  @id @default(uuid()) @db.Char(36)
+  citizenId String  @db.Char(36)
+  citizen   Citizen @relation(fields: [citizenId], references: [id], onDelete: Cascade)
+
+  frontDocumentId String?   @unique @db.Char(36)
+  frontDocument   Document? @relation("IdFront", fields: [frontDocumentId], references: [id])
+  backDocumentId  String?   @unique @db.Char(36)
+  backDocument    Document? @relation("IdBack", fields: [backDocumentId], references: [id])
+
+  // Të shkruara nga qytetari
+  typedDocumentNumber String
+  typedNid            String
+
+  // Të lexuara nga MRZ
+  mrzRaw            String?   @db.VarChar(100)
+  mrzDocumentNumber String?
+  mrzNid            String?
+  mrzFirstName      String?
+  mrzLastName       String?
+  mrzBirthDate      DateTime? @db.Date
+  mrzExpiresOn      DateTime? @db.Date
+  checkDigitsValid  Boolean?
+  mismatchedFields  Json? // IdField[]
+
+  result      IdCheckResult?
+  processedAt DateTime?
+
+  // Kontrolli manual, kur sistemi nuk e lexon kartën
+  reviewedById String?   @db.Char(36)
+  reviewedBy   Staff?    @relation(fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+  approved     Boolean?
+  reviewNote   String? @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([citizenId])
+  @@index([result])
+}
+
+// ─────────────────────────────── Punonjësit ───────────────────────────────
+
+model Staff {
+  id           String      @id @default(uuid()) @db.Char(36)
+  email        String      @unique
+  passwordHash String
+  totpSecret   String? // i enkriptuar
+  firstName    String
+  lastName     String
+  roles        Json // StaffRole[]
+  active       Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  idReviews         IdVerification[]
+  assignedRequests  Request[]        @relation("AssignedSearcher")
+  confirmedInvoices Invoice[]
+  approvedResponses Response[]
+  statusChanges     StatusHistory[]
+  notes             RequestNote[]
+  uploadedDocuments Document[]
+}
+
+// ─────────────────────────────── Kërkesa ───────────────────────────────
+
+model Request {
+  id          String        @id @default(uuid()) @db.Char(36)
+  code        String?       @unique // p.sh. B-2026-000123, caktohet në dërgim
+  citizenId   String        @db.Char(36)
+  citizen     Citizen       @relation(fields: [citizenId], references: [id])
+  serviceType ServiceType
+  priority    Priority
+  status      RequestStatus @default(DRAFT)
+
+  // Seksioni I: kërkuesi (kur llogaria është e të autorizuarit, plotësohet këtu)
+  applicantRole       ApplicantRole
+  applicantFirstName  String
+  applicantFatherName String
+  applicantLastName   String
+  applicantPhone      String?
+  applicantAddress    String?
+
+  // Personi për të cilin kërkohen të dhëna / pronari
+  subjectFirstName  String
+  subjectFatherName String?
+  subjectLastName   String
+  hasNameChange     Boolean @default(false)
+
+  // Seksioni II: lidhja
+  relation Relation
+
+  // Afatet dhe datat kryesore
+  submittedAt        DateTime?
+  paymentConfirmedAt DateTime? // afati fillon këtu
+  deadlineAt         DateTime?
+  completedAt        DateTime?
+  reviewRequestedAt  DateTime?
+  reviewReason       String? @db.Text
+  rejectionReason    String? @db.Text
+
+  // Kërkimi
+  assignedSearcherId String? @db.Char(36)
+  assignedSearcher   Staff?  @relation("AssignedSearcher", fields: [assignedSearcherId], references: [id])
+  pagesFound         Int?
+
+  acceptedRules Boolean  @default(false) // "Kam lexuar rregullat..."
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  biographic    BiographicDetails?
+  property      PropertyDetails?
+  documents     Document[]
+  invoices      Invoice[]
+  responses     Response[]
+  statusHistory StatusHistory[]
+  notes         RequestNote[]
+  notifications Notification[]
+
+  @@index([status, deadlineAt])
+  @@index([citizenId])
+  @@index([assignedSearcherId])
+}
+
+// Seksioni III i formularit biografik
+model BiographicDetails {
+  requestId String  @id @db.Char(36)
+  request   Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  county        String? // Qarku
+  cityOrVillage String? // Qyteti/Fshati
+
+  // 1. Dokumente personale
+  personalDocs       Json? // PersonalDocType[]
+  personalDocsPeriod String?
+
+  // 2. Dokumenta shkollore
+  schoolLevels    Json? // SchoolLevel[]
+  schoolMode      SchoolMode?
+  schoolName      String?
+  schoolBranch    String?
+  schoolPeriod    String?
+  registryNumber  String? // Amza Nr.
+  studyRightGrant Boolean       @default(false)
+
+  // 3. Emërim / Largim / Pushim (maksimum 5 vjet kur data nuk dihet)
+  appointmentDismissal Boolean   @default(false)
+  appointmentDate      DateTime? @db.Date
+  appointmentFromYear  Int?
+  appointmentToYear    Int?
+
+  // 4. Ish të përndjekur politikë
+  persecution       Json? // PersecutionType[]
+  persecutionPeriod String?
+
+  // 5. Veteranë
+  veteran Json? // VeteranType[]
+
+  // 6. Shënime specifike
+  notes String? @db.Text
+
+  workPeriods WorkPeriod[]
+}
+
+// 3. Vite pune: rreshta të shtueshëm
+model WorkPeriod {
+  id          String            @id @default(uuid()) @db.Char(36)
+  requestId   String            @db.Char(36)
+  details     BiographicDetails @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
+  institution String
+  fromYear    Int
+  toYear      Int?
+  sortOrder   Int               @default(0)
+}
+
+// Seksioni III i formularit pronësor
+model PropertyDetails {
+  requestId String  @id @db.Char(36)
+  request   Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  county      String
+  cityQuarter String // Qyteti dhe/ose lagjja/fshati
+
+  period         PropertyPeriod
+  periodFromYear Int? // vetëm PAS_1945, interval maksimal 5 vjet
+  periodToYear   Int?
+
+  docTypes Json? // PropertyDocType[]
+  other    String? @db.Text
+
+  // Kërkesë e mëparshme në AQSH
+  hadPreviousRequest  Boolean              @default(false)
+  previousProtNumber  String?
+  previousDate        DateTime?            @db.Date
+  previousIndications PreviousIndications?
+
+  indications ArchiveIndication[]
+}
+
+// Indikacionet F., V., D., fl. nga kërkesa e mëparshme
+model ArchiveIndication {
+  id        String          @id @default(uuid()) @db.Char(36)
+  requestId String          @db.Char(36)
+  details   PropertyDetails @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
+  fond      String // F.
+  year      String // V.
+  file      String // D.
+  sheet     String // fl.
+  sortOrder Int             @default(0)
+}
+
+// ─────────────────────────────── Dokumentet ───────────────────────────────
+
+model Document {
+  id           String       @id @default(uuid()) @db.Char(36)
+  type         DocumentType
+  storageKey   String       @unique // çelësi në MinIO
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  scanStatus   ScanStatus   @default(NE_PRITJE)
+
+  citizenId String?  @db.Char(36)
+  citizen   Citizen? @relation(fields: [citizenId], references: [id])
+  requestId String?  @db.Char(36)
+  request   Request? @relation(fields: [requestId], references: [id])
+
+  uploadedByStaffId String? @db.Char(36)
+  uploadedByStaff   Staff?  @relation(fields: [uploadedByStaffId], references: [id])
+
+  createdAt   DateTime  @default(now())
+  deleteAfter DateTime? // sipas afatit të ruajtjes
+  deletedAt   DateTime?
+
+  idFrontOf        IdVerification? @relation("IdFront")
+  idBackOf         IdVerification? @relation("IdBack")
+  paymentSlipOf    Invoice?        @relation("PaymentSlip")
+  invoicePdfOf     Invoice?        @relation("InvoicePdf")
+  draftResponseOf  Response?       @relation("DraftResponse")
+  sealedResponseOf Response?       @relation("SealedResponse")
+
+  @@index([requestId, type])
+  @@index([deleteAfter])
+}
+
+// ─────────────────────────────── Pagesat ───────────────────────────────
+
+model Invoice {
+  id            String        @id @default(uuid()) @db.Char(36)
+  requestId     String        @db.Char(36)
+  request       Request       @relation(fields: [requestId], references: [id])
+  type          InvoiceType
+  referenceCode String        @unique // shënohet në përshkrimin e pagesës
+  amountLek     Int
+  pages         Int? // vetëm për fotokopjet
+  status        InvoiceStatus @default(E_PAPAGUAR)
+  issuedAt      DateTime      @default(now())
+
+  pdfDocumentId String?   @unique @db.Char(36)
+  pdfDocument   Document? @relation("InvoicePdf", fields: [pdfDocumentId], references: [id])
+
+  // Mandati i ngarkuar nga qytetari
+  paymentSlipId  String?   @unique @db.Char(36)
+  paymentSlip    Document? @relation("PaymentSlip", fields: [paymentSlipId], references: [id])
+  slipUploadedAt DateTime?
+
+  // Plotësohen nga punonjësi gjatë konfirmimit
+  bankName          String?
+  bankTransactionNr String?
+  payerName         String?
+  paidAmountLek     Int?
+  confirmedById     String?   @db.Char(36)
+  confirmedBy       Staff?    @relation(fields: [confirmedById], references: [id])
+  confirmedAt       DateTime?
+  rejectionNote     String? @db.Text
+
+  // Kontrolli periodik me ekstraktin bankar
+  reconciledAt DateTime?
+
+  // I njëjti mandat nuk pranohet dy herë
+  @@unique([bankName, bankTransactionNr])
+  @@index([status])
+}
+
+// ─────────────────────────────── Përgjigjja ───────────────────────────────
+
+model Response {
+  id        String  @id @default(uuid()) @db.Char(36)
+  requestId String  @db.Char(36)
+  request   Request @relation(fields: [requestId], references: [id])
+  version   Int     @default(1) // 2, 3... pas rishikimit
+
+  draftDocumentId  String?   @unique @db.Char(36)
+  draftDocument    Document? @relation("DraftResponse", fields: [draftDocumentId], references: [id])
+  sealedDocumentId String?   @unique @db.Char(36)
+  sealedDocument   Document? @relation("SealedResponse", fields: [sealedDocumentId], references: [id])
+
+  approvedById   String?   @db.Char(36)
+  approvedBy     Staff?    @relation(fields: [approvedById], references: [id])
+  approvedAt     DateTime?
+  akshiReference String? // identifikuesi nga sistemi i vulës së AKSHI-t
+  sealedAt       DateTime?
+  publishedAt    DateTime?
+
+  @@unique([requestId, version])
+}
+
+// ─────────────────────────── Historiku dhe shënimet ───────────────────────────
+
+model StatusHistory {
+  id               String         @id @default(uuid()) @db.Char(36)
+  requestId        String         @db.Char(36)
+  request          Request        @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromStatus       RequestStatus?
+  toStatus         RequestStatus
+  messageToCitizen String? @db.Text // p.sh. çfarë mungon kur kthehet për plotësim
+  changedById      String?        @db.Char(36)
+  changedBy        Staff?         @relation(fields: [changedById], references: [id])
+  changedByActor   ActorType
+  createdAt        DateTime       @default(now())
+
+  @@index([requestId, createdAt])
+}
+
+model RequestNote {
+  id        String   @id @default(uuid()) @db.Char(36)
+  requestId String   @db.Char(36)
+  request   Request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  staffId   String   @db.Char(36)
+  staff     Staff    @relation(fields: [staffId], references: [id])
+  text      String @db.Text
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String              @id @default(uuid()) @db.Char(36)
+  citizenId String              @db.Char(36)
+  citizen   Citizen             @relation(fields: [citizenId], references: [id])
+  requestId String?             @db.Char(36)
+  request   Request?            @relation(fields: [requestId], references: [id])
+  channel   NotificationChannel
+  template  String
+  recipient String
+  status    NotificationStatus  @default(NE_PRITJE)
+  attempts  Int                 @default(0)
+  sentAt    DateTime?
+  error     String? @db.Text
+  createdAt DateTime            @default(now())
+
+  @@index([status])
+}
+
+// Regjistri i veprimeve: kush hapi, ndryshoi ose miratoi çfarë
+model AuditLog {
+  id         BigInt    @id @default(autoincrement())
+  actorType  ActorType
+  actorId    String?   @db.Char(36)
+  action     String // p.sh. DOCUMENT_VIEWED, INVOICE_CONFIRMED
+  entityType String
+  entityId   String
+  ip         String?
+  metadata   Json?
+  createdAt  DateTime  @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+}
+
+// ─────────────────────────────── Konfigurimi ───────────────────────────────
+
+// Tarifat dhe afatet, të ndryshueshme pa ndryshuar kodin
+model FeeConfig {
+  id               String      @id @default(uuid()) @db.Char(36)
+  serviceType      ServiceType
+  priority         Priority
+  amountLek        Int
+  copyPriceLek     Int // për fletë
+  deadlineWorkDays Int? // p.sh. 23, 5, 3
+  deadlineHours    Int? // p.sh. 24 për dokumentet shkollore të përshpejtuara
+  validFrom        DateTime    @db.Date
+  validTo          DateTime?   @db.Date
+
+  @@index([serviceType, priority, validFrom])
+}
+
+// Festat zyrtare, për llogaritjen e ditëve të punës
+model Holiday {
+  date DateTime @id @db.Date
+  name String
+}
+
+// Afatet e ruajtjes, të vendosura nga zyra juridike
+model RetentionPolicy {
+  documentType DocumentType @id
+  retainDays   Int
+  startsFrom   String // p.sh. "MBYLLJA_E_KERKESES"
+}
+
+// Numëruesit për kodet e kërkesave dhe faturave (B-2026-000123)
+model CodeSequence {
+  prefix String // B, P, F
+  year   Int
+  last   Int    @default(0)
+
+  @@id([prefix, year])
+}
+
+// Sesionet e hyrjes (cookie arkiva.sid)
+model Session {
+  sid       String   @id @db.VarChar(128)
+  data      String   @db.Text
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

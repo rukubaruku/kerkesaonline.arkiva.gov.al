@@ -1,0 +1,30 @@
+# Shërbimet për zhvillim lokal: baza e të dhënave dhe një "kuti postare" për email-et e testit.
+# Nisja: docker compose up -d
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: arkiva_online
+      MYSQL_USER: arkiva
+      MYSQL_PASSWORD: arkiva
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      retries: 20
+
+  # Kap email-et që dërgon sistemi; shihen te http://localhost:8025
+  # Në apps/api/.env: SMTP_HOST=localhost, SMTP_PORT=1025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  mysqldata:
