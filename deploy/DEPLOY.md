@@ -19,7 +19,6 @@ Qytetari ── HTTPS ──> kerkesaonline.arkiva.gov.al   (serveri i aplikacio
 | Shërbimi i API-t | `arkiva-api` (systemd) |
 
 Në shembujt më poshtë zëvendësoni:
-- `PRONARI/arkiva-online` me llogarinë dhe emrin e repository-t në GitHub;
 - `IP_APP` me IP-në e serverit të aplikacioneve;
 - `IP_DB` me IP-në e serverit të databazës.
 
@@ -118,7 +117,7 @@ printf 'Host github.com\n  IdentityFile /root/.ssh/arkiva_deploy\n  IdentitiesOn
 Shkarkoni kodin:
 
 ```bash
-sudo git clone git@github.com:PRONARI/arkiva-online.git /opt/arkiva-online
+sudo git clone git@github.com:rukubaruku/kerkesaonline.arkiva.gov.al.git /opt/arkiva-online
 ```
 
 Herën e parë do t'ju pyesë nëse i besoni `github.com`; shkruani `yes`.
