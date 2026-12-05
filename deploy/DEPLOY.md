@@ -37,27 +37,28 @@ Lëreni me re gri derisa të merrni certifikatën (hapi 7).
 
 ## 2. Databaza (serveri i DB, si `itworks`)
 
+Fjalëkalimi i ri (vetëm shkronja dhe shifra), i gjeneruar në cilindo server:
+
+```bash
+openssl rand -hex 24
+```
+
 ```bash
 podman exec -it mysql mysql -uroot -p
 ```
 
-Ekzekutoni rreshtat e `deploy/mysql-setup.sql` një nga një:
-
-```sql
-SELECT user, host FROM mysql.user WHERE user = 'arkiva_katalogu';
-```
-
-Shënoni kolonën `host` (zakonisht `%`). Pastaj, me atë vlerë në vend të `%` nëse ndryshon:
+Me fjalëkalimin në vend të `FJALEKALIMI`:
 
 ```sql
 CREATE DATABASE IF NOT EXISTS kerkesa_online CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON kerkesa_online.* TO 'arkiva_katalogu'@'%';
+CREATE USER IF NOT EXISTS 'kerkesaonline'@'10.89.%.%' IDENTIFIED BY 'FJALEKALIMI';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON kerkesa_online.* TO 'kerkesaonline'@'10.89.%.%';
 FLUSH PRIVILEGES;
-SHOW GRANTS FOR 'arkiva_katalogu'@'%';
+SHOW GRANTS FOR 'kerkesaonline'@'10.89.%.%';
 exit
 ```
 
-Te `SHOW GRANTS` duhet të shfaqet një rresht me `kerkesa_online`.
+Host-i `10.89.%.%` është rrjeti i Podman: MySQL i sheh të gjitha lidhjet sikur vijnë prej tij. Përdoruesi ka të drejta vetëm mbi `kerkesa_online`, jo mbi databazat e aplikacioneve të tjera.
 
 ## 3. Kodi dhe Node 22 (serveri i aplikacioneve, si root)
 
@@ -125,7 +126,7 @@ openssl rand -hex 32; openssl rand -hex 32; openssl rand -base64 32
 nano /etc/kerkesaonline/api.env
 ```
 
-- `DATABASE_URL`: fjalëkalimi i `arkiva_katalogu` dhe `IP_DB`; **lëreni** `?sslaccept=accept_invalid_certs` në fund.
+- `DATABASE_URL`: fjalëkalimi i përdoruesit `kerkesaonline` dhe `IP_DB`; **lëreni** `?sslaccept=accept_invalid_certs` në fund.
 - `SESSION_SECRET`, `CODE_SECRET`: dy vlerat e para.
 - `STORAGE_KEY`: vlera e tretë. **Ruajeni edhe jashtë serverit**: pa të, dokumentet nuk hapen më.
 - `SMTP_*`, `MAIL_FROM`: email-i i institucionit (pa SMTP API-ja nuk niset).
