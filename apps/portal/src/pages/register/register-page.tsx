@@ -1,0 +1,99 @@
+import { useRef, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { Check, IdCard, Lock, Mail, Smartphone } from 'lucide-react';
+import { useMe } from '../../lib/api';
+import { StepAccount } from './step-account';
+import { StepEmail } from './step-email';
+import { StepId } from './step-id';
+import '../../styles/register.css';
+
+const steps = [
+  { title: 'Të dhënat e llogarisë', meta: 'Emri, kontakti, fjalëkalimi' },
+  { title: 'Konfirmimi i email-it', meta: 'Kod me 6 shifra' },
+  { title: 'Karta e identitetit', meta: 'Foto e të dyja anëve' },
+];
+
+export function RegisterPage() {
+  const { data: me, isLoading } = useMe();
+  const [editingAccount, setEditingAccount] = useState(false);
+  // Ridrejtojmë vetëm nëse qytetari erdhi këtu i verifikuar; ndryshe i tregojmë ekranin e suksesit
+  const arrivedVerified = useRef<boolean | null>(null);
+
+  if (isLoading) return null;
+  arrivedVerified.current ??= !!me?.emailVerified && me.idStatus === 'E_VERIFIKUAR';
+  if (arrivedVerified.current) return <Navigate to="/llogaria" replace />;
+
+  const current = !me || editingAccount ? 0 : !me.emailVerified ? 1 : me.idStatus === 'E_VERIFIKUAR' ? 3 : 2;
+
+  return (
+    <div className="page">
+      <div className="page__head">
+        <p className="eyebrow">Llogari e re</p>
+        <h1 className="page__title">Hapni llogarinë në Arkiva Online</h1>
+        <p className="page__lead">
+          Me llogarinë aplikoni për të dhëna biografike dhe pronësore nga shtëpia, paguani në çdo bankë dhe e merrni
+          përgjigjen të vulosur elektronikisht.
+        </p>
+      </div>
+
+      <div className="register">
+        <aside className="register__aside">
+          <ol className="steps" aria-label="Hapat e regjistrimit">
+            {steps.map((s, i) => {
+              const state = i < current ? 'done' : i === current ? 'current' : 'upcoming';
+              return (
+                <li key={s.title} className="step" data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
+                  <span className="step__dot" aria-hidden>
+                    {state === 'done' ? <Check size={16} strokeWidth={2.5} /> : i + 1}
+                  </span>
+                  <span className="step__bar" aria-hidden />
+                  <div>
+                    <p className="step__title">{s.title}</p>
+                    <p className="step__meta">{s.meta}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="aside-note">
+            <p className="aside-note__title">Çfarë ju duhet</p>
+            <ul className="aside-list">
+              <li>
+                <Mail size={15} aria-hidden /> Një adresë email-i
+              </li>
+              <li>
+                <Smartphone size={15} aria-hidden /> Numri i celularit
+              </li>
+              <li>
+                <IdCard size={15} aria-hidden /> Karta e identitetit
+              </li>
+            </ul>
+          </div>
+          <div className="aside-note" style={{ marginTop: 12 }}>
+            <p className="aside-note__title">
+              <Lock size={15} aria-hidden /> Të dhënat tuaja
+            </p>
+            Përdoren vetëm për kërkesat tuaja në arkiv dhe ruhen të enkriptuara.
+          </div>
+        </aside>
+
+        <section className="panel" aria-live="polite">
+          {current === 0 && (
+            <StepAccount
+              key={me?.email ?? 'new'}
+              onSaved={() => setEditingAccount(false)}
+              defaults={
+                me
+                  ? { firstName: me.firstName, fatherName: me.fatherName, lastName: me.lastName, email: me.email, phone: me.phone }
+                  : undefined
+              }
+            />
+          )}
+          {current === 1 && me && <StepEmail me={me} onChangeEmail={() => setEditingAccount(true)} />}
+          {current >= 2 && me && <StepId me={me} />}
+        </section>
+      </div>
+    </div>
+  );
+}

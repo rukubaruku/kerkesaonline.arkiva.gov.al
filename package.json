@@ -1,0 +1,11 @@
+{
+  "name": "arkiva-online",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter @arkiva/shared build && pnpm --parallel --filter @arkiva/api --filter @arkiva/portal dev",
+    "build": "pnpm --filter @arkiva/shared build && pnpm --filter @arkiva/api build && pnpm --filter @arkiva/portal build",
+    "db:migrate": "pnpm --filter @arkiva/api prisma:migrate",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
