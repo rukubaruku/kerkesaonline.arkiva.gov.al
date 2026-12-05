@@ -24,13 +24,17 @@ Në shembujt më poshtë zëvendësoni:
 
 ---
 
-## 1. DNS
+## 1. DNS në Cloudflare
 
-Domenet `.gov.al` menaxhohen zakonisht nga AKSHI ose nga administratori i domenit të institucionit. Kërkoni një regjistrim **A**: `kerkesaonline.arkiva.gov.al → IP publike e serverit të aplikacioneve`.
+Te Cloudflare → **DNS → Records** krijoni:
 
-Serveri duhet të jetë i arritshëm nga interneti në portat 80 dhe 443. Nëse para tij ka firewall të institucionit ose të AKSHI-t, kërkoni hapjen e këtyre dy portave.
+| Type | Name | Content | Proxy status |
+|---|---|---|---|
+| A | `kerkesaonline` | IP publike e serverit të aplikacioneve | **DNS only** (re gri) në fillim |
 
-Kontrolli (nga çdo kompjuter): `nslookup kerkesaonline.arkiva.gov.al` duhet të kthejë atë IP.
+Lëreni me re gri derisa të merrni certifikatën HTTPS (hapi 3.8). Pastaj mund ta ktheni në portokalli, siç tregohet aty.
+
+Serveri duhet të jetë i arritshëm nga interneti në portat 80 dhe 443.
 
 ## 2. Serveri i databazës
 
@@ -171,6 +175,12 @@ sudo cp /opt/arkiva-online/deploy/nginx/arkiva-online.conf /etc/nginx/sites-avai
 sudo ln -s /etc/nginx/sites-available/arkiva-online.conf /etc/nginx/sites-enabled/
 ```
 
+IP-të e Cloudflare, që API-ja të shohë IP-në reale të qytetarit:
+
+```bash
+sudo /opt/arkiva-online/deploy/cloudflare-realip.sh
+```
+
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```
@@ -185,13 +195,20 @@ Skripti instalon paketat, ndërton projektin, krijon tabelat në MySQL, publikon
 
 ### 3.8 HTTPS
 
+Me DNS-in ende me re gri:
+
 ```bash
 sudo certbot --nginx -d kerkesaonline.arkiva.gov.al
 ```
 
-Certbot merr certifikatën falas nga Let's Encrypt, e shton në konfigurimin e Nginx dhe e rinovon vetë. Pasi HTTPS punon, hiqni `#` para rreshtit `Strict-Transport-Security` te `/etc/nginx/snippets/arkiva-online-headers.conf`, pastaj ekzekutoni `sudo systemctl reload nginx`.
+Certbot merr certifikatën falas nga Let's Encrypt, e vendos te Nginx dhe e rinovon vetë.
 
-Nëse institucioni ka certifikatën e vet, në vend të certbot vendosni `listen 443 ssl`, `ssl_certificate` dhe `ssl_certificate_key` te konfigurimi.
+**Cloudflare proxy (rekomandohet, mbron nga sulmet).** Pasi `https://kerkesaonline.arkiva.gov.al` hapet:
+1. Cloudflare → **SSL/TLS → Overview**: zgjidhni **Full (strict)**. Mos përdorni "Flexible": me të, hyrja në llogari nuk funksionon dhe faqja mund të bjerë në cikël ridrejtimesh.
+2. Cloudflare → **DNS**: kthejeni regjistrimin në re portokalli (**Proxied**).
+3. Provoni: `sudo certbot renew --dry-run` duhet të përfundojë me sukses.
+
+Pasi gjithçka punon me HTTPS, hiqni `#` para rreshtit `Strict-Transport-Security` te `/etc/nginx/snippets/arkiva-online-headers.conf`, pastaj ekzekutoni `sudo systemctl reload nginx`.
 
 > Hyrja në llogari punon **vetëm me HTTPS**: në prodhim cookie i sesionit dërgohet vetëm në lidhje të sigurt.
 
