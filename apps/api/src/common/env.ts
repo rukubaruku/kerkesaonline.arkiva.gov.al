@@ -27,10 +27,26 @@ const schema = z.object({
   TESSDATA_DIR: z.string().default(resolve(__dirname, '../../assets/tessdata')),
 });
 
+// Databaza në një server tjetër: lidhja duhet të jetë e enkriptuar (TLS),
+// përndryshe fjalëkalimi dhe të dhënat e qytetarëve kalojnë të hapura në rrjet.
+function remoteDbWithoutTls(url: string) {
+  try {
+    const u = new URL(url);
+    const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(u.hostname);
+    return !local && !u.searchParams.has('sslaccept');
+  } catch {
+    return false;
+  }
+}
+
 const parsed = schema
   .refine((e) => e.NODE_ENV !== 'production' || !!e.SMTP_HOST, {
     path: ['SMTP_HOST'],
     message: 'në prodhim duhet SMTP; pa të kodet e konfirmimit do të shkruheshin në log',
+  })
+  .refine((e) => e.NODE_ENV !== 'production' || !remoteDbWithoutTls(e.DATABASE_URL), {
+    path: ['DATABASE_URL'],
+    message: 'databaza është në server tjetër: shtoni ?sslaccept=accept_invalid_certs që lidhja të enkriptohet',
   })
   .safeParse(process.env);
 if (!parsed.success) {
