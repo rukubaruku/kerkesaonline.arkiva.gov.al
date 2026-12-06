@@ -563,7 +563,7 @@ export interface BiographicRequestDetail extends RequestSummary {
   /** Përgjigjja e miratuar; bosh deri sa përgjegjësi i sektorit ta miratojë */
   response: { publishedAt: string; files: ResponseFile[] } | null;
   /** Kërkuesi kur aplikon vetë: të dhënat nga llogaria e verifikuar */
-  account: { firstName: string; fatherName: string; lastName: string; phone: string; idVerified: boolean };
+  account: { firstName: string; fatherName: string; lastName: string; phone: string; idVerified: boolean; idCheckRequired: boolean };
 }
 
 /* ───────────── Përmbledhja e të dhënave të kërkuara ───────────── */

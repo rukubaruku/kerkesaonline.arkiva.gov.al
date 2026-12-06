@@ -177,6 +177,8 @@ export interface StaffMe {
   lastName: string;
   roles: StaffRole[];
   pendingIdReviews: number;
+  /** A kërkohet verifikimi i kartës së qytetarit */
+  idCheck: boolean;
   unreadNotifications: number;
   /** Duhet të vendosë fjalëkalimin e vet para se të punojë */
   mustChangePassword: boolean;

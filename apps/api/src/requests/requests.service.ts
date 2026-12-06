@@ -291,7 +291,7 @@ export class RequestsService {
   async submit(citizenId: string, id: string): Promise<BiographicRequestDetail> {
     const request = await this.load(citizenId, id);
     this.assertEditable(request);
-    if (request.citizen.idStatus !== 'E_VERIFIKUAR')
+    if (env.CITIZEN_ID_CHECK === 'on' && request.citizen.idStatus !== 'E_VERIFIKUAR')
       throw new ForbiddenException({
         message: 'Kërkesa mund të dërgohet pasi të verifikohet karta e identitetit. Drafti mbetet i ruajtur.',
       });
@@ -566,6 +566,7 @@ export class RequestsService {
         lastName: r.citizen.lastName,
         phone: r.citizen.phone,
         idVerified: r.citizen.idStatus === 'E_VERIFIKUAR',
+        idCheckRequired: env.CITIZEN_ID_CHECK === 'on',
       },
     };
   }

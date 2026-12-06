@@ -207,7 +207,7 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const [done, setDone] = useState<string | null>(null);
   const s = detail.status;
   const inv = detail.invoice;
-  const idOk = detail.citizenIdVerified;
+  const idOk = !me.idCheck || detail.citizenIdVerified;
   const admin = me.roles.includes('ADMIN');
   const mine = detail.assignee?.id === me.id || admin;
   const quick = useMutation({
@@ -697,7 +697,9 @@ export function StaffRequestPage() {
                     ['Telefoni', c.phone],
                     [
                       'Karta',
-                      c.idStatus === 'E_VERIFIKUAR' ? (
+                      !me?.idCheck && c.idStatus !== 'E_VERIFIKUAR' ? (
+                        <span className="muted">Nuk kërkohet</span>
+                      ) : c.idStatus === 'E_VERIFIKUAR' ? (
                         <span className="text-ok">Verifikuar{c.idVerifiedAt && ` më ${formatDate(c.idVerifiedAt)}`}</span>
                       ) : (
                         <span className="text-warn">Pa verifikuar</span>

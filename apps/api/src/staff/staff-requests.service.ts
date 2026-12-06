@@ -334,7 +334,7 @@ export class StaffRequestsService {
     const r = await this.load(id);
     const inv = r.invoices[0];
     if (!inv || inv.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa është konfirmuar tashmë' });
-    if (r.citizen.idStatus !== 'E_VERIFIKUAR')
+    if (env.CITIZEN_ID_CHECK === 'on' && r.citizen.idStatus !== 'E_VERIFIKUAR')
       throw new ConflictException({ message: 'Karta e identitetit e qytetarit nuk është e verifikuar' });
     if (input.paidAmountLek !== undefined && input.paidAmountLek < inv.amountLek)
       throw fieldError('paidAmountLek', `Shuma e paguar është më e vogël se tarifa (${formatLek(inv.amountLek)})`);

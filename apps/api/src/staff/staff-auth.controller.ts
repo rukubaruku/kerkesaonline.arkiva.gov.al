@@ -219,7 +219,8 @@ export class StaffAuthController {
       firstName: s.firstName,
       lastName: s.lastName,
       roles: staffRoles(s),
-      pendingIdReviews: await this.prisma.citizen.count({ where: { idStatus: 'PER_KONTROLL_MANUAL' } }),
+      idCheck: env.CITIZEN_ID_CHECK === 'on',
+      pendingIdReviews: env.CITIZEN_ID_CHECK === 'off' ? 0 : await this.prisma.citizen.count({ where: { idStatus: 'PER_KONTROLL_MANUAL' } }),
       mustChangePassword: s.mustChangePassword,
       unreadNotifications: await this.prisma.staffNotification.count({ where: { staffId: s.id, readAt: null } }),
     };

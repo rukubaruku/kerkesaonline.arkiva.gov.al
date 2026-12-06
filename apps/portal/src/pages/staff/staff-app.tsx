@@ -143,7 +143,7 @@ function StaffLayout() {
               <NavLink to="/staf" end>
                 Kërkesat
               </NavLink>
-              {can(me.roles, 'payment') && (
+              {can(me.roles, 'payment') && me.idCheck && (
                 <NavLink to="/staf/karta">
                   Kartat e identitetit
                   {me.pendingIdReviews > 0 && <span className="count">{me.pendingIdReviews}</span>}

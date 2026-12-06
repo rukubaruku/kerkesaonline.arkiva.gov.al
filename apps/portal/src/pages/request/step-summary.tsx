@@ -151,7 +151,7 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
         </p>
       )}
 
-      {!a.idVerified && (
+      {a.idCheckRequired && !a.idVerified && (
         <div style={{ marginTop: 20 }}>
           <Alert tone="warn" icon={<Clock size={18} />} title="Karta juaj është ende në kontroll">
             Kërkesa mund të dërgohet sapo një punonjës të verifikojë kartën e identitetit. Gjithçka që keni plotësuar

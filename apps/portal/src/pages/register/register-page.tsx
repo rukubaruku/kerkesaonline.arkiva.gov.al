@@ -2,13 +2,13 @@ import { Loader } from '../../components/loading';
 import { useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Check, IdCard, Lock, Mail, Smartphone } from 'lucide-react';
-import { useMe } from '../../lib/api';
+import { useMe, usePublicConfig } from '../../lib/api';
 import { StepAccount } from './step-account';
 import { StepEmail } from './step-email';
 import { StepId } from './step-id';
 import '../../styles/register.css';
 
-const steps = [
+const allSteps = [
   { title: 'Të dhënat e llogarisë', meta: 'Emri, kontakti, fjalëkalimi' },
   { title: 'Konfirmimi i email-it', meta: 'Kod me 6 shifra' },
   { title: 'Karta e identitetit', meta: 'Foto e të dyja anëve' },
@@ -16,13 +16,19 @@ const steps = [
 
 export function RegisterPage() {
   const { data: me, isLoading } = useMe();
+  const config = usePublicConfig();
   const [editingAccount, setEditingAccount] = useState(false);
   // Ridrejtojmë vetëm nëse qytetari erdhi këtu i verifikuar; ndryshe i tregojmë ekranin e suksesit
   const arrivedVerified = useRef<boolean | null>(null);
 
-  if (isLoading) return <Loader />;
+  if (isLoading || config.isLoading) return <Loader />;
   arrivedVerified.current ??= !!me?.emailVerified && me.idStatus === 'E_VERIFIKUAR';
   if (arrivedVerified.current) return <Navigate to="/llogaria" replace />;
+
+  // Pa verifikim karte: regjistrimi mbaron me konfirmimin e email-it
+  const idStep = me ? me.idCheckRequired : (config.data?.idCheckRequired ?? true);
+  if (me && !editingAccount && me.emailVerified && !idStep) return <Navigate to="/llogaria" replace />;
+  const steps = idStep ? allSteps : allSteps.slice(0, 2);
 
   const current = !me || editingAccount ? 0 : !me.emailVerified ? 1 : me.idStatus === 'E_VERIFIKUAR' ? 3 : 2;
 
@@ -65,9 +71,11 @@ export function RegisterPage() {
               <li>
                 <Smartphone size={15} aria-hidden /> Numri i celularit
               </li>
-              <li>
-                <IdCard size={15} aria-hidden /> Karta e identitetit
-              </li>
+              {idStep && (
+                <li>
+                  <IdCard size={15} aria-hidden /> Karta e identitetit
+                </li>
+              )}
             </ul>
           </div>
           <div className="aside-note" style={{ marginTop: 12 }}>
@@ -83,6 +91,7 @@ export function RegisterPage() {
             <StepAccount
               key={me?.email ?? 'new'}
               onSaved={() => setEditingAccount(false)}
+              total={steps.length}
               defaults={
                 me
                   ? { firstName: me.firstName, fatherName: me.fatherName, lastName: me.lastName, email: me.email, phone: me.phone }
@@ -90,8 +99,8 @@ export function RegisterPage() {
               }
             />
           )}
-          {current === 1 && me && <StepEmail me={me} onChangeEmail={() => setEditingAccount(true)} />}
-          {current >= 2 && me && <StepId me={me} />}
+          {current === 1 && me && <StepEmail me={me} onChangeEmail={() => setEditingAccount(true)} total={steps.length} />}
+          {current >= 2 && me && idStep && <StepId me={me} />}
         </section>
       </div>
     </div>

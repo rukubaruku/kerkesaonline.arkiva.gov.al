@@ -226,6 +226,8 @@ Komandat pyesin për fjalëkalimin pa e shfaqur në ekran.
 
 Nëse serveri i email-it nuk punon dhe askush nuk hyn dot, kodi me email mund të çaktivizohet përkohësisht: shtoni `STAFF_2FA=off` në `/etc/kerkesaonline/api.env` dhe rinisni shërbimin (`systemctl restart kerkesaonline-api`). Hiqeni sapo email-i të punojë sërish.
 
+Verifikimi i kartës së identitetit të qytetarëve është aktualisht i çaktivizuar: regjistrimi kërkon vetëm konfirmimin e email-it. Kodi i verifikimit të kartës mbetet në aplikacion. Për ta rikthyer, shtoni `CITIZEN_ID_CHECK=on` në `/etc/kerkesaonline/api.env` dhe rinisni shërbimin. Qytetarët pa kartë të verifikuar do t'i kërkohet karta para se të dërgojnë kërkesën.
+
 ## Backup-i i databazës dhe i dokumenteve
 
 Çdo natë rreth orës 02:30, serveri i aplikacioneve merr një kopje të databazës nga serveri i databazës. Lidhja është me TLS dhe pa ndalur aplikacionin. Kopja kompresohet, enkriptohet (AES-256) dhe ruhet te `/var/backups/kerkesaonline`. Mbahen ditoret e 14 ditëve të fundit dhe ato të datës 1 të çdo muaji për 12 muaj.

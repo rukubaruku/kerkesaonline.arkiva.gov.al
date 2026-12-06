@@ -147,8 +147,21 @@ export interface MeResponse {
   lastName: string;
   phone: string;
   idStatus: IdStatus;
+  /** A kërkohet verifikimi i kartës së identitetit (mund të çaktivizohet nga konfigurimi) */
+  idCheckRequired: boolean;
   /** Kur mund të kërkohet një kod i ri (vetëm kur email-i nuk është konfirmuar) */
   codeResendAvailableAt: string | null;
+}
+
+export interface PublicConfig {
+  idCheckRequired: boolean;
+}
+
+/** Llogaria mund të përdoret: email-i i konfirmuar dhe, nëse kërkohet, karta e dërguar */
+export function citizenReady(me: MeResponse): boolean {
+  if (!me.emailVerified) return false;
+  if (!me.idCheckRequired) return true;
+  return me.idStatus === 'E_VERIFIKUAR' || me.idStatus === 'PER_KONTROLL_MANUAL';
 }
 
 export interface IdVerificationResponse {

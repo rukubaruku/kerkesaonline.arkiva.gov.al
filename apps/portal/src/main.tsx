@@ -21,12 +21,13 @@ import { AccountPage } from './pages/account-page';
 import { RequestPage } from './pages/request/request-page';
 import { StaffApp } from './pages/staff/staff-app';
 import { Loader, TopProgress } from './components/loading';
+import { citizenReady } from '@arkiva/shared';
 
 function Home() {
   const { data: me, isLoading } = useMe();
   if (isLoading) return <Loader />;
   if (!me) return <Navigate to="/regjistrim" replace />;
-  return <Navigate to={me.emailVerified && me.idStatus !== 'E_PAVERIFIKUAR' && me.idStatus !== 'NE_PERPUNIM' ? '/llogaria' : '/regjistrim'} replace />;
+  return <Navigate to={citizenReady(me) ? '/llogaria' : '/regjistrim'} replace />;
 }
 
 createRoot(document.getElementById('root')!).render(

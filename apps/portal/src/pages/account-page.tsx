@@ -10,7 +10,7 @@ import {
   Clock,
   Landmark,
 } from "lucide-react";
-import { formatMobile, serviceLabels } from "@arkiva/shared";
+import { citizenReady, formatMobile, serviceLabels } from "@arkiva/shared";
 import { Alert, Button } from "../components/form";
 import { ApiError, api, queryClient, useMe } from "../lib/api";
 import { StatusBadge, formatDate } from "./request/request-page";
@@ -29,10 +29,7 @@ export function AccountPage() {
   });
   if (isLoading) return <Loader />;
   if (!me) return <Navigate to="/hyrje" replace />;
-  if (
-    !me.emailVerified ||
-    (me.idStatus !== "E_VERIFIKUAR" && me.idStatus !== "PER_KONTROLL_MANUAL")
-  ) {
+  if (!citizenReady(me)) {
     return <Navigate to="/regjistrim" replace />;
   }
 
@@ -187,7 +184,7 @@ export function AccountPage() {
               <li data-ok>
                 <CheckCircle2 size={16} aria-hidden /> Email-i i konfirmuar
               </li>
-              {verified ? (
+              {!me.idCheckRequired ? null : verified ? (
                 <li data-ok>
                   <CheckCircle2 size={16} aria-hidden /> Karta e identitetit e
                   verifikuar

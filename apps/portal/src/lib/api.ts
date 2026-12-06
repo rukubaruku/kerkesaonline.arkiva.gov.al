@@ -4,6 +4,7 @@ import type {
   BiographicRequestDetail,
   IdVerificationResponse,
   MeResponse,
+  PublicConfig,
   RequestDocType,
   RequestDocument,
   RequestSummary,
@@ -48,6 +49,7 @@ export const json = (method: string, data?: unknown): RequestInit => ({
 
 export const api = {
   me: () => request<MeResponse>('/auth/me'),
+  config: () => request<PublicConfig>('/config'),
   register: (data: unknown) => request<MeResponse>('/auth/register', json('POST', data)),
   verifyEmail: (code: string) => request<MeResponse>('/auth/verify-email', json('POST', { code })),
   resendCode: () => request<MeResponse>('/auth/resend-code', json('POST')),
@@ -104,6 +106,11 @@ export const queryClient = new QueryClient({
 });
 
 /** Qytetari i identifikuar, ose null kur nuk ka sesion */
+/** Konfigurimi publik (ndryshon vetëm me rinisjen e API-së) */
+export function usePublicConfig() {
+  return useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity });
+}
+
 export function useMe() {
   return useQuery({
     queryKey: ['me'],

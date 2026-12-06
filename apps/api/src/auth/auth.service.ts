@@ -118,6 +118,7 @@ export class AuthService {
       lastName: c.lastName,
       phone: c.phone,
       idStatus: c.idStatus,
+      idCheckRequired: env.CITIZEN_ID_CHECK === 'on',
       codeResendAvailableAt: resendAt ? resendAt.toISOString() : null,
     };
   }

@@ -8,7 +8,7 @@ import { AuthModule } from './auth/auth.controller';
 import { IdVerificationModule } from './id-verification/id-verification.controller';
 import { RequestsModule } from './requests/requests.controller';
 import { StaffModule } from './staff/staff.module';
-import { HealthController } from './health.controller';
+import { HealthController, PublicConfigController } from './health.controller';
 
 @Module({
   imports: [
@@ -21,7 +21,7 @@ import { HealthController } from './health.controller';
     RequestsModule,
     StaffModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, PublicConfigController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
-import { loginSchema, type LoginInput } from '@arkiva/shared';
+import { citizenReady, loginSchema, type LoginInput } from '@arkiva/shared';
 import { Alert, Button, Field, Input, PasswordInput } from '../components/form';
 import { ApiError, api, setMe, useMe } from '../lib/api';
 
@@ -17,14 +17,14 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), mode: 'onTouched' });
 
-  if (me) return <Navigate to={me.emailVerified && me.idStatus === 'E_VERIFIKUAR' ? '/llogaria' : '/regjistrim'} replace />;
+  if (me) return <Navigate to={citizenReady(me) ? '/llogaria' : '/regjistrim'} replace />;
 
   const onSubmit = handleSubmit(async (data) => {
     setError(null);
     try {
       const m = await api.login(data);
       setMe(m);
-      navigate(m.emailVerified && m.idStatus === 'E_VERIFIKUAR' ? '/llogaria' : '/regjistrim');
+      navigate(citizenReady(m) ? '/llogaria' : '/regjistrim');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Ndodhi një gabim. Provoni përsëri.');
     }

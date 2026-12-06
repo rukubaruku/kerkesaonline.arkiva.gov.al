@@ -344,7 +344,7 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
                 Vazhdo
               </Button>
             ) : (
-              <Button type="button" onClick={submit} loading={submitting} disabled={!detail.account.idVerified}>
+              <Button type="button" onClick={submit} loading={submitting} disabled={detail.account.idCheckRequired && !detail.account.idVerified}>
                 <Send size={16} aria-hidden /> {returned ? 'Ridërgo kërkesën' : 'Dërgo kërkesën'}
               </Button>
             )}

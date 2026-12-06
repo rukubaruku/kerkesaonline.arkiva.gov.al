@@ -15,7 +15,7 @@ function useCountdown(until: string | null) {
   return until ? Math.max(0, Math.ceil((new Date(until).getTime() - now) / 1000)) : 0;
 }
 
-export function StepEmail({ me, onChangeEmail }: { me: MeResponse; onChangeEmail: () => void }) {
+export function StepEmail({ me, onChangeEmail, total }: { me: MeResponse; onChangeEmail: () => void; total: number }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
@@ -72,7 +72,7 @@ export function StepEmail({ me, onChangeEmail }: { me: MeResponse; onChangeEmail
             <h2 className="panel__title">Konfirmoni email-in</h2>
             <p className="panel__desc">Shkruani kodin me {EMAIL_CODE_LENGTH} shifra që sapo ju dërguam.</p>
           </div>
-          <span className="step-head__count">2 / 3</span>
+          <span className="step-head__count">2 / {total}</span>
         </div>
 
         <div className="sent-to">

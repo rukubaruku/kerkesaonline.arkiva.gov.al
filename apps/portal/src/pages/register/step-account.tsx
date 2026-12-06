@@ -17,7 +17,7 @@ const formatPhoneTyping = (raw: string) => {
   return [d.slice(0, 2), d.slice(2, 5), d.slice(5)].filter(Boolean).join(' ');
 };
 
-export function StepAccount({ defaults, onSaved }: { defaults?: Partial<RegisterInput>; onSaved: () => void }) {
+export function StepAccount({ defaults, onSaved, total }: { defaults?: Partial<RegisterInput>; onSaved: () => void; total: number }) {
   const privacyRef = useRef<HTMLDialogElement>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -69,7 +69,7 @@ export function StepAccount({ defaults, onSaved }: { defaults?: Partial<Register
             <h2 className="panel__title">Të dhënat e llogarisë</h2>
             <p className="panel__desc">Shkruajini ashtu siç janë në kartën e identitetit.</p>
           </div>
-          <span className="step-head__count">1 / 3</span>
+          <span className="step-head__count">1 / {total}</span>
         </div>
 
         {formError && (

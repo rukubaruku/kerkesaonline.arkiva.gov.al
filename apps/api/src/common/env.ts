@@ -25,6 +25,9 @@ const schema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   // Verifikimi me dy hapa i punonjësve (kodi me email). "off" vetëm në emergjencë, kur SMTP nuk punon.
   STAFF_2FA: z.enum(['on', 'off']).default('on'),
+  // Verifikimi i kartës së identitetit të qytetarit (foto + MRZ + kontroll manual).
+  // Përkohësisht i çaktivizuar: qytetari verifikon vetëm email-in. "on" e rikthen.
+  CITIZEN_ID_CHECK: z.enum(['on', 'off']).default('off'),
   MAIL_FROM: z.string().default('Arkiva Online <no-reply@example.al>'),
   // Fatura: përfituesi dhe llogaritë ku paguan qytetari ("Banka|IBAN;Banka tjetër|IBAN")
   INVOICE_BENEFICIARY: z.string().default('Drejtoria e Përgjithshme e Arkivave'),
