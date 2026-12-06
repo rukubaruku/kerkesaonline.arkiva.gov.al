@@ -18,6 +18,7 @@ import { ApiError, api, queryClient } from '../../lib/api';
 import { StepApplicant } from './step-applicant';
 import { StepDetails } from './step-details';
 import { StepDocuments } from './step-documents';
+import { StepProperty } from './step-property';
 import { StepSummary } from './step-summary';
 
 const STEPS: { key: BiographicStep; title: string; short: string; meta: string }[] = [
@@ -32,6 +33,16 @@ const STEP_DESC: Record<BiographicStep, string> = {
   'te-dhenat': 'Zgjidhni një ose më shumë lloje dokumentesh. Sa më shumë hollësi, aq më i shpejtë kërkimi.',
   dokumentet: 'Ngarkoni dokumentet që kërkohen sipas përgjigjeve tuaja.',
   permbledhja: 'Zgjidhni shërbimin, kontrolloni të dhënat dhe dërgojeni kërkesën.',
+};
+
+const PROPERTY_DESC: Partial<Record<BiographicStep, string>> = {
+  kerkuesi: 'Tregoni kush e bën kërkesën dhe në emër të kujt ka qenë prona.',
+  'te-dhenat': 'Vendndodhja, periudha dhe dokumentet e pronës. Sa më shumë hollësi, aq më i saktë kërkimi.',
+};
+
+const PROPERTY_META: Partial<Record<BiographicStep, string>> = {
+  kerkuesi: 'Kush aplikon dhe pronari',
+  'te-dhenat': 'Prona, periudha, dokumentet',
 };
 
 /* ───────── Ruajtja automatike ───────── */
@@ -142,7 +153,8 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
   const top = useRef<HTMLDivElement>(null);
 
   const setDocs = useCallback((fn: (d: RequestDocument[]) => RequestDocument[]) => setDocsState(fn), []);
-  const issues = biographicIssues(values, docs.map((d) => d.type));
+  const property = detail.serviceType === 'PRONESORE';
+  const issues = biographicIssues(values, docs.map((d) => d.type), detail.serviceType);
 
   // Gabimet e formatit (p.sh. viti jashtë kufijve) shfaqen menjëherë
   const formatIssues = useMemo(() => {
@@ -225,15 +237,15 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
   const current = STEPS[step];
   const returned = detail.status === 'PER_PLOTESIM';
   const props = { form, values, err, detail };
-  const amount = values.priority ? formatLek(FEES.BIOGRAFIKE[values.priority]) : null;
+  const amount = values.priority ? formatLek(FEES[detail.serviceType][values.priority]) : null;
 
   return (
     <div className="page" ref={top} style={{ scrollMarginTop: 16 }}>
       <div className="page__head page__head--row">
         <div>
-          <p className="eyebrow">{returned ? `Kërkesa ${detail.code} · për plotësim` : 'Kërkesë për të dhëna biografike'}</p>
+          <p className="eyebrow">{returned ? `Kërkesa ${detail.code} · për plotësim` : `Kërkesë për të dhëna ${property ? 'pronësore' : 'biografike'}`}</p>
           <h1 className="page__title">{current.title}</h1>
-          <p className="page__lead">{STEP_DESC[current.key]}</p>
+          <p className="page__lead">{(property && PROPERTY_DESC[current.key]) || STEP_DESC[current.key]}</p>
         </div>
       </div>
 
@@ -265,7 +277,7 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
                         <span className="hide-sm">{s.title}</span>
                         <span className="show-sm">{s.short}</span>
                       </span>
-                      <span className="step__meta">{s.meta}</span>
+                      <span className="step__meta">{(property && PROPERTY_META[s.key]) || s.meta}</span>
                     </span>
                   </button>
                 </li>
@@ -304,7 +316,7 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
 
             <form onSubmit={(e) => e.preventDefault()} noValidate key={current.key} className="enter">
               {current.key === 'kerkuesi' && <StepApplicant {...props} />}
-              {current.key === 'te-dhenat' && <StepDetails {...props} />}
+              {current.key === 'te-dhenat' && (property ? <StepProperty {...props} /> : <StepDetails {...props} />)}
               {current.key === 'dokumentet' && <StepDocuments {...props} docs={docs} setDocs={setDocs} />}
               {current.key === 'permbledhja' && <StepSummary {...props} docs={docs} setDocs={setDocs} goTo={goTo} />}
             </form>

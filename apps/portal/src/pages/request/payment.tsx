@@ -145,7 +145,7 @@ export function PaymentSteps({ detail: d }: { detail: BiographicRequestDetail })
           <div>
             <p className="next-steps__title">Punonjësi konfirmon pagesën</p>
             <p className="next-steps__desc">
-              Nga ky moment fillon afati i përgjigjes: {f.priority && deadlineText('BIOGRAFIKE', f.priority, onlySchool(f))}.
+              Nga ky moment fillon afati i përgjigjes: {f.priority && deadlineText(d.serviceType, f.priority, d.serviceType === 'BIOGRAFIKE' && onlySchool(f))}.
             </p>
           </div>
         </li>

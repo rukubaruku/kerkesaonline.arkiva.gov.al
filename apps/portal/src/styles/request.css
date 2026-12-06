@@ -169,8 +169,13 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.choices[data-cols='3'] .choices__grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 @media (max-width: 640px) {
-  .choices[data-cols='2'] .choices__grid {
+  .choices[data-cols='2'] .choices__grid,
+  .choices[data-cols='3'] .choices__grid {
     grid-template-columns: 1fr;
   }
 }
@@ -525,6 +530,10 @@
   gap: 12px;
 }
 
+.row__grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .row__del {
   margin-top: 32px;
 }
@@ -541,7 +550,7 @@
   .row__grid {
     grid-template-columns: 1fr 1fr;
   }
-  .row__grid > :first-child {
+  .row__grid:not(.row__grid--4) > :first-child {
     grid-column: 1 / -1;
   }
 }

@@ -19,13 +19,13 @@ import { fieldError } from '../common/http';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { requestToForm } from '../requests/requests.service';
+import { FORM_INCLUDE, requestToForm } from '../requests/requests.service';
 import { staffName } from './staff-http';
 import { renderDossier, type DossierAttachment } from './dossier-pdf';
 import { deadlineFrom, holidaySet } from './work-days';
 
 const DETAIL_INCLUDE = {
-  biographic: { include: { workPeriods: { orderBy: { sortOrder: 'asc' } } } },
+  ...FORM_INCLUDE,
   documents: { where: { deletedAt: null, type: { not: 'MANDAT_PAGESE' } }, orderBy: { createdAt: 'asc' } },
   invoices: {
     where: { type: 'TARIFE' },
@@ -220,8 +220,6 @@ export class StaffRequestsService {
   /** Dosja PDF: formulari i plotësuar, rregullat, lista e pranimit dhe dokumentet e qytetarit */
   async dossier(staff: Staff, id: string, ip?: string) {
     const r = await this.load(id);
-    if (r.serviceType !== 'BIOGRAFIKE')
-      throw new ConflictException({ message: 'Dosja për kërkesat pronësore vjen bashkë me formularin pronësor' });
     const inv = r.invoices[0];
     if (!r.paymentConfirmedAt || !inv || inv.status !== 'E_KONFIRMUAR')
       throw new ConflictException({ message: 'Dosja krijohet pasi të konfirmohet pagesa' });
@@ -251,6 +249,7 @@ export class StaffRequestsService {
 
     const form = requestToForm(r);
     const pdf = await renderDossier({
+      service: r.serviceType,
       code: r.code ?? r.id,
       priority: r.priority as Priority,
       submittedAt: r.submittedAt ?? r.createdAt,

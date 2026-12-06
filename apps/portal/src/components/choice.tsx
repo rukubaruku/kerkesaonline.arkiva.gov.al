@@ -24,7 +24,7 @@ export function ChoiceCards<T extends string>({
   value: T | null;
   onChange: (v: T) => void;
   error?: string;
-  columns?: 1 | 2;
+  columns?: 1 | 2 | 3;
   name: string;
 }) {
   const errId = useId();

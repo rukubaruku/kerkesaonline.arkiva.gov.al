@@ -10,8 +10,12 @@ import {
   schoolLevelLabels,
   schoolModeLabels,
   veteranLabels,
+  previousIndicationLabels,
+  propertyDocLabels,
+  propertyPeriodLabels,
   type BiographicForm,
   type Priority,
+  type ServiceType,
 } from '@arkiva/shared';
 
 /* ─────────────────────────────────────────────────────────────
@@ -28,6 +32,7 @@ export interface DossierAttachment {
 }
 
 export interface DossierData {
+  service: ServiceType;
   code: string;
   priority: Priority;
   submittedAt: Date;
@@ -210,7 +215,7 @@ function renderForm(s: Sheet, data: DossierData) {
   const f = data.form;
   const a = data.account;
   const proxy = f.applicantRole === 'I_AUTORIZUAR';
-  const fee = FEES.BIOGRAFIKE;
+  const fee = FEES[data.service];
 
   s.page();
   s.y += 8;
@@ -222,7 +227,13 @@ function renderForm(s: Sheet, data: DossierData) {
   s.y += 14;
 
   s.section('I. TË DHËNA TË PËRGJITHSHME');
-  s.label('1.', 'Kërkuesi:', 'vetë personi, trashëgimtari ose personi të cilit i kërkohet dokumentacioni');
+  s.label(
+    '1.',
+    'Kërkuesi:',
+    data.service === 'PRONESORE'
+      ? 'trashëgimtari i pronarit ose personi të cilit i kërkohet origjina e pronës'
+      : 'vetë personi, trashëgimtari ose personi të cilit i kërkohet dokumentacioni',
+  );
   s.fields([
     ['Emri', f.applicantFirstName, 1],
     ['Atësia', f.applicantFatherName, 1],
@@ -249,6 +260,35 @@ function renderForm(s: Sheet, data: DossierData) {
   ]);
   if (proxy) s.note(`Identifikuar me kartën e identitetit, nr. personal ${a.nid}. Prokura bashkëngjitur.`);
 
+  if (data.service === 'PRONESORE') propertyBody(s, f);
+  else biographicBody(s, f);
+
+  s.ensure(96);
+  s.y += 6;
+  s.doc.font('b').fontSize(9.5).fillColor(INK).text('Kam lexuar rregullat bashkëlidhur kësaj kërkese dhe vërtetoj që të dhënat e mësipërme janë të sakta.', L, s.y, {
+    width: W,
+    align: 'center',
+    underline: true,
+  });
+  s.y = s.doc.y + 10;
+  s.doc.font('r').fontSize(9.5).text('Kërkuesi, ose përfaqësuesi me prokurë', L, s.y, { width: W, align: 'center' });
+  s.y += 16;
+  s.doc.font('b').fontSize(10.5).text(join(a.firstName, a.lastName), L, s.y, { width: W, align: 'center' });
+  s.y += 15;
+  s.doc
+    .font('i')
+    .fontSize(8.5)
+    .fillColor(MUTED)
+    .text(
+      `Konfirmuar elektronikisht në Arkiva Online më ${dayTime(data.submittedAt)}, nga llogaria e verifikuar me kartë identiteti (nr. personal ${a.nid}).`,
+      L + 40,
+      s.y,
+      { width: W - 80, align: 'center' },
+    );
+  s.y = s.doc.y + 8;
+}
+
+function biographicBody(s: Sheet, f: BiographicForm) {
   const self = f.relation === 'VETE_PERSONI';
   s.label('2.', 'Personi për të cilin kërkohen të dhëna:');
   s.fields([
@@ -325,34 +365,85 @@ function renderForm(s: Sheet, data: DossierData) {
   if (f.notes) s.paragraph(f.notes, { indent: 14 });
   else s.fields([['', '', 1]]);
 
-  s.ensure(96);
-  s.y += 6;
-  s.doc.font('b').fontSize(9.5).fillColor(INK).text('Kam lexuar rregullat bashkëlidhur kësaj kërkese dhe vërtetoj që të dhënat e mësipërme janë të sakta.', L, s.y, {
-    width: W,
-    align: 'center',
-    underline: true,
-  });
-  s.y = s.doc.y + 10;
-  s.doc.font('r').fontSize(9.5).text('Kërkuesi, ose përfaqësuesi me prokurë', L, s.y, { width: W, align: 'center' });
+}
+
+function propertyBody(s: Sheet, f: BiographicForm) {
+  const self = f.relation === 'VETE_PERSONI';
+  s.label('2.', 'Pronari:', 'të dhënat e individit në emër të të cilit ka qenë prona');
+  s.fields([
+    ['Emri', self ? f.applicantFirstName : f.subjectFirstName, 1],
+    ['Atësia', self ? f.applicantFatherName : f.subjectFatherName, 1],
+    ['Mbiemri', self ? f.applicantLastName : f.subjectLastName, 1],
+  ]);
+  s.label('3.', 'A ka ndryshime gjeneraliteti (emër, atësi, mbiemër) të kërkuesit apo pronarit?');
+  s.checks([
+    ['Po', f.hasNameChange],
+    ['Jo', !f.hasNameChange],
+  ]);
+
+  s.section('II. LIDHJA E KËRKUESIT ME PRONARIN', 'Vetëm një nga pikat e mëposhtme');
+  s.label('1.', 'Lidhje direkte, konkretisht:');
+  s.checks([
+    ['Vetë personi', f.relation === 'VETE_PERSONI'],
+    ['I ati / e ëma', f.relation === 'PRIND'],
+    ['Gjysh(e)', f.relation === 'GJYSH'],
+    ['Stërgjysh(e)', f.relation === 'STERGJYSH'],
+    ['Katragjysh(e)', f.relation === 'KATRAGJYSH'],
+  ]);
+  s.note('Bashkëlidhni certifikatat e trungut familjar, ose aktin e trashëgimisë.');
+  s.label('2.', 'OSE');
+  s.checks([['Trashëgimtar tjetër', f.relation === 'TRASHEGIMTAR_TJETER']]);
+  s.note('Bashkëlidhni aktin e trashëgimisë, akt/kontratë dhurimi, pjesëtimi, shitblerjeje, ose vendimin e gjykatës.');
+  s.label('3.', 'OSE');
+  s.checks([['Nuk jam trashëgimtar, dokumenti kërkohet për origjinë prone nga institucion tjetër shtetëror', f.relation === 'INSTITUCION']]);
+  s.note('Bashkëlidhni aktin e institucionit që ju ka kërkuar origjinën e pronës.');
+
+  s.section('III. TË DHËNA MBI PRONËN');
+  const county = (COUNTIES as readonly string[]).includes(f.county) ? f.county : '';
+  s.label('1.', 'Vendndodhja e pronës:');
+  s.fields([
+    ['Qarku', county, 1],
+    ['Qyteti dhe/ose lagjja, fshati', f.cityOrVillage, 1.6],
+  ]);
+  s.label('2.', 'Periudha kohore:');
+  s.checks(Object.entries(propertyPeriodLabels).map(([k, v]) => [v, f.propertyPeriod === k]));
+  s.fields([
+    ['Përcakto periudhën (maksimale 5-vjeçare): nga', f.propertyPeriod === 'PAS_1945' && f.propertyFromYear ? String(f.propertyFromYear) : '', 1],
+    ['deri', f.propertyPeriod === 'PAS_1945' && f.propertyToYear ? String(f.propertyToYear) : '', 1],
+  ]);
+  s.label('3.', 'Shënime specifike për dokumentacionin që kërkoni:');
+  s.checks(Object.entries(propertyDocLabels).map(([k, v]) => [v, f.propertyDocs.includes(k as never)]));
+  s.label('4.', 'Tjetër, specifiko:');
+  if (f.propertyOther) s.paragraph(f.propertyOther, { indent: 14 });
+  else s.fields([['', '', 1]]);
+
+  s.ensure(60);
+  s.label('5.', 'Janë marrë më parë të dhëna në AQSH?');
+  s.checks([
+    ['Po', f.previousRequest === true],
+    ['Jo', f.previousRequest === false],
+  ]);
+  const prev = f.previousRequest === true;
+  s.fields([
+    ['Nëse po, nr. prot.', prev ? f.previousProtNumber : '', 1],
+    ['datë', prev && f.previousDate ? f.previousDate.split('-').reverse().join('.') : '', 1],
+  ]);
+  s.doc.font('r').fontSize(9.5).fillColor(INK).text('Nga kërkesa e mëparshme dëshiroj të rimarr këto indikacione:', L + 14, s.y);
   s.y += 16;
-  s.doc.font('b').fontSize(10.5).text(join(a.firstName, a.lastName), L, s.y, { width: W, align: 'center' });
-  s.y += 15;
-  s.doc
-    .font('i')
-    .fontSize(8.5)
-    .fillColor(MUTED)
-    .text(
-      `Konfirmuar elektronikisht në Arkiva Online më ${dayTime(data.submittedAt)}, nga llogaria e verifikuar me kartë identiteti (nr. personal ${a.nid}).`,
-      L + 40,
-      s.y,
-      { width: W - 80, align: 'center' },
-    );
-  s.y = s.doc.y + 8;
+  s.checks(Object.entries(previousIndicationLabels).map(([k, v]) => [v, prev && f.previousIndications === k]));
+  const rows = prev && f.previousIndications === 'DISA' && f.indications.length ? f.indications : [{ fond: '', year: '', file: '', sheet: '' }];
+  for (const x of rows)
+    s.fields([
+      ['F.', x.fond, 1],
+      ['V.', x.year, 1],
+      ['D.', x.file, 1],
+      ['fl.', x.sheet, 1],
+    ]);
 }
 
 /* ───────────── Rregullat dhe lista e punonjësit pranues ───────────── */
 
-const RULES: [string, boolean][] = [
+const BIO_RULES: [string, boolean][] = [
   ['Nuk mund të aplikojnë për të dhëna biografike të gjithë personat që, pavarësisht lidhjes së gjakut, nuk janë trashëgimtarë të vijës së parë, si p.sh.: nipi/mbesa për xhaxhain, dajën, tezen, hallën, etj.', false],
   ['Tarifa e aplikimit normal për të dhëna biografike është 500 (pesëqind) lekë, dhe e aplikimit të përshpejtuar është 4,000 (katërmijë) lekë, e cila paguhet në momentin e dorëzimit të aplikimit.', false],
   ['Çdo fletë fotokopje është 50 (pesëdhjetë) lekë. Fotokopjet e shërbyera nuk mund të kthehen mbrapsht, dhe do të paguhen përpara se të tërhiqen.', false],
@@ -362,13 +453,25 @@ const RULES: [string, boolean][] = [
   ['Kërkimi i dokumentacionit bëhet në bazë të kërkesës specifike të kërkuesit; sa më saktësi të ketë kjo kërkesë, aq më i thelluar dhe i saktë bëhet kërkimi, gjithmonë në varësi të dokumentacionit që disponojmë.', true],
 ];
 
+const PROPERTY_RULES: [string, boolean][] = [
+  ['Në bazë të nenit 64 të Ligjit nr. 9154, datë 06.11.2003 „Për arkivat”, „Dokumentet e pronësisë u shërbehen trashëgimtarëve të pronës, përfaqësuesve të tyre ligjorë dhe institucioneve shtetërore që kanë kompetenca vendimmarrëse të njohura me ligj për trashëgiminë e pronave”.', false],
+  ['Nuk mund të aplikojnë për të dhëna pronësie të gjithë personat që, pavarësisht lidhjes së gjakut, nuk janë trashëgimtarë të vijës së parë, si p.sh.: nipi/mbesa për xhaxhain, dajën, tezen, hallën, etj.', false],
+  ['Gjithashtu nuk lejohet të aplikojnë ata persona që janë në konflikt gjyqësor me trashëgimtarët e pronarëve dhe kërkojnë të dhëna për këta të fundit. Në këtë rast, të dhënat duhet të merren me anën e gjykatës përkatëse ose institucionit tjetër sipas rastit. Nuk mund të aplikohet për të dhëna pronësie për kufitarët. Si më sipër, kërkesa duhet të bëhet nga institucioni që i kërkon, etj.', false],
+  ['Tarifa e aplikimit normal për të dhëna pronësie është 1,500 (njëmijë e pesëqind) lekë, dhe e aplikimit të përshpejtuar është 10,000 (dhjetë mijë) lekë, dhe paguhet në momentin e dorëzimit të aplikimit. Çdo fletë fotokopje është 100 (njëqind) lekë. Fotokopjet e shërbyera nuk mund të kthehen mbrapsht dhe të paguhen përpara se të tërhiqen.', false],
+  ['Në rast se ka indicie të vërtetuara me shkresat përkatëse se DPA disponon dokumente të cilat janë pjesë e kërkesave specifike të formularit dhe nuk janë vendosur në dispozicion të kërkuesit, mund të kërkohet rishikimi i kërkesës pranë zyrave të DPA jo më vonë se 15 (pesëmbëdhjetë) ditë pune nga marrja e përgjigjes, e verifikuar me mandatin e pagesës.', false],
+  ['DPA nuk mban përgjegjësi për plotësimin jo të saktë të formularit të aplikimit për të dhëna pronësie. Nëse pas verifikimit, dokumentacioni i bashkëlidhur kërkesës nuk është i plotë, ai do të kthehet për plotësim dhe kërkesa do të përpunohet vetëm pas dorëzimit të plotë të dokumentacionit të kërkuar.', true],
+  ['Afati për kthimin e përgjigjes është 23 ditë pune nga aplikimi. Afati për kthimin e përgjigjeve të përshpejtuara është deri në 5 (pesë) ditë pune. Në rastin e kthimit të aplikimit për pasaktësi plotësimi ose dokumentacioni, ky afat vendoset në momentin e plotësimit të saktë të kërkesës.', false],
+  ['Kërkimi i dokumentacionit bëhet në bazë të kërkesës specifike të kërkuesit; sa më saktësi të ketë kjo kërkesë, aq më i thelluar dhe i saktë bëhet kërkimi, gjithmonë në varësi të dokumentacionit që disponojmë.', false],
+];
+
 function renderRules(s: Sheet, data: DossierData) {
+  const property = data.service === 'PRONESORE';
   const f = data.form;
   s.page();
   s.y += 6;
-  s.doc.font('b').fontSize(11).fillColor(INK).text('Rregulla për aplikimin për të dhëna biografike', L, s.y, { width: W, align: 'center' });
+  s.doc.font('b').fontSize(11).fillColor(INK).text(`Rregulla për aplikimin për të dhëna ${property ? 'pronësie' : 'biografike'}`, L, s.y, { width: W, align: 'center' });
   s.y += 22;
-  for (const [text, bold] of RULES) {
+  for (const [text, bold] of property ? PROPERTY_RULES : BIO_RULES) {
     s.doc.font('r').fontSize(9.5).fillColor(INK).text('–', L, s.y);
     s.paragraph(text, { bold, indent: 14 });
   }
@@ -404,14 +507,15 @@ function renderRules(s: Sheet, data: DossierData) {
   let y = top;
   y = item(left, y, '1.', 'Dokument identifikimi i kërkuesit', data.idVerified);
   y = item(left, y, '2.', 'Mandati i pagesës', data.hasSlip);
-  y = item(left, y, '3.', 'Dokument që vërteton se kërkuesi ka lidhje me personin për të cilin kërkon të dhëna, konkretisht:');
+  y = item(left, y, '3.', `Dokument që vërteton se kërkuesi ka lidhje me ${property ? 'pronarin' : 'personin për të cilin kërkon të dhëna'}, konkretisht:`);
   y = sub(left, y, 'Certifikatat e trungut familjar', !self && has('TRUNG_FAMILJAR'));
-  y = sub(left, y, 'Akt trashëgimie', !self && has('AKT_TRASHEGIMIE'));
-  if (self) y = sub(left, y, 'Nuk nevojitet: kërkuesi kërkon për veten', true);
+  y = sub(left, y, property ? 'Akt trashëgimie, kontratë ose vendim gjykate' : 'Akt trashëgimie', !self && (has('AKT_TRASHEGIMIE') || (property && (has('KONTRATE') || has('VENDIM_GJYKATE')))));
+  if (property) y = sub(left, y, 'Akt zyrtar i një institucioni shtetëror që kërkon vërtetim origjine të pronës', has('AKT_INSTITUCIONI'));
+  if (self) y = sub(left, y, property ? 'Nuk nevojitet: kërkuesi është vetë pronari' : 'Nuk nevojitet: kërkuesi kërkon për veten', true);
 
   let y2 = top;
   y2 = item(right, y2, '4.', 'A ka ndryshime gjeneralitetesh:');
-  y2 = sub(right, y2, 'Emrat e kërkuesit dhe personit për të cilin kërkon të dhëna janë njësoj në formular dhe në dokumentin e pikës 3.', !f.hasNameChange);
+  y2 = sub(right, y2, `Emrat e kërkuesit dhe ${property ? 'pronarit' : 'personit për të cilin kërkon të dhëna'} janë njësoj në formular dhe në dokumentin e pikës 3.`, !f.hasNameChange);
   y2 = sub(right, y2, 'Emrat e sipërpërmendur nuk janë njësoj dhe bashkëlidhur është dokumenti vërtetues.', f.hasNameChange && has('NDRYSHIM_GJENERALITETESH'));
   y2 = item(right, y2 + 2, '5.', 'A ka prokurë përfaqësimi:');
   y2 = sub(right, y2, 'Nuk ka, kërkuesi aplikon vetë me llogarinë e tij të verifikuar', !proxy);
@@ -491,7 +595,7 @@ export async function renderDossier(data: DossierData): Promise<Buffer> {
 
   // 2. Formulari dhe rregullat
   const form = newDoc(`Kërkesa ${data.code}`);
-  const s = new Sheet(form.doc, 'KËRKESË PËR TË DHËNA BIOGRAFIKE');
+  const s = new Sheet(form.doc, data.service === 'PRONESORE' ? 'KËRKESË PËR TË DHËNA PRONËSIE' : 'KËRKESË PËR TË DHËNA BIOGRAFIKE');
   renderForm(s, data);
   renderRules(s, data);
   form.doc.end();

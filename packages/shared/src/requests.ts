@@ -78,6 +78,8 @@ export const COUNTIES = [
 
 export type ApplicantRole = 'KERKUES' | 'I_AUTORIZUAR';
 export type BiographicRelation = 'VETE_PERSONI' | 'PRIND' | 'GJYSH' | 'STERGJYSH' | 'KATRAGJYSH';
+/** Te kërkesat pronësore pranohen edhe trashëgimtarët e tjerë dhe kërkesat për llogari të një institucioni */
+export type RequestRelation = BiographicRelation | 'TRASHEGIMTAR_TJETER' | 'INSTITUCION';
 
 export const biographicRelations: { value: BiographicRelation; label: string }[] = [
   { value: 'VETE_PERSONI', label: 'Vetë personi' },
@@ -86,6 +88,23 @@ export const biographicRelations: { value: BiographicRelation; label: string }[]
   { value: 'STERGJYSH', label: 'Stërgjysh / stërgjyshe' },
   { value: 'KATRAGJYSH', label: 'Katragjysh / katragjyshe' },
 ];
+
+export const propertyRelations: { value: RequestRelation; label: string; desc?: string }[] = [
+  ...biographicRelations,
+  {
+    value: 'TRASHEGIMTAR_TJETER',
+    label: 'Trashëgimtar tjetër',
+    desc: 'Me akt trashëgimie, kontratë dhurimi, pjesëtimi ose shitblerjeje, ose vendim gjykate.',
+  },
+  {
+    value: 'INSTITUCION',
+    label: 'Nuk jam trashëgimtar: ma kërkon një institucion shtetëror',
+    desc: 'Dokumenti kërkohet për origjinën e pronës. Bashkëlidhni shkresën e institucionit.',
+  },
+];
+
+export const relationLabel = (r: RequestRelation | null) =>
+  propertyRelations.find((x) => x.value === r)?.label ?? '';
 
 export const personalDocLabels = {
   PAGEZIM: 'Akt pagëzimi / lindjeje',
@@ -131,8 +150,39 @@ export const requestDocLabels = {
   AKT_TRASHEGIMIE: 'Akti i trashëgimisë',
   PROKURE: 'Prokura',
   NDRYSHIM_GJENERALITETESH: 'Dokumenti i ndryshimit të gjeneraliteteve',
+  KONTRATE: 'Kontratë dhurimi, pjesëtimi ose shitblerjeje',
+  VENDIM_GJYKATE: 'Vendim gjykate',
+  AKT_INSTITUCIONI: 'Shkresa e institucionit që kërkon origjinën e pronës',
   FLETE_SHTESE: 'Fletë shtesë',
 } as const;
+
+/* ───────────── Kërkesa pronësore ───────────── */
+
+export const propertyPeriodLabels = {
+  PARA_1912: 'Para vitit 1912 (periudha osmane)',
+  NGA_1912_DERI_1945: '1912–1945',
+  PAS_1945: 'Pas vitit 1945',
+} as const;
+export type PropertyPeriod = keyof typeof propertyPeriodLabels;
+
+export const propertyDocLabels = {
+  LEJE_NDERTIMI: 'Leje ndërtimi',
+  SHPRONESIM_SHTETEZIM: 'Vendim shpronësimi / shtetëzimi',
+  AKT_NOTERIAL: 'Akt noterial',
+  PRIVATIZIM: 'Dokumente privatizimi',
+  KREDI: 'Kredi',
+} as const;
+export type PropertyDocType = keyof typeof propertyDocLabels;
+
+export const previousIndicationLabels = {
+  TE_GJITHA: 'Të gjitha',
+  ASNJE: 'Asnjë',
+  DISA: 'Disa, konkretisht',
+} as const;
+export type PreviousIndications = keyof typeof previousIndicationLabels;
+
+/** Pas 1945 kërkimi bëhet për një periudhë deri në 5 vjet */
+export const PROPERTY_PERIOD_MAX_YEARS = 5;
 export type RequestDocType = keyof typeof requestDocLabels;
 export const REQUEST_DOC_TYPE_KEYS = Object.keys(requestDocLabels) as [RequestDocType, ...RequestDocType[]];
 
@@ -155,6 +205,15 @@ export const workPeriodSchema = z.object({
 });
 export type WorkPeriodInput = z.input<typeof workPeriodSchema>;
 
+/** Treguesi arkivor nga një kërkesë e mëparshme: Fondi, Viti, Dosja, fleta */
+export const indicationSchema = z.object({
+  fond: text(20),
+  year: text(20),
+  file: text(20),
+  sheet: text(20),
+});
+export type ArchiveIndicationInput = z.input<typeof indicationSchema>;
+
 /**
  * Forma e plotë e kërkesës biografike, siç ruhet si draft.
  * Kjo skemë kontrollon vetëm formatin; plotësia kontrollohet nga `biographicIssues` në dërgim.
@@ -171,7 +230,10 @@ export const biographicFormSchema = z.object({
   applicantAddress: text(190),
 
   // Seksioni II: lidhja dhe personi për të cilin kërkohen të dhënat
-  relation: z.enum(['VETE_PERSONI', 'PRIND', 'GJYSH', 'STERGJYSH', 'KATRAGJYSH']).nullable().default(null),
+  relation: z
+    .enum(['VETE_PERSONI', 'PRIND', 'GJYSH', 'STERGJYSH', 'KATRAGJYSH', 'TRASHEGIMTAR_TJETER', 'INSTITUCION'])
+    .nullable()
+    .default(null),
   subjectFirstName: text(60),
   subjectFatherName: text(60),
   subjectLastName: text(60),
@@ -208,6 +270,22 @@ export const biographicFormSchema = z.object({
   veteran: list(keysOf(veteranLabels)),
 
   notes: text(2000),
+
+  // Vetëm kërkesa pronësore. Vendndodhja përdor `county` dhe `cityOrVillage`.
+  propertyPeriod: z.enum(keysOf(propertyPeriodLabels)).nullable().default(null),
+  propertyFromYear: year,
+  propertyToYear: year,
+  propertyDocs: list(keysOf(propertyDocLabels)),
+  propertyOther: text(2000),
+  previousRequest: z.boolean().nullable().default(null),
+  previousProtNumber: text(40),
+  previousDate: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Data nuk është e saktë'),
+  previousIndications: z.enum(keysOf(previousIndicationLabels)).nullable().default(null),
+  indications: z.array(indicationSchema).max(30, 'Maksimumi 30 rreshta').default([]),
+
   acceptedRules: z.boolean().default(false),
 });
 
@@ -239,7 +317,21 @@ const hasObject = (f: BiographicForm) =>
 /** Dokumentet e detyrueshme sipas përgjigjeve në formular */
 export function requiredDocs(f: Pick<BiographicForm, 'relation' | 'applicantRole' | 'hasNameChange'>) {
   const docs: { key: 'lidhja' | 'prokura' | 'gjeneralitete'; types: RequestDocType[]; label: string; why: string }[] = [];
-  if (f.relation && f.relation !== 'VETE_PERSONI')
+  if (f.relation === 'TRASHEGIMTAR_TJETER')
+    docs.push({
+      key: 'lidhja',
+      types: ['AKT_TRASHEGIMIE', 'KONTRATE', 'VENDIM_GJYKATE'],
+      label: 'Akti i trashëgimisë, kontrata ose vendimi i gjykatës',
+      why: 'Vërteton që jeni trashëgimtar ose fitues i së drejtës mbi pronën.',
+    });
+  else if (f.relation === 'INSTITUCION')
+    docs.push({
+      key: 'lidhja',
+      types: ['AKT_INSTITUCIONI'],
+      label: 'Shkresa e institucionit që kërkon origjinën e pronës',
+      why: 'Institucioni shtetëror që ju ka kërkuar dokumentin.',
+    });
+  else if (f.relation && f.relation !== 'VETE_PERSONI')
     docs.push({
       key: 'lidhja',
       types: ['TRUNG_FAMILJAR', 'AKT_TRASHEGIMIE'],
@@ -269,8 +361,12 @@ const need: Record<string, string> = {
   applicantFatherName: 'Shkruani atësinë e kërkuesit',
   applicantLastName: 'Shkruani mbiemrin e kërkuesit',
   relation: 'Zgjidhni lidhjen me personin',
-  subjectFirstName: 'Shkruani emrin e personit',
-  subjectLastName: 'Shkruani mbiemrin e personit',
+  subjectFirstName: 'Shkruani emrin',
+  subjectLastName: 'Shkruani mbiemrin',
+  propertyPeriod: 'Zgjidhni periudhën kohore',
+  previousRequest: 'Zgjidhni Po ose Jo',
+  previousProtNumber: 'Shkruani numrin e protokollit',
+  previousIndications: 'Zgjidhni cilat indikacione doni të rimerrni',
   county: 'Zgjidhni qarkun',
   cityOrVillage: 'Shkruani qytetin ose fshatin',
   schoolName: 'Shkruani emrin e shkollës',
@@ -284,7 +380,12 @@ const need: Record<string, string> = {
  * Kthen { fusha: mesazhi }; bosh do të thotë që kërkesa mund të dërgohet.
  * `docTypes`: llojet e dokumenteve të ngarkuara.
  */
-export function biographicIssues(f: BiographicForm, docTypes: RequestDocType[] = []): Record<string, string> {
+export function biographicIssues(
+  f: BiographicForm,
+  docTypes: RequestDocType[] = [],
+  service: ServiceType = 'BIOGRAFIKE',
+): Record<string, string> {
+  const property = service === 'PRONESORE';
   const e: Record<string, string> = {};
   const req = (k: keyof BiographicForm) => {
     const v = f[k];
@@ -298,8 +399,10 @@ export function biographicIssues(f: BiographicForm, docTypes: RequestDocType[] =
     req('applicantLastName');
   }
 
-  // Lidhja dhe personi
+  // Lidhja dhe personi (te pronësoret: pronari)
   req('relation');
+  if (!property && (f.relation === 'TRASHEGIMTAR_TJETER' || f.relation === 'INSTITUCION'))
+    e.relation = 'Kjo lidhje pranohet vetëm te kërkesat pronësore';
   if (f.relation !== 'VETE_PERSONI') {
     req('subjectFirstName');
     req('subjectLastName');
@@ -309,6 +412,53 @@ export function biographicIssues(f: BiographicForm, docTypes: RequestDocType[] =
   req('county');
   req('cityOrVillage');
 
+  if (property) {
+    propertyIssues(f, e, req);
+  } else {
+    biographicObjectIssues(f, e, req);
+  }
+
+  // Dokumentet
+  for (const d of requiredDocs(f)) {
+    if (!d.types.some((t) => docTypes.includes(t))) e[`doc.${d.key}`] = `Ngarkoni: ${d.label.toLowerCase()}`;
+  }
+
+  // Shërbimi dhe konfirmimi
+  req('priority');
+  req('acceptedRules');
+  return e;
+}
+
+type Req = (k: keyof BiographicForm) => void;
+
+function propertyIssues(f: BiographicForm, e: Record<string, string>, req: Req) {
+  req('propertyPeriod');
+  if (f.propertyPeriod === 'PAS_1945') {
+    if (f.propertyFromYear === null) e.propertyFromYear = 'Shkruani vitin e fillimit';
+    else if (f.propertyFromYear < 1945) e.propertyFromYear = 'Për këtë periudhë viti fillon nga 1945';
+    if (f.propertyToYear === null) e.propertyToYear = 'Shkruani vitin e mbarimit';
+    else if (f.propertyFromYear !== null && f.propertyToYear < f.propertyFromYear)
+      e.propertyToYear = 'Nuk mund të jetë para vitit të fillimit';
+    else if (f.propertyFromYear !== null && f.propertyToYear - f.propertyFromYear > PROPERTY_PERIOD_MAX_YEARS)
+      e.propertyToYear = `Periudha mund të jetë deri në ${PROPERTY_PERIOD_MAX_YEARS} vjet`;
+  }
+  if (f.propertyDocs.length === 0 && !f.propertyOther.trim())
+    e.objects = 'Zgjidhni dokumentet që kërkoni ose përshkruajini te "Tjetër"';
+
+  if (f.previousRequest === null) e.previousRequest = need.previousRequest;
+  if (f.previousRequest) {
+    req('previousProtNumber');
+    req('previousIndications');
+    if (f.previousIndications === 'DISA') {
+      if (!f.indications.length) e.indications = 'Shtoni të paktën një indikacion';
+      f.indications.forEach((x, i) => {
+        if (!x.fond.trim()) e[`indications.${i}.fond`] = 'Shkruani fondin';
+      });
+    }
+  }
+}
+
+function biographicObjectIssues(f: BiographicForm, e: Record<string, string>, req: Req) {
   // Objekti i kërkesës
   if (!hasObject(f)) e.objects = 'Zgjidhni të paktën një nga të dhënat që kërkoni';
 
@@ -334,16 +484,6 @@ export function biographicIssues(f: BiographicForm, docTypes: RequestDocType[] =
     else if (f.appointmentToYear - f.appointmentFromYear > APPOINTMENT_MAX_YEARS)
       e.appointmentToYear = `Periudha mund të jetë deri në ${APPOINTMENT_MAX_YEARS} vjet`;
   }
-
-  // Dokumentet
-  for (const d of requiredDocs(f)) {
-    if (!d.types.some((t) => docTypes.includes(t))) e[`doc.${d.key}`] = `Ngarkoni: ${d.label.toLowerCase()}`;
-  }
-
-  // Shërbimi dhe konfirmimi
-  req('priority');
-  req('acceptedRules');
-  return e;
 }
 
 /** Kur kërkohen vetëm dokumente shkollore, afati i përshpejtuar është 24 orë */
@@ -442,3 +582,40 @@ export function biographicObjectRows(v: BiographicForm, full = false): [string, 
   if (v.notes) rows.push(['Shënime', full || v.notes.length <= 140 ? v.notes : `${v.notes.slice(0, 140)}…`]);
   return rows;
 }
+
+/** Të dhënat që kërkohen te një kërkesë pronësore, si rreshta [etiketa, vlera] */
+export function propertyObjectRows(v: BiographicForm): [string, string][] {
+  const rows: [string, string][] = [];
+  if (v.propertyPeriod) {
+    const range =
+      v.propertyPeriod === 'PAS_1945' && v.propertyFromYear
+        ? ` (${v.propertyFromYear}–${v.propertyToYear ?? '…'})`
+        : '';
+    rows.push(['Periudha', propertyPeriodLabels[v.propertyPeriod] + range]);
+  }
+  if (v.propertyDocs.length) rows.push(['Dokumentet', names(v.propertyDocs, propertyDocLabels)]);
+  if (v.propertyOther) rows.push(['Tjetër', v.propertyOther]);
+  if (v.previousRequest !== null)
+    rows.push([
+      'Kërkesë e mëparshme në AQSH',
+      v.previousRequest
+        ? [
+            'Po',
+            v.previousProtNumber && `nr. prot. ${v.previousProtNumber}`,
+            v.previousDate && `datë ${v.previousDate.split('-').reverse().join('.')}`,
+            v.previousIndications && `rimerr: ${previousIndicationLabels[v.previousIndications].replace(', konkretisht', '').toLowerCase()}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : 'Jo',
+    ]);
+  if (v.previousRequest && v.previousIndications === 'DISA' && v.indications.length)
+    rows.push([
+      'Indikacionet',
+      v.indications.map((x) => `F.${x.fond}, V.${x.year}, D.${x.file}, fl.${x.sheet}`).join('; '),
+    ]);
+  return rows;
+}
+
+export const objectRows = (service: ServiceType, v: BiographicForm, full = false) =>
+  service === 'PRONESORE' ? propertyObjectRows(v) : biographicObjectRows(v, full);

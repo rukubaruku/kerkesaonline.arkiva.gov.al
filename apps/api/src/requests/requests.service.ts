@@ -20,8 +20,14 @@ import { StorageService } from '../storage/storage.service';
 import { invoiceAccounts, renderInvoice } from './invoice-pdf';
 import { deadlineFrom, holidaySet } from '../staff/work-days';
 
-const DETAIL_INCLUDE = {
+/** Pjesa e formularit në databazë, e njëjtë për qytetarin dhe punonjësin */
+export const FORM_INCLUDE = {
   biographic: { include: { workPeriods: { orderBy: { sortOrder: 'asc' } } } },
+  property: { include: { indications: { orderBy: { sortOrder: 'asc' } } } },
+} satisfies Prisma.RequestInclude;
+
+const DETAIL_INCLUDE = {
+  ...FORM_INCLUDE,
   documents: { where: { deletedAt: null, type: { not: 'MANDAT_PAGESE' } }, orderBy: { createdAt: 'asc' } },
   invoices: { where: { type: 'TARIFE' }, orderBy: { issuedAt: 'desc' }, take: 1, include: { paymentSlip: true } },
   citizen: true,
@@ -30,7 +36,7 @@ const DETAIL_INCLUDE = {
 } satisfies Prisma.RequestInclude;
 
 type RequestWithDetails = Prisma.RequestGetPayload<{ include: typeof DETAIL_INCLUDE }>;
-type FormSource = Prisma.RequestGetPayload<{ include: { biographic: { include: { workPeriods: true } } } }>;
+type FormSource = Prisma.RequestGetPayload<{ include: typeof FORM_INCLUDE }>;
 
 /** Sa skedarë lejohen për çdo lloj dokumenti */
 const PER_TYPE_MAX = 5;
@@ -81,7 +87,6 @@ export class RequestsService {
   /* ───────────── Drafti ───────────── */
 
   async create(citizenId: string, serviceType: ServiceType): Promise<BiographicRequestDetail> {
-    if (serviceType !== 'BIOGRAFIKE') throw new BadRequestException({ message: 'Ky shërbim do të shtohet së shpejti' });
     const citizen = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
     if (!citizen.emailVerifiedAt) throw new ForbiddenException({ message: 'Konfirmoni fillimisht email-in' });
 
@@ -99,7 +104,7 @@ export class RequestsService {
         applicantFatherName: citizen.fatherName,
         applicantLastName: citizen.lastName,
         applicantPhone: citizen.phone,
-        biographic: { create: {} },
+        ...(serviceType === 'PRONESORE' ? { property: { create: {} } } : { biographic: { create: {} } }),
       },
     });
     return this.get(citizenId, created.id);
@@ -112,6 +117,60 @@ export class RequestsService {
     const c = request.citizen;
     const self = form.applicantRole === 'KERKUES';
     const exact = form.appointmentExactDate;
+
+    const requestData = {
+      // Pas dërgimit tarifa është faturuar: lloji i shërbimit nuk ndryshon më
+      priority: request.status === 'DRAFT' ? form.priority : request.priority,
+      applicantRole: form.applicantRole,
+      // Kur aplikon vetë, kërkuesi është gjithmonë mbajtësi i llogarisë së verifikuar
+      applicantFirstName: self ? c.firstName : form.applicantFirstName,
+      applicantFatherName: self ? c.fatherName : form.applicantFatherName,
+      applicantLastName: self ? c.lastName : form.applicantLastName,
+      applicantPhone: self ? c.phone : form.applicantPhone || null,
+      applicantAddress: form.applicantAddress || null,
+      // Lidhjet e pronësoreve nuk pranohen te biografiket
+      relation:
+        request.serviceType === 'BIOGRAFIKE' && (form.relation === 'TRASHEGIMTAR_TJETER' || form.relation === 'INSTITUCION')
+          ? null
+          : form.relation,
+      subjectFirstName: form.subjectFirstName || null,
+      subjectFatherName: form.subjectFatherName || null,
+      subjectLastName: form.subjectLastName || null,
+      hasNameChange: form.hasNameChange,
+      acceptedRules: form.acceptedRules,
+    };
+
+    if (request.serviceType === 'PRONESORE') {
+      const after1945 = form.propertyPeriod === 'PAS_1945';
+      const prev = form.previousRequest === true;
+      const property = {
+        county: form.county || null,
+        cityQuarter: form.cityOrVillage || null,
+        period: form.propertyPeriod,
+        periodFromYear: after1945 ? form.propertyFromYear : null,
+        periodToYear: after1945 ? form.propertyToYear : null,
+        docTypes: form.propertyDocs,
+        other: form.propertyOther || null,
+        hadPreviousRequest: prev,
+        // Po/Jo ruhet si "pa zgjedhur" derisa qytetari të përgjigjet
+        previousAnswered: form.previousRequest !== null,
+        previousProtNumber: prev ? form.previousProtNumber || null : null,
+        previousDate: prev && form.previousDate ? new Date(`${form.previousDate}T00:00:00Z`) : null,
+        previousIndications: prev ? form.previousIndications : null,
+      };
+      const [updated] = await this.prisma.$transaction([
+        this.prisma.request.update({ where: { id }, data: requestData }),
+        this.prisma.propertyDetails.upsert({ where: { requestId: id }, create: { requestId: id, ...property }, update: property }),
+        this.prisma.archiveIndication.deleteMany({ where: { requestId: id } }),
+        this.prisma.archiveIndication.createMany({
+          data:
+            prev && form.previousIndications === 'DISA'
+              ? form.indications.map((x, i) => ({ requestId: id, fond: x.fond, year: x.year, file: x.file, sheet: x.sheet, sortOrder: i }))
+              : [],
+        }),
+      ]);
+      return { updatedAt: updated.updatedAt.toISOString() };
+    }
 
     const details = {
       county: form.county || null,
@@ -137,26 +196,7 @@ export class RequestsService {
     };
 
     const [updated] = await this.prisma.$transaction([
-      this.prisma.request.update({
-        where: { id },
-        data: {
-          // Pas dërgimit tarifa është faturuar: lloji i shërbimit nuk ndryshon më
-          priority: request.status === 'DRAFT' ? form.priority : request.priority,
-          applicantRole: form.applicantRole,
-          // Kur aplikon vetë, kërkuesi është gjithmonë mbajtësi i llogarisë së verifikuar
-          applicantFirstName: self ? c.firstName : form.applicantFirstName,
-          applicantFatherName: self ? c.fatherName : form.applicantFatherName,
-          applicantLastName: self ? c.lastName : form.applicantLastName,
-          applicantPhone: self ? c.phone : form.applicantPhone || null,
-          applicantAddress: form.applicantAddress || null,
-          relation: form.relation,
-          subjectFirstName: form.subjectFirstName || null,
-          subjectFatherName: form.subjectFatherName || null,
-          subjectLastName: form.subjectLastName || null,
-          hasNameChange: form.hasNameChange,
-          acceptedRules: form.acceptedRules,
-        },
-      }),
+      this.prisma.request.update({ where: { id }, data: requestData }),
       this.prisma.biographicDetails.upsert({
         where: { requestId: id },
         create: { requestId: id, ...details },
@@ -244,6 +284,7 @@ export class RequestsService {
     const issues = biographicIssues(
       form,
       request.documents.map((d) => d.type as RequestDocType),
+      request.serviceType,
     );
     if (Object.keys(issues).length)
       throw new BadRequestException({ message: 'Kërkesa nuk është e plotë. Kontrolloni fushat e shënuara.', fieldErrors: issues });
@@ -253,14 +294,16 @@ export class RequestsService {
     const priority = form.priority as Priority;
     const amountLek = await this.fee(request.serviceType, priority);
     const year = new Date().getFullYear();
+    // B- për biografiket, P- për pronësoret
+    const prefix = request.serviceType === 'PRONESORE' ? 'P' : 'B';
 
     await this.prisma.$transaction(async (tx) => {
       const seq = await tx.codeSequence.upsert({
-        where: { prefix_year: { prefix: 'B', year } },
-        create: { prefix: 'B', year, last: 1 },
+        where: { prefix_year: { prefix, year } },
+        create: { prefix, year, last: 1 },
         update: { last: { increment: 1 } },
       });
-      const code = `B-${year}-${String(seq.last).padStart(6, '0')}`;
+      const code = `${prefix}-${year}-${String(seq.last).padStart(6, '0')}`;
       // Kalimi DRAFT → PRET_PAGESEN bëhet vetëm një herë, edhe nëse butoni shtypet dy herë
       const moved = await tx.request.updateMany({
         where: { id, status: 'DRAFT' },
@@ -342,7 +385,7 @@ export class RequestsService {
       referenceCode: inv.referenceCode,
       issuedAt: inv.issuedAt,
       amountLek: inv.amountLek,
-      description: `Tarifë shërbimi: të dhëna biografike, ${
+      description: `Tarifë shërbimi: ${request.serviceType === 'PRONESORE' ? 'të dhëna pronësore' : 'të dhëna biografike'}, ${
         request.priority === 'PERSHPEJTUAR' ? 'shërbim i përshpejtuar' : 'shërbim normal'
       }. Kërkesa ${request.code}.`,
       payer: `${c.firstName} ${c.fatherName} ${c.lastName}`,
@@ -487,6 +530,7 @@ export class RequestsService {
 /** Kërkesa nga databaza → formulari (i njëjtë për qytetarin dhe punonjësin) */
 export function requestToForm(r: FormSource): BiographicForm {
   const b = r.biographic;
+  const p = r.property;
   const f = emptyBiographicForm();
   return {
     ...f,
@@ -497,7 +541,7 @@ export function requestToForm(r: FormSource): BiographicForm {
     applicantLastName: r.applicantLastName,
     applicantPhone: r.applicantPhone ?? '',
     applicantAddress: r.applicantAddress ?? '',
-    relation: r.relation === 'TRASHEGIMTAR_TJETER' || r.relation === 'INSTITUCION' ? null : r.relation,
+    relation: r.relation,
     subjectFirstName: r.subjectFirstName ?? '',
     subjectFatherName: r.subjectFatherName ?? '',
     subjectLastName: r.subjectLastName ?? '',
@@ -525,6 +569,20 @@ export function requestToForm(r: FormSource): BiographicForm {
       persecutionPeriod: b.persecutionPeriod ?? '',
       veteran: jsonList(b.veteran),
       notes: b.notes ?? '',
+    }),
+    ...(p && {
+      county: (p.county ?? '') as BiographicForm['county'],
+      cityOrVillage: p.cityQuarter ?? '',
+      propertyPeriod: p.period,
+      propertyFromYear: p.periodFromYear,
+      propertyToYear: p.periodToYear,
+      propertyDocs: jsonList(p.docTypes),
+      propertyOther: p.other ?? '',
+      previousRequest: p.previousAnswered ? p.hadPreviousRequest : null,
+      previousProtNumber: p.previousProtNumber ?? '',
+      previousDate: isoDate(p.previousDate),
+      previousIndications: p.previousIndications,
+      indications: p.indications.map((x) => ({ fond: x.fond, year: x.year, file: x.file, sheet: x.sheet })),
     }),
   };
 }
