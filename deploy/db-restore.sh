@@ -52,9 +52,18 @@ if [ "${2:-}" = "--sql" ]; then
 fi
 
 URL=$(grep -E '^DATABASE_URL=' "$ENV_FILE" | cut -d= -f2- | tr -d '"')
-re='^mysql://([^:]+):([^@]+)@([^:/]+)(:([0-9]+))?/([^?]+)'
+# Fjalëkalimi mund të ketë @ ose : (merret deri te @ e fundit) dhe shenja të koduara si %40
+re='^mysql://([^:/@]+):(.*)@([^:/@]+)(:([0-9]+))?/([^?]+)'
 [[ $URL =~ $re ]] || { echo "DATABASE_URL nuk lexohet" >&2; exit 1; }
 DB_USER=${BASH_REMATCH[1]} DB_PASS=${BASH_REMATCH[2]} DB_HOST=${BASH_REMATCH[3]} DB_PORT=${BASH_REMATCH[5]:-3306} DB_NAME=${BASH_REMATCH[6]}
+urldecode() {
+  local s=$1 out=''
+  while [[ $s =~ ^([^%]*)%([0-9A-Fa-f]{2})(.*)$ ]]; do out+=${BASH_REMATCH[1]}$(printf "\\x${BASH_REMATCH[2]}"); s=${BASH_REMATCH[3]}; done
+  printf '%s' "$out$s"
+}
+DB_USER=$(urldecode "$DB_USER") DB_PASS=$(urldecode "$DB_PASS")
+# Në skedarin e opsioneve vlera mbyllet në thonjëza, që # ose ; të mos lexohen si koment
+cnf_quote() { local v=${1//\\/\\\\}; printf '"%s"' "${v//\"/\\\"}"; }
 
 echo "Kujdes: të gjitha të dhënat aktuale të $DB_NAME në $DB_HOST do të zëvendësohen me $(basename "$FILE")."
 read -r -p "Shkruani RIKTHE për të vazhduar: " ok
@@ -64,7 +73,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 if mysql --version | grep -qi mariadb; then TLS='ssl'; else TLS='ssl-mode=REQUIRED'; fi
 case "$DB_HOST" in localhost | 127.0.0.1 | ::1) TLS='' ;; esac
-printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n%s\n' "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" "$TLS" > "$WORK/db.cnf"
+printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n%s\n' "$(cnf_quote "$DB_USER")" "$(cnf_quote "$DB_PASS")" "$DB_HOST" "$DB_PORT" "$TLS" > "$WORK/db.cnf"
 
 echo "→ Kontrolli i backup-it"
 decrypt > "$WORK/restore.sql" 2>/dev/null || { echo "✗ Backup-i nuk deshifrohet: çelësi është i gabuar ose skedari i dëmtuar. Asgjë nuk u ndryshua." >&2; exit 1; }
