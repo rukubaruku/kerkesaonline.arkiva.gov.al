@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowRight,
   Check,
   CheckCircle2,
   Contrast,
@@ -358,7 +357,6 @@ function Result({ result, onRetry }: { result: IdVerificationResponse; onRetry: 
             }}
           >
             Vazhdo te llogaria
-            <ArrowRight size={17} aria-hidden />
           </Button>
         </div>
       </div>

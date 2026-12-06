@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowRight } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { registerSchema, type RegisterInput } from '@arkiva/shared';
 import { Alert, Button, Field, Input, PasswordInput, PasswordStrength } from '../../components/form';
 import { PrivacyDialog } from '../../components/privacy-dialog';
@@ -187,7 +187,6 @@ export function StepAccount({ defaults, onSaved }: { defaults?: Partial<Register
         </span>
         <Button type="submit" loading={isSubmitting}>
           Vazhdo
-          {!isSubmitting && <ArrowRight size={17} aria-hidden />}
         </Button>
       </div>
 

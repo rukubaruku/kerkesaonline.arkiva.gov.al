@@ -28,12 +28,37 @@ export class MailService {
       'Drejtoria e Përgjithshme e Arkivave',
     ].join('\n');
     const html = `
-<div style="font-family:Arial,Helvetica,sans-serif;color:#1c1e21;max-width:480px">
+<div style="font-family:Arial,Helvetica,sans-serif;color:#292728;max-width:480px">
   <p>Përshëndetje ${escapeHtml(firstName)},</p>
   <p>Kodi për të konfirmuar adresën tuaj të email-it është:</p>
   <p style="font-size:28px;letter-spacing:6px;font-weight:bold;font-family:'Courier New',monospace;margin:16px 0">${code}</p>
-  <p style="color:#5b6068">Kodi vlen ${EMAIL_CODE_TTL_MINUTES} minuta. Nëse nuk keni hapur llogari në Arkiva Online, injorojeni këtë mesazh.</p>
-  <p style="color:#5b6068;margin-top:24px">Drejtoria e Përgjithshme e Arkivave</p>
+  <p style="color:#5f5a55">Kodi vlen ${EMAIL_CODE_TTL_MINUTES} minuta. Nëse nuk keni hapur llogari në Arkiva Online, injorojeni këtë mesazh.</p>
+  <p style="color:#5f5a55;margin-top:24px">Drejtoria e Përgjithshme e Arkivave</p>
+</div>`;
+    await this.send(to, subject, text, html);
+  }
+
+  /** Kodi i hyrjes në panel për punonjësin (hapi i dytë pas fjalëkalimit) */
+  async sendStaffLoginCode(to: string, firstName: string, code: string, ttlMinutes: number) {
+    const subject = `${code} është kodi i hyrjes në panel`;
+    const text = [
+      `Përshëndetje ${firstName},`,
+      '',
+      `Kodi për të hyrë në panelin e punonjësit është: ${code}`,
+      `Kodi vlen ${ttlMinutes} minuta dhe përdoret vetëm një herë.`,
+      '',
+      'Nëse nuk po hyni ju në panel, dikush e njeh fjalëkalimin tuaj: ndryshojeni menjëherë dhe njoftoni administratorin.',
+      '',
+      'Drejtoria e Përgjithshme e Arkivave',
+    ].join('\n');
+    const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;color:#292728;max-width:480px">
+  <p>Përshëndetje ${escapeHtml(firstName)},</p>
+  <p>Kodi për të hyrë në panelin e punonjësit është:</p>
+  <p style="font-size:28px;letter-spacing:6px;font-weight:bold;font-family:'Courier New',monospace;margin:16px 0">${code}</p>
+  <p style="color:#5f5a55">Kodi vlen ${ttlMinutes} minuta dhe përdoret vetëm një herë.</p>
+  <p style="color:#5f5a55">Nëse nuk po hyni ju në panel, dikush e njeh fjalëkalimin tuaj: ndryshojeni menjëherë dhe njoftoni administratorin.</p>
+  <p style="color:#5f5a55;margin-top:24px">Drejtoria e Përgjithshme e Arkivave</p>
 </div>`;
     await this.send(to, subject, text, html);
   }
@@ -45,11 +70,11 @@ export class MailService {
   notify(to: string, firstName: string, subject: string, paragraphs: string[], link?: { url: string; label: string }) {
     const text = [`Përshëndetje ${firstName},`, '', ...paragraphs.flatMap((p) => [p, '']), ...(link ? [`${link.label}: ${link.url}`, ''] : []), 'Drejtoria e Përgjithshme e Arkivave'].join('\n');
     const html = `
-<div style="font-family:Arial,Helvetica,sans-serif;color:#1c1e21;max-width:520px;line-height:1.5">
+<div style="font-family:Arial,Helvetica,sans-serif;color:#292728;max-width:520px;line-height:1.5">
   <p>Përshëndetje ${escapeHtml(firstName)},</p>
   ${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n  ')}
-  ${link ? `<p style="margin:20px 0"><a href="${escapeHtml(link.url)}" style="background:#1e3a5f;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${escapeHtml(link.label)}</a></p>` : ''}
-  <p style="color:#5b6068;margin-top:24px">Drejtoria e Përgjithshme e Arkivave</p>
+  ${link ? `<p style="margin:20px 0"><a href="${escapeHtml(link.url)}" style="background:#292728;color:#fff;padding:10px 16px;border-radius:3px;text-decoration:none">${escapeHtml(link.label)}</a></p>` : ''}
+  <p style="color:#5f5a55;margin-top:24px">Drejtoria e Përgjithshme e Arkivave</p>
 </div>`;
     this.send(to, subject, text, html).catch((e: Error) => this.logger.error(`Email-i për ${to} nuk u dërgua: ${e.message}`));
   }

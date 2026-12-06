@@ -197,11 +197,13 @@ Punonjësit dhe rolet menaxhohen nga superadmini te **Punonjësit** në panel:
 - çaktivizon punonjësin (del menjëherë nga paneli; kërkesat që kishte në shqyrtim kthehen në radhën e sektorit) ose e riaktivizon;
 - rivendos fjalëkalimin kur punonjësi e harron.
 
-Çdo veprim regjistrohet te **Regjistri**.
+Çdo veprim regjistrohet te **Auditimi**.
+
+Hyrja në panel ka dy hapa: email-i dhe fjalëkalimi, pastaj një kod me 6 shifra që vjen në email-in e punës. Kodi vlen 10 minuta dhe përdoret një herë. Pas 5 kodeve të gabuara hyrja anulohet dhe nis nga e para. Kodet e dërguara dhe të gabuara shfaqen te **Auditimi**.
 
 Rolet:
 
-- Superadmin: çdo veprim në sistem, punonjësit dhe regjistri i veprimeve;
+- Superadmin: çdo veprim në sistem, punonjësit dhe auditimi i veprimeve;
 - Informacioni: konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit;
 - Sektori i shërbimit ndaj qytetarëve: merr kërkesën në shqyrtim, e kthen te qytetari për materiale shtesë, ngarkon shkresën përcjellëse të vulosur dhe materialet e përgjigjes;
 - Përgjegjësi i sektorit: miraton përgjigjen (qytetari njoftohet) ose ia kthen punonjësit me arsye.
@@ -221,6 +223,8 @@ sudo /opt/kerkesaonline/deploy/staff.sh rikuperim emri.mbiemri@arkiva.gov.al
 ```
 
 Komandat pyesin për fjalëkalimin pa e shfaqur në ekran.
+
+Nëse serveri i email-it nuk punon dhe askush nuk hyn dot, kodi me email mund të çaktivizohet përkohësisht: shtoni `STAFF_2FA=off` në `/etc/kerkesaonline/api.env` dhe rinisni shërbimin (`systemctl restart kerkesaonline-api`). Hiqeni sapo email-i të punojë sërish.
 
 ## Përditësimet
 

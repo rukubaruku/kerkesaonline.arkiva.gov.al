@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { PDFDocument as PdfLib, StandardFonts, rgb } from 'pdf-lib';
 import sharp from 'sharp';
+import { LOGO_PNG } from '../requests/invoice-pdf';
 import {
   COUNTIES,
   FEES,
@@ -55,11 +56,11 @@ const FONTS = {
   b: font('plex-sans', 'IBMPlexSans-SemiBold.woff'),
 };
 
-const INK = '#1b1d21';
+const INK = '#292728';
 const MUTED = '#5b6069';
 const LINE = '#9a978f';
 const SOFT = '#efede8';
-const MARK = '#b71c1c';
+const MARK = '#f29327';
 
 const A4 = { w: 595.28, h: 841.89 };
 const L = 46;
@@ -101,9 +102,7 @@ class Sheet {
 
   private header() {
     const d = this.doc;
-    d.lineWidth(0.8).strokeColor(INK).rect(L, this.y, 92, 46).stroke();
-    d.font('b').fontSize(15).fillColor(INK).text('DPA', L, this.y + 9, { width: 92, align: 'center' });
-    d.font('r').fontSize(6.5).fillColor(MUTED).text('ARKIVA ONLINE', L, this.y + 29, { width: 92, align: 'center', characterSpacing: 0.8 });
+    d.image(LOGO_PNG, L, this.y - 2, { fit: [92, 50], align: 'center' });
     d.font('b').fontSize(13).fillColor(INK).text('DREJTORIA E PËRGJITHSHME E ARKIVAVE', L + 106, this.y + 6, { width: W - 106, align: 'center' });
     d.font('b').fontSize(11).text(this.title, L + 106, this.y + 25, { width: W - 106, align: 'center' });
     this.y += 56;

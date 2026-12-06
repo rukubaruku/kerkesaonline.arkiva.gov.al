@@ -46,7 +46,7 @@ export const RESPONSE_MATERIALS_MAX = 30;
 
 /** Çfarë bën secili rol, siç shfaqet te faqja e punonjësve */
 export const staffRoleDescriptions: Record<StaffRole, string> = {
-  ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe regjistri i veprimeve.',
+  ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe auditimi i veprimeve.',
   INFORMACION: 'Konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit.',
   SEKTORI: 'Merr kërkesat në shqyrtim, kërkon materiale shtesë, përgatit përgjigjen.',
   PERGJEGJES: 'Miraton përgjigjen e punonjësit ose ia kthen me arsye.',
@@ -109,6 +109,19 @@ export const staffLoginSchema = z.object({
   password: z.string().min(1, 'Shkruani fjalëkalimin'),
 });
 export type StaffLoginInput = z.infer<typeof staffLoginSchema>;
+
+/** Hapi i dytë i hyrjes: kodi me email */
+export const STAFF_CODE_TTL_MINUTES = 10;
+export const STAFF_CODE_MAX_ATTEMPTS = 5;
+export const STAFF_CODE_MAX_SENDS = 5;
+export interface StaffLoginChallenge {
+  twoFactor: true;
+  /** Email-i i maskuar, p.sh. an***@arkiva.gov.al */
+  sentTo: string;
+  resendAvailableAt: string;
+}
+export type StaffLoginResult = StaffMe | StaffLoginChallenge;
+export const isLoginChallenge = (r: StaffLoginResult): r is StaffLoginChallenge => 'twoFactor' in r;
 
 const message = (min: number, label: string) =>
   z.string().trim().min(min, `Shkruani ${label} (të paktën ${min} karaktere)`).max(2000, 'Maksimumi 2000 karaktere');
@@ -318,11 +331,13 @@ export interface IdReview {
   createdAt: string;
 }
 
-/* ───────────── Regjistri i veprimeve (superadmin) ───────────── */
+/* ───────────── Auditimi: veprimet e punonjësve (superadmin) ───────────── */
 
 export const auditActionLabels: Record<string, string> = {
   STAFF_LOGIN: 'Hyrje në panel',
   STAFF_LOGIN_FAILED: 'Hyrje e dështuar',
+  STAFF_2FA_SENT: 'Iu dërgua kodi i hyrjes',
+  STAFF_2FA_FAILED: 'Kod hyrjeje i gabuar',
   STAFF_LOGOUT: 'Dalje nga paneli',
   STAFF_CREATED: 'Krijoi punonjës',
   STAFF_UPDATED: 'Ndryshoi punonjës',

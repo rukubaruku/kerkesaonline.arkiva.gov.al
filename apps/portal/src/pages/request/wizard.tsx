@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CloudOff, Loader2, MessageSquareWarning, Send, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, Check, CloudOff, Loader2, MessageSquareWarning, Send, Trash2 } from 'lucide-react';
 import {
   FEES,
   biographicFormSchema,
@@ -243,7 +243,12 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
     <div className="page" ref={top} style={{ scrollMarginTop: 16 }}>
       <div className="page__head page__head--row">
         <div>
-          <p className="eyebrow">{returned ? `Kërkesa ${detail.code} · për plotësim` : `Kërkesë për të dhëna ${property ? 'pronësore' : 'biografike'}`}</p>
+          <ol className="crumbs" aria-label="Vendndodhja">
+            <li>
+              <Link to="/llogaria">Llogaria ime</Link>
+            </li>
+            <li>{returned ? `Kërkesa ${detail.code}, për plotësim` : `Kërkesë për të dhëna ${property ? 'pronësore' : 'biografike'}`}</li>
+          </ol>
           <h1 className="page__title">{current.title}</h1>
           <p className="page__lead">{(property && PROPERTY_DESC[current.key]) || STEP_DESC[current.key]}</p>
         </div>
@@ -336,7 +341,7 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
             )}
             {step < STEPS.length - 1 ? (
               <Button type="button" onClick={next}>
-                Vazhdo <ArrowRight size={16} aria-hidden />
+                Vazhdo
               </Button>
             ) : (
               <Button type="button" onClick={submit} loading={submitting} disabled={!detail.account.idVerified}>

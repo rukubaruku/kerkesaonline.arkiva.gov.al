@@ -28,7 +28,6 @@ export function RegisterPage() {
   return (
     <div className="page">
       <div className="page__head">
-        <p className="eyebrow">Llogari e re</p>
         <h1 className="page__title">Hapni llogarinë në Arkiva Online</h1>
         <p className="page__lead">
           Me llogarinë aplikoni për të dhëna biografike dhe pronësore nga shtëpia, paguani në çdo bankë dhe e merrni

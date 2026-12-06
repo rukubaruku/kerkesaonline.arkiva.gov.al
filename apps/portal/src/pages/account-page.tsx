@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
-  ArrowRight,
   BookUser,
   CheckCircle2,
   ChevronRight,
@@ -59,7 +58,6 @@ export function AccountPage() {
   return (
     <div className="page">
       <div className="page__head">
-        <p className="eyebrow">Llogaria ime</p>
         <h1 className="page__title">Mirë se vini, {me.firstName}</h1>
         <p className="page__lead">
           Këtu do të bëni dhe do të ndiqni kërkesat tuaja në arkiv.
@@ -78,7 +76,7 @@ export function AccountPage() {
                   <li key={r.id}>
                     <Link to={`/kerkesa/${r.id}`} className="req">
                       <span className="req__main">
-                        <span className="req__code">{r.code ?? "Draft"}</span>
+                        <span className="req__code">{r.code ?? "Pa numër"}</span>
                         <span className="req__title">
                           {serviceLabels[r.serviceType]}
                           {r.subjectName && ` · ${r.subjectName}`}
@@ -137,7 +135,7 @@ export function AccountPage() {
                     loading={starting === "BIOGRAFIKE"}
                     disabled={!!starting}
                   >
-                    Fillo kërkesën <ArrowRight size={15} aria-hidden />
+                    Fillo kërkesën
                   </Button>
                 </article>
                 <article className="service">
@@ -159,7 +157,7 @@ export function AccountPage() {
                     loading={starting === "PRONESORE"}
                     disabled={!!starting}
                   >
-                    Fillo kërkesën <ArrowRight size={15} aria-hidden />
+                    Fillo kërkesën
                   </Button>
                 </article>
               </div>

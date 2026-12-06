@@ -8,7 +8,7 @@ import { Select } from '../../components/choice';
 import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
 import { formatDateTime } from '../request/format';
 
-/** Regjistri i veprimeve: kush bëri çfarë dhe kur. Vetëm për superadminin. */
+/** Auditimi: kush bëri çfarë dhe kur. Vetëm për superadminin. */
 export function AuditPage() {
   const { data: me } = useStaffMe();
   const [staffId, setStaffId] = useState('');
@@ -38,7 +38,7 @@ export function AuditPage() {
     <div className="staff-page">
       <div className="staff-page__head">
         <div>
-          <h1 className="page__title">Regjistri i veprimeve</h1>
+          <h1 className="page__title">Auditimi i veprimeve</h1>
           <p className="page__lead">Çdo veprim i punonjësve në sistem, nga më i fundit.</p>
         </div>
       </div>

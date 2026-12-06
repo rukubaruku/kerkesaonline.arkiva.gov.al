@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
   ExternalLink,
   FileDown,
@@ -607,12 +606,14 @@ export function StaffRequestPage() {
 
   return (
     <div className="staff-page">
-      <Link to="/staf" className="back">
-        <ArrowLeft size={16} aria-hidden /> Kërkesat
-      </Link>
       <div className="staff-page__head">
         <div>
-          <p className="eyebrow">Kërkesë për të dhëna {d.serviceType === 'PRONESORE' ? 'pronësore' : 'biografike'}</p>
+          <ol className="crumbs" aria-label="Vendndodhja">
+            <li>
+              <Link to="/staf">Kërkesat</Link>
+            </li>
+            <li>Të dhëna {d.serviceType === 'PRONESORE' ? 'pronësore' : 'biografike'}</li>
+          </ol>
           <h1 className="page__title page__title--code">
             <span className="mono">{d.code}</span> <StatusBadge status={d.status} />
             {d.priority === 'PERSHPEJTUAR' && (
