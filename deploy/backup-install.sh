@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Aktivizon backup-in e përditshëm të databazës (një herë, si root):
+# Aktivizon backup-in e përditshëm të databazës dhe të dokumenteve (një herë, si root):
 #   sudo /opt/kerkesaonline/deploy/backup-install.sh
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Ekzekutojeni si root (sudo)." >&2; exit 1; }
@@ -7,6 +7,11 @@ APP_DIR=/opt/kerkesaonline
 KEY_FILE=/etc/kerkesaonline/backup.key
 
 # Vetëm klienti i MySQL (mysqldump), jo serveri: databaza mbetet në serverin e databazës
+if ! command -v rsync >/dev/null; then
+  echo "→ Instalimi i rsync (për kopjen e dokumenteve)"
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq rsync
+fi
 if ! command -v mysqldump >/dev/null; then
   echo "→ Instalimi i klientit MySQL (mysqldump)"
   DEBIAN_FRONTEND=noninteractive apt-get update -qq

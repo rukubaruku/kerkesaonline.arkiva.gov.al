@@ -3,6 +3,8 @@
 #   sudo /opt/kerkesaonline/deploy/db-restore.sh                 → lista e backup-eve
 #   sudo /opt/kerkesaonline/deploy/db-restore.sh SKEDARI --sql   → vetëm deshifron në SKEDARI.sql (për kontroll)
 #   sudo /opt/kerkesaonline/deploy/db-restore.sh SKEDARI         → e rikthen në databazën e DATABASE_URL
+#   sudo /opt/kerkesaonline/deploy/db-restore.sh --dokumentet DOSJA → rikthen dokumentet nga një kopje
+#     (shton/zëvendëson skedarët e kopjes; skedarët më të rinj se kopja nuk fshihen)
 # Rikthimi zëvendëson të gjitha të dhënat aktuale. Para tij merret automatikisht një backup i gjendjes aktuale.
 set -euo pipefail
 umask 077
@@ -15,8 +17,27 @@ SYSTEMCTL=${SYSTEMCTL:-systemctl}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 if [ $# -eq 0 ]; then
-  echo "Backup-et në $BACKUP_DIR:"
+  echo "Databaza ($BACKUP_DIR):"
   ls -1t "$BACKUP_DIR"/kerkesa_online_*.sql.gz.enc 2>/dev/null | while read -r f; do printf '  %s  %s\n' "$(du -h "$f" | cut -f1)" "$f"; done
+  echo "Dokumentet ($BACKUP_DIR/dokumentet):"
+  find "$BACKUP_DIR/dokumentet" -mindepth 1 -maxdepth 1 -type d ! -name '*.tmp' 2>/dev/null | sort -r | while read -r d; do
+    printf '  %6s skedarë  %s\n' "$(find "$d" -type f | wc -l)" "$d"
+  done
+  exit 0
+fi
+
+if [ "$1" = "--dokumentet" ]; then
+  SRC=${2:-}
+  [ -d "$SRC" ] || { echo "Jepni dosjen e kopjes, p.sh. $BACKUP_DIR/dokumentet/2026-12-06_023012" >&2; exit 1; }
+  STORAGE=$(grep -E '^STORAGE_DIR=' "$ENV_FILE" | cut -d= -f2- | tr -d '"' || true)
+  STORAGE=${STORAGE:-/var/lib/kerkesaonline/storage}
+  echo "Dokumentet e kopjes $(basename "$SRC") ($(find "$SRC" -type f | wc -l) skedarë) do të kopjohen te $STORAGE."
+  echo "Skedarët që mungojnë rikthehen; ata që ekzistojnë zëvendësohen me versionin e kopjes."
+  read -r -p "Shkruani RIKTHE për të vazhduar: " ok
+  [ "$ok" = "RIKTHE" ] || { echo "U anulua."; exit 1; }
+  OWNER=$(stat -c '%U:%G' "$STORAGE")
+  rsync -a --chown="$OWNER" "$SRC/" "$STORAGE/"
+  echo "✓ Dokumentet u rikthyen te $STORAGE."
   exit 0
 fi
 
@@ -50,7 +71,7 @@ decrypt > "$WORK/restore.sql" 2>/dev/null || { echo "✗ Backup-i nuk deshifrohe
 [[ $(tail -n 1 "$WORK/restore.sql") == "-- Dump completed"* ]] || { echo "✗ Backup-i është i paplotë ose çelësi është i gabuar" >&2; exit 1; }
 
 echo "→ Backup i gjendjes aktuale, para rikthimit"
-LABEL=para-rikthimit "$HERE/db-backup.sh"
+LABEL=para-rikthimit SKIP_DOCS=1 "$HERE/db-backup.sh"
 
 echo "→ Ndalimi i API-t"
 $SYSTEMCTL stop "$SERVICE" || true

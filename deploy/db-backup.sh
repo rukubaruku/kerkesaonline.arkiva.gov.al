@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Backup i databazës së Kërkesave Online. Ekzekutohet çdo natë nga kerkesaonline-backup.timer,
+# Backup i databazës dhe i dokumenteve të Kërkesave Online. Ekzekutohet çdo natë nga kerkesaonline-backup.timer,
 # ose me dorë:  sudo /opt/kerkesaonline/deploy/db-backup.sh
 #
 # - lidhet me databazën në serverin e databazës me të dhënat e DATABASE_URL (api.env), me TLS;
 # - eksporton gjithë databazën pa e ndalur API-n (--single-transaction: pamje e qëndrueshme);
 # - e kompreson dhe e enkripton (AES-256) me çelësin /etc/kerkesaonline/backup.key;
 # - kontrollon që skedari hapet, pastaj fshin backup-et e vjetra:
-#   ditoret mbahen KEEP_DAYS ditë, ato të datës 1 të muajit KEEP_MONTHS muaj.
+#   ditoret mbahen KEEP_DAYS ditë, ato të datës 1 të muajit KEEP_MONTHS muaj;
+# - kopjon dokumentet e ngarkuara (STORAGE_DIR, të enkriptuara tashmë me STORAGE_KEY) në
+#   dokumentet/DATA: secila kopje është e plotë, por skedarët e pandryshuar ndajnë të njëjtin
+#   vend në disk me kopjen e mëparshme (hardlink), ndaj zë vend vetëm çfarë është e re.
+# SKIP_DOCS=1 merr vetëm databazën (p.sh. para rikthimit të saj).
 set -euo pipefail
 umask 077
 
@@ -16,10 +20,12 @@ BACKUP_DIR=${BACKUP_DIR:-/var/backups/kerkesaonline}
 KEEP_DAYS=${KEEP_DAYS:-14}
 KEEP_MONTHS=${KEEP_MONTHS:-12}
 LABEL=${LABEL:-}
+SKIP_DOCS=${SKIP_DOCS:-}
 
 [ -f "$ENV_FILE" ] || { echo "Mungon $ENV_FILE" >&2; exit 1; }
 [ -s "$KEY_FILE" ] || { echo "Mungon çelësi $KEY_FILE. Ekzekutoni deploy/backup-install.sh" >&2; exit 1; }
 command -v mysqldump >/dev/null || { echo "Mungon mysqldump. Ekzekutoni deploy/backup-install.sh" >&2; exit 1; }
+[ -n "$SKIP_DOCS" ] || command -v rsync >/dev/null || { echo "Mungon rsync. Ekzekutoni deploy/backup-install.sh" >&2; exit 1; }
 
 URL=$(grep -E '^DATABASE_URL=' "$ENV_FILE" | cut -d= -f2- | tr -d '"')
 re='^mysql://([^:]+):([^@]+)@([^:/]+)(:([0-9]+))?/([^?]+)'
@@ -58,3 +64,30 @@ echo "✓ $OUT ($(du -h "$OUT" | cut -f1))"
 find "$BACKUP_DIR" -maxdepth 1 -name 'kerkesa_online_*.sql.gz.enc' ! -name 'kerkesa_online_????-??-01_*' -mtime +"$KEEP_DAYS" -print -delete | sed 's/^/  fshihet /'
 find "$BACKUP_DIR" -maxdepth 1 -name 'kerkesa_online_????-??-01_*.sql.gz.enc' -mtime +"$((KEEP_MONTHS * 31))" -print -delete | sed 's/^/  fshihet /'
 find "$BACKUP_DIR" -maxdepth 1 -name '*.tmp' -mmin +120 -delete
+
+[ -z "$SKIP_DOCS" ] || exit 0
+
+# ── Dokumentet ──
+STORAGE=$(grep -E '^STORAGE_DIR=' "$ENV_FILE" | cut -d= -f2- | tr -d '"' || true)
+STORAGE=${STORAGE:-/var/lib/kerkesaonline/storage}
+[ -d "$STORAGE" ] || { echo "✗ Dosja e dokumenteve nuk u gjet: $STORAGE" >&2; exit 1; }
+DOCS="$BACKUP_DIR/dokumentet"
+mkdir -p "$DOCS"
+chmod 700 "$DOCS"
+SNAP="$DOCS/${STAMP}${LABEL:+_$LABEL}"
+PREV=$(find "$DOCS" -mindepth 1 -maxdepth 1 -type d ! -name '*.tmp' | sort | tail -n 1)
+echo "→ Dokumentet nga $STORAGE"
+rm -rf "${SNAP:?}.tmp"
+rsync -a --delete ${PREV:+--link-dest="$PREV"} "$STORAGE/" "$SNAP.tmp/"
+# Kontrolli: i njëjti numër skedarësh si në burim
+N_SRC=$(find "$STORAGE" -type f | wc -l)
+N_DST=$(find "$SNAP.tmp" -type f | wc -l)
+[ "$N_SRC" = "$N_DST" ] || { echo "✗ Kopja e dokumenteve nuk përputhet ($N_DST nga $N_SRC skedarë)" >&2; exit 1; }
+mv "$SNAP.tmp" "$SNAP"
+touch "$SNAP"
+NEW=$(find "$SNAP" -type f -links 1 | wc -l)
+echo "✓ $SNAP ($N_DST skedarë, $NEW të rinj; gjithsej në disk $(du -sh "$DOCS" | cut -f1))"
+
+find "$DOCS" -mindepth 1 -maxdepth 1 -type d ! -name '????-??-01_*' ! -name '*.tmp' -mtime +"$KEEP_DAYS" -print -exec rm -rf {} + | sed 's/^/  fshihet /'
+find "$DOCS" -mindepth 1 -maxdepth 1 -type d -name '????-??-01_*' ! -name '*.tmp' -mtime +"$((KEEP_MONTHS * 31))" -print -exec rm -rf {} + | sed 's/^/  fshihet /'
+find "$DOCS" -mindepth 1 -maxdepth 1 -type d -name '*.tmp' -mmin +120 -exec rm -rf {} +

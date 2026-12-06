@@ -226,9 +226,11 @@ Komandat pyesin për fjalëkalimin pa e shfaqur në ekran.
 
 Nëse serveri i email-it nuk punon dhe askush nuk hyn dot, kodi me email mund të çaktivizohet përkohësisht: shtoni `STAFF_2FA=off` në `/etc/kerkesaonline/api.env` dhe rinisni shërbimin (`systemctl restart kerkesaonline-api`). Hiqeni sapo email-i të punojë sërish.
 
-## Backup-i i databazës
+## Backup-i i databazës dhe i dokumenteve
 
 Çdo natë rreth orës 02:30, serveri i aplikacioneve merr një kopje të databazës nga serveri i databazës. Lidhja është me TLS dhe pa ndalur aplikacionin. Kopja kompresohet, enkriptohet (AES-256) dhe ruhet te `/var/backups/kerkesaonline`. Mbahen ditoret e 14 ditëve të fundit dhe ato të datës 1 të çdo muaji për 12 muaj.
+
+Në të njëjtën kohë kopjohen edhe dokumentet e ngarkuara (`/var/lib/kerkesaonline/storage`) te `/var/backups/kerkesaonline/dokumentet/DATA_ORA`, me të njëjtat rregulla ruajtjeje. Dokumentet janë tashmë të enkriptuara nga aplikacioni me `STORAGE_KEY`, prandaj kopja i ruan ashtu siç janë. Çdo kopje ditore duket e plotë, por skedarët që nuk kanë ndryshuar nuk zënë vend të dytë në disk (hard link). Kështu hapësira rritet vetëm me dokumentet e reja.
 
 Aktivizimi, një herë:
 
@@ -236,9 +238,9 @@ Aktivizimi, një herë:
 git -C /opt/kerkesaonline pull --ff-only && sudo /opt/kerkesaonline/deploy/backup-install.sh
 ```
 
-Skripti instalon vetëm klientin MySQL (`mysqldump`, jo serverin), krijon çelësin `/etc/kerkesaonline/backup.key`, aktivizon timer-in dhe merr backup-in e parë.
+Skripti instalon klientin MySQL (`mysqldump`, jo serverin) dhe `rsync`, krijon çelësin `/etc/kerkesaonline/backup.key`, aktivizon timer-in dhe merr backup-in e parë.
 
-**Ruajeni çelësin jashtë serverit** (`cat /etc/kerkesaonline/backup.key`), bashkë me `STORAGE_KEY`. Pa të, backup-et nuk hapen.
+**Ruajeni çelësin jashtë serverit** (`cat /etc/kerkesaonline/backup.key`), bashkë me `STORAGE_KEY`. Pa çelësin, backup-et e databazës nuk hapen. Pa `STORAGE_KEY`, dokumentet nuk lexohen.
 
 Kontrolli:
 
@@ -268,7 +270,15 @@ sudo /opt/kerkesaonline/deploy/db-restore.sh /var/backups/kerkesaonline/kerkesa_
 
 Rikthimi kërkon të shkruani `RIKTHE`. Para tij merret automatikisht një backup i gjendjes aktuale (`…_para-rikthimit`). API-ja ndalet gjatë rikthimit dhe riniset vetë.
 
-Backup-et janë në serverin e aplikacioneve, jo në atë të databazës, ndaj mbijetojnë një prishje të serverit të databazës. Për mbrojtje edhe nga humbja e të dy serverave, kopjoni rregullisht dosjen `/var/backups/kerkesaonline` edhe në një vend tjetër. Dokumentet e ngarkuara (`/var/lib/kerkesaonline/storage`) nuk përfshihen në këtë backup.
+Rikthimi i dokumenteve nga një kopje:
+
+```bash
+sudo /opt/kerkesaonline/deploy/db-restore.sh --dokumentet /var/backups/kerkesaonline/dokumentet/DATA_ORA
+```
+
+Skedarët që mungojnë rikthehen. Ata që ekzistojnë zëvendësohen me versionin e kopjes. Dokumentet e ngarkuara pas kopjes nuk fshihen. Zakonisht databaza dhe dokumentet rikthehen nga e njëjta datë.
+
+Backup-et janë në serverin e aplikacioneve, jo në atë të databazës, ndaj mbijetojnë një prishje të serverit të databazës. Për mbrojtje edhe nga humbja e të dy serverave, kopjoni rregullisht dosjen `/var/backups/kerkesaonline` edhe në një vend tjetër (p.sh. me `rsync -aH`, që ruan hard link-et).
 
 ## Përditësimet
 

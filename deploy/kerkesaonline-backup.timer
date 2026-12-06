@@ -1,6 +1,6 @@
 # /etc/systemd/system/kerkesaonline-backup.timer
 [Unit]
-Description=Arkiva Online: backup i përditshëm i databazës
+Description=Arkiva Online: backup i përditshëm i databazës dhe i dokumenteve
 
 [Timer]
 OnCalendar=*-*-* 02:30:00

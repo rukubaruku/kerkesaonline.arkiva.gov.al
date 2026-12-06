@@ -1,6 +1,6 @@
 # /etc/systemd/system/kerkesaonline-backup.service
 [Unit]
-Description=Arkiva Online: backup i databazës
+Description=Arkiva Online: backup i databazës dhe i dokumenteve
 After=network-online.target
 Wants=network-online.target
 
