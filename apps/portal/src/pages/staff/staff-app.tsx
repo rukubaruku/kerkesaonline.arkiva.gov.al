@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Bell, CheckCircle2, LogOut } from 'lucide-react';
+import { AlertCircle, Bell, CheckCircle2, LogOut, X } from 'lucide-react';
 import {
   EMAIL_CODE_LENGTH,
   STAFF_CODE_TTL_MINUTES,
@@ -14,6 +14,7 @@ import {
   type StaffLoginChallenge,
   type StaffLoginInput,
   type StaffMe,
+  type StaffNotificationItem,
 } from '@arkiva/shared';
 import { Alert, Button, Field, Input, PasswordInput } from '../../components/form';
 import { ApiError, queryClient } from '../../lib/api';
@@ -77,7 +78,9 @@ function NotificationBell({ unread }: { unread: number }) {
             )}
           </div>
           {list.isLoading ? (
-            <p className="bell__empty">Duke u hapur…</p>
+            <p className="bell__empty">
+              <span className="spinner spinner--xs" aria-hidden /> Duke u hapur…
+            </p>
           ) : !list.data?.length ? (
             <p className="bell__empty">Nuk keni njoftime.</p>
           ) : (
@@ -104,6 +107,66 @@ function NotificationBell({ unread }: { unread: number }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Kur numri i njoftimeve rritet, njoftimi i ri shfaqet për pak sekonda në cep të ekranit */
+function NotificationToast({ unread }: { unread: number }) {
+  const prev = useRef<number | null>(null);
+  const navigate = useNavigate();
+  const [toast, setToast] = useState<StaffNotificationItem | null>(null);
+
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = unread;
+    if (before === null || unread <= before) return;
+    // Diçka ndryshoi: radhët dhe kërkesa e hapur rifreskohen pa rifreskuar faqen
+    queryClient.invalidateQueries({ queryKey: ['staff-queue'] });
+    queryClient.invalidateQueries({ queryKey: ['staff-request'] });
+    let alive = true;
+    staffApi
+      .notifications()
+      .then((list) => {
+        queryClient.setQueryData(['staff-notifications'], list);
+        const latest = list.find((n) => !n.readAt);
+        if (alive && latest) setToast(latest);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [unread]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 7000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  if (!toast) return null;
+  return (
+    <div className="toast" role="status" key={toast.id}>
+      <span className="toast__icon" aria-hidden>
+        <Bell size={16} />
+      </span>
+      <button
+        type="button"
+        className="toast__body"
+        onClick={async () => {
+          setToast(null);
+          await staffApi.readNotification(toast.id).catch(() => undefined);
+          queryClient.invalidateQueries({ queryKey: ['staff-me'] });
+          queryClient.invalidateQueries({ queryKey: ['staff-notifications'] });
+          if (toast.requestId) navigate(`/staf/kerkesa/${toast.requestId}`);
+        }}
+      >
+        <strong>Njoftim i ri</strong>
+        <span>{toast.text}</span>
+      </button>
+      <button type="button" className="toast__close" onClick={() => setToast(null)} aria-label="Mbyll">
+        <X size={15} />
+      </button>
     </div>
   );
 }
@@ -158,7 +221,7 @@ function StaffLayout() {
             </nav>
           )}
           <div className="header-actions">
-            <ThemeToggle className="bell__btn" compact />
+            <ThemeToggle className="bell__btn" />
             {!pending && <NotificationBell unread={me.unreadNotifications} />}
             <Link to="/staf/fjalekalimi" className="staff-user hide-sm" title="Fjalëkalimi im">
               {me.firstName} {me.lastName}
@@ -172,8 +235,11 @@ function StaffLayout() {
         </div>
       </header>
       <main className="staff-main">
-        <Outlet />
+        <div className="route-enter" key={pathname}>
+          <Outlet />
+        </div>
       </main>
+      {!pending && <NotificationToast unread={me.unreadNotifications} />}
     </div>
   );
 }
@@ -234,8 +300,8 @@ function StaffLogin() {
           <form className="panel" onSubmit={onSubmit} noValidate>
             <div className="panel__body staff-login__body">
               <div>
-                <h1 className="panel__title">Hyrja në panel</h1>
-                <p className="panel__desc">Me email-in e punës. Pas fjalëkalimit do t'ju dërgojmë një kod me email.</p>
+                <h1 className="panel__title">Menaxhimi i kërkesave</h1>
+                <p className="panel__desc">Platforma e menaxhimit të kërkesave për të dhëna pronësore dhe biografike</p>
               </div>
               {error && <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />}
               <Field label="Email-i i punës" error={errors.email?.message}>

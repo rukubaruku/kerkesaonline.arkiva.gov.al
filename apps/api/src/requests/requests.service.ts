@@ -10,6 +10,7 @@ import {
   emptyBiographicForm,
   formatLek,
   onlySchool,
+  serviceLabels,
   type BiographicForm,
   type BiographicRequestDetail,
   type RequestDocType,
@@ -17,6 +18,7 @@ import {
   type ResponseFileType,
 } from '@arkiva/shared';
 import { env } from '../common/env';
+import { notifyStaff, staffIdsWithRoles } from '../staff/staff-notify';
 import { uploadName } from '../common/http';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -339,6 +341,12 @@ export class RequestsService {
       await tx.auditLog.create({
         data: { actorType: 'QYTETAR', actorId: citizenId, action: 'REQUEST_SUBMITTED', entityType: 'Request', entityId: id },
       });
+      await notifyStaff(
+        tx,
+        await staffIdsWithRoles(tx, ['INFORMACION', 'PERGJEGJES']),
+        id,
+        `Kërkesë e re ${code} (${serviceLabels[request.serviceType].toLowerCase()}) nga ${request.citizen.firstName} ${request.citizen.lastName}. Pret pagesën.`,
+      );
     });
     return this.get(citizenId, id);
   }
@@ -388,14 +396,12 @@ export class RequestsService {
       await tx.auditLog.create({
         data: { actorType: 'QYTETAR', actorId: request.citizenId, action: 'REQUEST_RESUBMITTED', entityType: 'Request', entityId: request.id },
       });
-      if (paid && request.assignedToId)
-        await tx.staffNotification.create({
-          data: {
-            staffId: request.assignedToId,
-            requestId: request.id,
-            text: `Qytetari e plotësoi dhe e ridërgoi kërkesën ${request.code}.`,
-          },
-        });
+      await notifyStaff(
+        tx,
+        paid && request.assignedToId ? [request.assignedToId] : await staffIdsWithRoles(tx, paid ? ['PERGJEGJES'] : ['INFORMACION']),
+        request.id,
+        `Qytetari e plotësoi dhe e ridërgoi kërkesën ${request.code}.`,
+      );
     });
     return this.get(request.citizenId, request.id);
   }
@@ -466,6 +472,7 @@ export class RequestsService {
             messageToCitizen: 'Mandati u ngarkua. Punonjësi do të verifikojë pagesën dhe dokumentet.',
           },
         });
+        await notifyStaff(tx, await staffIdsWithRoles(tx, ['INFORMACION']), id, `Mandati i pagesës për kërkesën ${request.code} u ngarkua dhe pret verifikimin.`);
       }
       await tx.auditLog.create({
         data: { actorType: 'QYTETAR', actorId: citizenId, action: 'PAYMENT_SLIP_UPLOADED', entityType: 'Invoice', entityId: inv.id },

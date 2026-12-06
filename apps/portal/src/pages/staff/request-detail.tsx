@@ -79,9 +79,9 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 
 /* ───────────── Veprimet ───────────── */
 
-type Mode = 'confirm' | 'reject-slip' | 'return' | 'reject' | 'return-response';
+type Mode = 'confirm' | 'assign' | 'reject-slip' | 'return' | 'reject' | 'return-response';
 
-const messageCopy: Record<Exclude<Mode, 'confirm'>, { title: string; label: string; hint: string; button: string; placeholder: string; min: number }> = {
+const messageCopy: Record<Exclude<Mode, 'confirm' | 'assign'>, { title: string; label: string; hint: string; button: string; placeholder: string; min: number }> = {
   'reject-slip': {
     title: 'Pagesa nuk është në rregull',
     label: 'Mesazhi për qytetarin',
@@ -116,7 +116,7 @@ const messageCopy: Record<Exclude<Mode, 'confirm'>, { title: string; label: stri
   },
 };
 
-function MessageForm({ mode, detail, onDone, onCancel }: { mode: Exclude<Mode, 'confirm'>; detail: StaffRequestDetail; onDone: (d: StaffRequestDetail) => void; onCancel: () => void }) {
+function MessageForm({ mode, detail, onDone, onCancel }: { mode: Exclude<Mode, 'confirm' | 'assign'>; detail: StaffRequestDetail; onDone: (d: StaffRequestDetail) => void; onCancel: () => void }) {
   const copy = messageCopy[mode];
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -197,6 +197,59 @@ function ConfirmPayment({ detail, onDone, onCancel }: { detail: StaffRequestDeta
   );
 }
 
+/** Përgjegjësi zgjedh punonjësin e sektorit që do ta shqyrtojë kërkesën */
+function AssignWorker({ detail, onDone, onCancel }: { detail: StaffRequestDetail; onDone: (d: StaffRequestDetail) => void; onCancel: () => void }) {
+  const list = useQuery({ queryKey: ['staff-assignees'], queryFn: staffApi.assignees, staleTime: 0 });
+  const [picked, setPicked] = useState<string | null>(null);
+  const m = useMutation({ mutationFn: (id: string) => staffApi.assign(detail.id, id), onSuccess: onDone });
+  const people = (list.data ?? []).filter((p) => p.id !== detail.assignee?.id);
+  return (
+    <div className="action-form enter">
+      <h3 className="action-form__title">{detail.assignee ? 'Kaloja një punonjësi tjetër' : 'Cakto punonjësin'}</h3>
+      <p className="muted" style={{ fontSize: 13.5 }}>
+        Punonjësi merr njoftim në panel dhe me email. Kërkesa i shfaqet te „Të miat”.
+      </p>
+      {list.isLoading ? (
+        <Loader label="Po hapen punonjësit…" />
+      ) : list.error ? (
+        <Alert tone="error" icon={<AlertCircle size={18} />} title={errorText(list.error)} />
+      ) : !people.length ? (
+        <Alert tone="warn" icon={<AlertCircle size={18} />} title="Nuk ka punonjës aktivë të sektorit">
+          Shtoni punonjës me rolin „Sektori i shërbimit ndaj qytetarëve” te Punonjësit.
+        </Alert>
+      ) : (
+        <ul className="assignees" role="radiogroup" aria-label="Punonjësit e sektorit">
+          {people.map((p) => (
+            <li key={p.id}>
+              <button type="button" role="radio" aria-checked={picked === p.id} className="assignee" onClick={() => setPicked(p.id)}>
+                <span className="assignee__avatar" aria-hidden>
+                  {p.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
+                </span>
+                <span className="assignee__text">
+                  <span className="assignee__name">{p.name}</span>
+                  <span className="assignee__load" data-tone={p.open >= 5 ? 'busy' : undefined}>
+                    {p.open === 0 ? 'Pa kërkesa në punë' : p.open === 1 ? '1 kërkesë në punë' : `${p.open} kërkesa në punë`}
+                  </span>
+                </span>
+                {picked === p.id && <CheckCircle2 size={18} className="assignee__check" aria-hidden />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {m.error && <Alert tone="error" icon={<AlertCircle size={18} />} title={errorText(m.error)} />}
+      <div className="action-form__buttons">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Anulo
+        </Button>
+        <Button type="button" size="sm" loading={m.isPending} disabled={!picked} onClick={() => picked && m.mutate(picked)}>
+          <UserCheck size={16} aria-hidden /> Cakto
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 const updateDetail = (d: StaffRequestDetail) => {
   queryClient.setQueryData(['staff-request', d.id], d);
   queryClient.invalidateQueries({ queryKey: ['staff-queue'] });
@@ -209,7 +262,10 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const inv = detail.invoice;
   const idOk = !me.idCheck || detail.citizenIdVerified;
   const admin = me.roles.includes('ADMIN');
-  const mine = detail.assignee?.id === me.id || admin;
+  // Përgjegjësi dhe superadmini caktojnë punonjësin; punonjësi i sektorit punon vetëm me kërkesat e veta
+  const head = admin || me.roles.includes('PERGJEGJES');
+  const worker = me.roles.includes('SEKTORI') && !head;
+  const mine = detail.assignee?.id === me.id;
   const quick = useMutation({
     mutationFn: (kind: 'take' | 'release') => (kind === 'take' ? staffApi.take(detail.id) : staffApi.release(detail.id)),
     onSuccess: (d, kind) => {
@@ -221,17 +277,22 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const allowed = {
     confirm: can(me.roles, 'payment') && (s === 'NE_VERIFIKIM' || s === 'PRET_PAGESEN') && !!inv && inv.status !== 'E_KONFIRMUAR' && idOk,
     rejectSlip: can(me.roles, 'payment') && s === 'NE_VERIFIKIM' && inv?.status === 'MANDAT_I_NGARKUAR',
-    take: can(me.roles, 'sector') && s === 'PRANUAR',
-    return: can(me.roles, 'sector') && (s === 'PRANUAR' || (s === 'NE_SHQYRTIM' && mine)),
-    release: can(me.roles, 'sector') && s === 'NE_SHQYRTIM' && mine,
-    reject: admin && ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM'].includes(s),
+    assign: head && (s === 'PRANUAR' || s === 'NE_SHQYRTIM'),
+    take: worker && s === 'PRANUAR',
+    return: worker && s === 'NE_SHQYRTIM' && mine,
+    release: worker && s === 'NE_SHQYRTIM' && mine,
+    reject:
+      (admin && ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM'].includes(s)) ||
+      (worker && s === 'NE_SHQYRTIM' && mine),
   };
   const info =
     s === 'NE_SHQYRTIM' && detail.assignee && detail.assignee.id !== me.id
       ? `Në shqyrtim te ${detail.assignee.name}.`
-      : s === 'PRANUAR' && !can(me.roles, 'sector')
-        ? 'Pagesa u konfirmua. Printoni dosjen dhe dorëzojeni te Sektori i Shërbimit ndaj Qytetarëve.'
-        : null;
+      : s === 'PRANUAR' && head
+        ? 'Pagesa u konfirmua. Caktoni punonjësin e sektorit që do ta shqyrtojë.'
+        : s === 'PRANUAR' && !can(me.roles, 'sector')
+          ? 'Pagesa u konfirmua. Kërkesa pret që përgjegjësi i sektorit të caktojë punonjësin.'
+          : null;
   if (!Object.values(allowed).some(Boolean) && !info && !done) return null;
 
   const finish = (label: string) => (d: StaffRequestDetail) => {
@@ -264,8 +325,14 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
             <Alert tone="error" icon={<AlertCircle size={18} />} title={errorText(quick.error)} />
           </div>
         )}
-        {mode === 'confirm' ? (
-          <ConfirmPayment detail={detail} onDone={finish('Pagesa u konfirmua. Printoni dosjen dhe dorëzojeni te sektori.')} onCancel={() => setMode(null)} />
+        {mode === 'assign' ? (
+          <AssignWorker
+            detail={detail}
+            onDone={(d) => finish(`Kërkesa iu caktua ${d.assignee?.name ?? 'punonjësit'}. Ai u njoftua.`)(d)}
+            onCancel={() => setMode(null)}
+          />
+        ) : mode === 'confirm' ? (
+          <ConfirmPayment detail={detail} onDone={finish('Pagesa u konfirmua. Përgjegjësi i sektorit u njoftua për të caktuar punonjësin.')} onCancel={() => setMode(null)} />
         ) : mode ? (
           <MessageForm
             mode={mode}
@@ -291,6 +358,11 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
             {allowed.rejectSlip && (
               <Button size="sm" variant="secondary" onClick={() => setMode('reject-slip')}>
                 <XCircle size={16} aria-hidden /> Pagesa nuk është në rregull
+              </Button>
+            )}
+            {allowed.assign && (
+              <Button size="sm" variant={s === 'PRANUAR' ? 'primary' : 'secondary'} onClick={() => setMode('assign')}>
+                <UserCheck size={16} aria-hidden /> {detail.assignee ? 'Kaloja një punonjësi tjetër' : 'Cakto punonjësin'}
               </Button>
             )}
             {allowed.take && (
@@ -763,7 +835,7 @@ export function StaffRequestPage() {
           <section className="panel">
             <div className="panel__body">
               <h2 className="section-label" style={{ marginTop: 0 }}>
-                Historia
+                Historiku i veprimeve
               </h2>
               <ol className="timeline">
                 {d.history.map((h) => (

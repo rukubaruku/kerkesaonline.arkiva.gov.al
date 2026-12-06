@@ -57,9 +57,6 @@ export function AccountPage() {
     <div className="page">
       <div className="page__head">
         <h1 className="page__title">Mirë se vini, {me.firstName}</h1>
-        <p className="page__lead">
-          Këtu do të bëni dhe do të ndiqni kërkesat tuaja në arkiv.
-        </p>
       </div>
 
       <div className="account">

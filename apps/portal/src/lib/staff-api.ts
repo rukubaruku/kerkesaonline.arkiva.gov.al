@@ -14,6 +14,7 @@ import type {
   StaffLoginInput,
   StaffLoginResult,
   StaffMe,
+  StaffAssignee,
   StaffQueueResponse,
   StaffRequestDetail,
 } from '@arkiva/shared';
@@ -33,13 +34,14 @@ export const staffApi = {
   setMemberActive: (id: string, active: boolean) => request<StaffMemberSaved>(`/staff/members/${id}/active`, json('POST', { active })),
   resetMemberPassword: (id: string) => request<StaffMemberSaved>(`/staff/members/${id}/reset-password`, json('POST')),
 
-  queue: (status: string, q: string, mine = false) => {
+  queue: (tab: string, q: string) => {
     const params = new URLSearchParams();
-    if (status) params.set('status', status);
+    if (tab) params.set('tab', tab);
     if (q.trim()) params.set('q', q.trim());
-    if (mine) params.set('mine', '1');
     return request<StaffQueueResponse>(`/staff/requests?${params}`);
   },
+  assignees: () => request<StaffAssignee[]>('/staff/requests/assignees'),
+  assign: (id: string, staffId: string) => request<StaffRequestDetail>(`/staff/requests/${id}/assign`, json('POST', { staffId })),
   get: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}`),
   confirmPayment: (id: string, data: ConfirmPaymentInput) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/confirm-payment`, json('POST', data)),
@@ -92,9 +94,10 @@ export function useStaffMe() {
         throw e;
       }
     },
-    staleTime: 60_000,
+    staleTime: 20_000,
     // Numri i njoftimeve të palexuara rifreskohet vetë
-    refetchInterval: 60_000,
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: true,
   });
 }
 

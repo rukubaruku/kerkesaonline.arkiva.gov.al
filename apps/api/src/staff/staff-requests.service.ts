@@ -15,6 +15,10 @@ import {
   requestStatusLabels,
   confirmPaymentSchema,
   type StaffDocument,
+  type QueueTab,
+  queueTabsFor,
+  seesOnlyOwn,
+  type StaffAssignee,
   type StaffQueueResponse,
   type StaffRequestDetail,
   type StaffRequestRow,
@@ -27,12 +31,16 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { FORM_INCLUDE, REQUEST_DOCS_WHERE, requestToForm, sniffMime } from '../requests/requests.service';
 import { isAdmin, staffName, staffRoles } from './staff-http';
+import { renderDossier, type DossierAttachment } from './dossier-pdf';
+import { notifyStaff, staffIdsWithRoles } from './staff-notify';
 
 /** Kartat e identitetit (të llogarisë ose të ngarkuara te kërkesa) */
 const ID_CARD_TYPES: readonly string[] = ['KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'KARTE_IDENTITETI'];
 /** Kartën e identitetit e shohin vetëm superadmini dhe Informacioni, që kontrollon kërkuesin */
 const seesIdCard = (staff?: Staff) => !!staff && staffRoles(staff).some((r) => r === 'ADMIN' || r === 'INFORMACION');
-import { renderDossier, type DossierAttachment } from './dossier-pdf';
+
+/** Statuset ku kërkesa është në punë te një punonjës i sektorit */
+const WORKING_STATUSES: RequestStatus[] = ['NE_SHQYRTIM', 'NE_MIRATIM', 'PER_PLOTESIM', 'RISHIKIM', 'PRET_FOTOKOPJET'];
 import { deadlineFrom, holidaySet } from './work-days';
 
 const DETAIL_INCLUDE = {
@@ -69,20 +77,6 @@ const DETAIL_INCLUDE = {
 
 type Detail = Prisma.RequestGetPayload<{ include: typeof DETAIL_INCLUDE }>;
 
-/** Statuset që shfaqen në radhë; draftet nuk i sheh punonjësi */
-const QUEUE_STATUSES: RequestStatus[] = [
-  'NE_VERIFIKIM',
-  'PRET_PAGESEN',
-  'PER_PLOTESIM',
-  'PRANUAR',
-  'NE_SHQYRTIM',
-  'NE_MIRATIM',
-  'PRET_FOTOKOPJET',
-  'RISHIKIM',
-  'PERFUNDUAR',
-  'REFUZUAR',
-];
-
 const docDto = (d: { id: string; type: string; originalName: string; mimeType: string; sizeBytes: number; createdAt: Date }): StaffDocument => ({
   id: d.id,
   type: d.type as StaffDocument['type'],
@@ -105,26 +99,58 @@ export class StaffRequestsService {
 
   /* ───────────── Radha ───────────── */
 
-  /** `mine`: vetëm kërkesat që punonjësi ka marrë në shqyrtim */
-  async queue(staff: Staff, status: string | undefined, q: string | undefined, mine = false): Promise<StaffQueueResponse> {
-    const statuses = status && QUEUE_STATUSES.includes(status as RequestStatus) ? [status as RequestStatus] : QUEUE_STATUSES;
+  /** Kushti i secilës menu; punonjësi i sektorit sheh vetëm kërkesat e veta te të mbyllurat */
+  private tabWhere(staff: Staff, tab: QueueTab): Prisma.RequestWhereInput {
+    const own = seesOnlyOwn(staffRoles(staff));
+    switch (tab) {
+      case 'te-reja':
+        return { status: { in: ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PRANUAR'] }, assignedToId: null };
+      case 'verifikim':
+        return { status: 'NE_VERIFIKIM' };
+      case 'pret-pagesen':
+        return { status: 'PRET_PAGESEN' };
+      case 'pranuara':
+        return { status: 'PRANUAR' };
+      case 'te-miat':
+        return { assignedToId: staff.id, status: { in: WORKING_STATUSES } };
+      case 'shqyrtim':
+        return { status: { in: ['NE_SHQYRTIM', 'NE_MIRATIM'] } };
+      case 'plotesim':
+        return { status: 'PER_PLOTESIM', ...(own && { assignedToId: staff.id }) };
+      case 'perfunduar':
+        return { status: 'PERFUNDUAR', ...(own && { assignedToId: staff.id }) };
+      case 'refuzuar':
+        return { status: 'REFUZUAR', ...(own && { statusHistory: { some: { toStatus: 'REFUZUAR', changedById: staff.id } } }) };
+    }
+  }
+
+  /** Radha e një menuje; me kërkim, kërkohet në të gjitha menutë e rolit */
+  async queue(staff: Staff, tabKey: string | undefined, q: string | undefined): Promise<StaffQueueResponse> {
+    const tabs = queueTabsFor(staffRoles(staff)).map((t) => t.key);
+    const tab = tabs.find((t) => t === tabKey) ?? tabs[0];
     const term = q?.trim().slice(0, 60);
+    const scope: Prisma.RequestWhereInput = term ? { OR: tabs.map((t) => this.tabWhere(staff, t)) } : tab ? this.tabWhere(staff, tab) : { id: '' };
     const where: Prisma.RequestWhereInput = {
-      status: { in: statuses },
-      ...(mine && { assignedToId: staff.id }),
-      ...(term && {
-        OR: [
-          { code: { contains: term } },
-          { subjectFirstName: { contains: term } },
-          { subjectLastName: { contains: term } },
-          { applicantFirstName: { contains: term } },
-          { applicantLastName: { contains: term } },
-          { citizen: { nid: { contains: term.toUpperCase() } } },
-          { citizen: { email: { contains: term.toLowerCase() } } },
-        ],
-      }),
+      AND: [
+        scope,
+        ...(term
+          ? [
+              {
+                OR: [
+                  { code: { contains: term } },
+                  { subjectFirstName: { contains: term } },
+                  { subjectLastName: { contains: term } },
+                  { applicantFirstName: { contains: term } },
+                  { applicantLastName: { contains: term } },
+                  { citizen: { nid: { contains: term.toUpperCase() } } },
+                  { citizen: { email: { contains: term.toLowerCase() } } },
+                ],
+              },
+            ]
+          : []),
+      ],
     };
-    const [rows, grouped, mineCount] = await Promise.all([
+    const [rows, counts] = await Promise.all([
       this.prisma.request.findMany({
         where,
         take: 300,
@@ -135,8 +161,7 @@ export class StaffRequestsService {
           responses: { orderBy: { version: 'desc' }, take: 1, select: { returnedAt: true, submittedAt: true } },
         },
       }),
-      this.prisma.request.groupBy({ by: ['status'], where: { status: { in: QUEUE_STATUSES } }, _count: true }),
-      this.prisma.request.count({ where: { assignedToId: staff.id, status: { in: ['NE_SHQYRTIM', 'NE_MIRATIM', 'PER_PLOTESIM'] } } }),
+      Promise.all(tabs.map(async (t) => [t, await this.prisma.request.count({ where: this.tabWhere(staff, t) })] as const)),
     ]);
 
     // Të përshpejtuarat dhe ato me afat më të afërt dalin të parat; të mbyllurat në fund
@@ -144,6 +169,7 @@ export class StaffRequestsService {
     rows.sort(
       (a, b) =>
         Number(closed(a.status)) - Number(closed(b.status)) ||
+        Number(b.status === 'NE_MIRATIM') - Number(a.status === 'NE_MIRATIM') ||
         Number(b.priority === 'PERSHPEJTUAR') - Number(a.priority === 'PERSHPEJTUAR') ||
         (a.deadlineAt?.getTime() ?? Infinity) - (b.deadlineAt?.getTime() ?? Infinity) ||
         (a.submittedAt?.getTime() ?? 0) - (b.submittedAt?.getTime() ?? 0),
@@ -170,8 +196,7 @@ export class StaffRequestsService {
           returned: r.status === 'NE_SHQYRTIM' && !!r.responses[0]?.returnedAt && !r.responses[0]?.submittedAt,
         }),
       ),
-      counts: Object.fromEntries(grouped.map((g) => [g.status, g._count])),
-      mine: mineCount,
+      counts: Object.fromEntries(counts),
     };
   }
 
@@ -373,6 +398,7 @@ export class StaffRequestsService {
           data: { paymentConfirmedAt: now, deadlineAt },
         });
         await this.audit(tx, staff, 'PAYMENT_CONFIRMED', r, { faturë: inv.referenceCode, afati: this.dateText(deadlineAt) });
+        await notifyStaff(tx, await staffIdsWithRoles(tx, ['PERGJEGJES']), r.id, `Kërkesa ${r.code} u pranua (pagesa u konfirmua). Caktoni punonjësin që do ta shqyrtojë.`, staff.id);
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
@@ -418,6 +444,7 @@ export class StaffRequestsService {
         data: { assignedToId: staff.id },
       });
       await this.audit(tx, staff, 'REQUEST_TAKEN', r);
+      await notifyStaff(tx, await staffIdsWithRoles(tx, ['PERGJEGJES']), r.id, `${staffName(staff)} e mori në shqyrtim kërkesën ${r.code}.`, staff.id);
     });
     return this.get(id, staff);
   }
@@ -433,6 +460,7 @@ export class StaffRequestsService {
         data: { assignedToId: null },
       });
       await this.audit(tx, staff, 'REQUEST_RELEASED', r);
+      await notifyStaff(tx, await staffIdsWithRoles(tx, ['PERGJEGJES']), r.id, `Kërkesa ${r.code} u kthye në radhë nga ${staffName(staff)}. Caktoni një punonjës tjetër.`, staff.id);
     });
     return this.get(id, staff);
   }
@@ -447,12 +475,53 @@ export class StaffRequestsService {
         data: { assignedToId: r.assignedToId ?? staff.id },
       });
       await this.audit(tx, staff, 'REQUEST_RETURNED', r, { mesazhi: message });
+      await notifyStaff(tx, await staffIdsWithRoles(tx, ['PERGJEGJES']), r.id, `Kërkesa ${r.code} iu kthye qytetarit për plotësim dokumentesh nga ${staffName(staff)}.`, staff.id);
     });
     this.notify(r, `Kërkesa ${r.code}: nevojiten materiale shtesë`, [
       `Punonjësi i Sektorit të Shërbimit ndaj Qytetarëve e shqyrtoi kërkesën ${r.code} dhe kërkon:`,
       message,
       'Hapni kërkesën në llogarinë tuaj, shtoni materialet ose bëni ndryshimet dhe dërgojeni përsëri. Nuk paguani sërish.',
     ]);
+    return this.get(id, staff);
+  }
+
+  /* ───────────── Caktimi nga përgjegjësi ───────────── */
+
+  /** Punonjësit e sektorit, me numrin e kërkesave që kanë në punë */
+  async assignees(): Promise<StaffAssignee[]> {
+    const all = await this.prisma.staff.findMany({ where: { active: true }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }] });
+    const sector = all.filter((s) => staffRoles(s).includes('SEKTORI'));
+    const open = await this.prisma.request.groupBy({
+      by: ['assignedToId'],
+      where: { assignedToId: { in: sector.map((s) => s.id) }, status: { in: WORKING_STATUSES } },
+      _count: true,
+    });
+    const count = new Map(open.map((o) => [o.assignedToId, o._count]));
+    return sector.map((s) => ({ id: s.id, name: staffName(s), open: count.get(s.id) ?? 0 }));
+  }
+
+  /** Përgjegjësi ia kalon kërkesën një punonjësi të sektorit (ose ia rikalon një tjetri) */
+  async assign(staff: Staff, id: string, staffId: string) {
+    const r = await this.load(id);
+    const target = await this.prisma.staff.findUnique({ where: { id: staffId } });
+    if (!target?.active || !staffRoles(target).includes('SEKTORI'))
+      throw new BadRequestException({ message: 'Zgjidhni një punonjës aktiv të sektorit' });
+    if (r.assignedToId === target.id) throw new ConflictException({ message: `Kërkesa është tashmë te ${staffName(target)}` });
+    const previous = r.assignedToId;
+    await this.prisma.$transaction(async (tx) => {
+      await this.transition(tx, r, ['PRANUAR', 'NE_SHQYRTIM'], 'NE_SHQYRTIM', staff, {
+        message: null,
+        internalNote: `${staffName(staff)} ia caktoi kërkesën ${staffName(target)}`,
+        data: { assignedToId: target.id },
+      });
+      await this.audit(tx, staff, 'REQUEST_ASSIGNED', r, { punonjësi: staffName(target) });
+      await notifyStaff(tx, [target.id], r.id, `${staffName(staff)} ju caktoi kërkesën ${r.code} për shqyrtim.`, staff.id);
+      if (previous) await notifyStaff(tx, [previous], r.id, `Kërkesa ${r.code} iu kalua ${staffName(target)}.`, staff.id);
+    });
+    this.mail.notify(target.email, target.firstName, `Kërkesa ${r.code} ju është caktuar`, [`${staffName(staff)} ju caktoi kërkesën ${r.code} për shqyrtim.`], {
+      url: `${env.PORTAL_URL}/staf/kerkesa/${r.id}`,
+      label: 'Hapni kërkesën',
+    });
     return this.get(id, staff);
   }
 
@@ -528,11 +597,7 @@ export class StaffRequestsService {
         internalNote: `Përgjigjja u dërgua për miratim (${response.files.length} skedarë)`,
       });
       await tx.response.update({ where: { id: response.id }, data: { submittedAt: new Date(), preparedById: staff.id } });
-      await tx.staffNotification.createMany({
-        data: heads
-          .filter((h) => h.id !== staff.id)
-          .map((h) => ({ staffId: h.id, requestId: r.id, text: `Përgjigjja për kërkesën ${r.code} pret miratimin tuaj (përgatitur nga ${staffName(staff)}).` })),
-      });
+      await notifyStaff(tx, heads.map((h) => h.id), r.id, `Përgjigjja për kërkesën ${r.code} pret miratimin tuaj (përgatitur nga ${staffName(staff)}).`, staff.id);
       await this.audit(tx, staff, 'RESPONSE_SUBMITTED', r);
     });
     return this.get(id, staff);
@@ -552,10 +617,7 @@ export class StaffRequestsService {
         data: { completedAt: now },
       });
       await tx.response.update({ where: { id: response.id }, data: { approvedById: staff.id, approvedAt: now, publishedAt: now } });
-      if (response.preparedById && response.preparedById !== staff.id)
-        await tx.staffNotification.create({
-          data: { staffId: response.preparedById, requestId: r.id, text: `Përgjigjja për kërkesën ${r.code} u miratua nga ${staffName(staff)}.` },
-        });
+      await notifyStaff(tx, [response.preparedById, r.assignedToId], r.id, `Përgjigjja për kërkesën ${r.code} u miratua nga ${staffName(staff)} dhe iu dërgua qytetarit.`, staff.id);
       await this.audit(tx, staff, 'RESPONSE_APPROVED', r);
     });
     this.notify(r, `Kërkesa ${r.code}: përgjigjja është gati`, [
@@ -573,28 +635,26 @@ export class StaffRequestsService {
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, r, ['NE_MIRATIM'], 'NE_SHQYRTIM', staff, { message: null, internalNote: message });
       await tx.response.update({ where: { id: response.id }, data: { submittedAt: null, returnedAt: new Date(), returnReason: message } });
-      if (r.assignedToId)
-        await tx.staffNotification.create({
-          data: {
-            staffId: r.assignedToId,
-            requestId: r.id,
-            text: `${staffName(staff)} e ktheu për shqyrtim kërkesën ${r.code}: ${message}`,
-          },
-        });
+      await notifyStaff(tx, [r.assignedToId], r.id, `${staffName(staff)} e ktheu për shqyrtim kërkesën ${r.code}: ${message}`, staff.id);
       await this.audit(tx, staff, 'RESPONSE_RETURNED', r, { arsyeja: message });
     });
     return this.get(id, staff);
   }
 
-  /** Vetëm superadmini: mbyll kërkesën pa përgjigje (p.sh. e dërguar gabim) */
+  /** Superadmini (në çdo fazë) ose punonjësi që e ka në shqyrtim: mbyll kërkesën pa përgjigje */
   async reject(staff: Staff, id: string, message: string) {
     const r = await this.load(id);
+    if (!isAdmin(staff)) {
+      if (r.status !== 'NE_SHQYRTIM') throw new ConflictException({ message: 'Kërkesa refuzohet vetëm gjatë shqyrtimit' });
+      this.assertAssignee(staff, r);
+    }
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, r, ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM'], 'REFUZUAR', staff, {
         message,
         data: { rejectionReason: message, completedAt: new Date() },
       });
       await this.audit(tx, staff, 'REQUEST_REJECTED', r, { arsyeja: message });
+      await notifyStaff(tx, [...(await staffIdsWithRoles(tx, ['PERGJEGJES'])), r.assignedToId], r.id, `Kërkesa ${r.code} u refuzua nga ${staffName(staff)}: ${message}`, staff.id);
     });
     this.notify(r, `Kërkesa ${r.code} u refuzua`, [`Kërkesa ${r.code} u refuzua.`, `Arsyeja: ${message}`]);
     return this.get(id, staff);

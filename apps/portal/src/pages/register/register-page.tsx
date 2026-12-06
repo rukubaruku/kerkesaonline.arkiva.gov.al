@@ -35,10 +35,10 @@ export function RegisterPage() {
   return (
     <div className="page">
       <div className="page__head">
-        <h1 className="page__title">Hapni llogarinë në Arkiva Online</h1>
+        <h1 className="page__title">Regjistrohuni për të aplikuar për kërkesa pronësore/biografike</h1>
         <p className="page__lead">
-          Me llogarinë aplikoni për të dhëna biografike dhe pronësore nga shtëpia, paguani në çdo bankë dhe e merrni
-          përgjigjen të vulosur elektronikisht.
+          Aplikoni për të dhëna biografike kudo që jeni, kryeni pagesën në bankë dhe merrni përgjigjen të vulosur
+          elektronikisht.
         </p>
       </div>
 

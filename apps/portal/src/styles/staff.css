@@ -748,11 +748,6 @@
   color: var(--muted);
 }
 
-.staff-login__top .theme-toggle:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
 .staff-login {
   width: min(420px, 100%);
   margin: 0 auto;
@@ -1469,4 +1464,144 @@ a.staff-user:hover {
   background: var(--violet-soft);
   color: var(--violet-ink);
   font-size: 14px;
+}
+
+
+/* ───────── Menutë, tabela gjatë ngarkimit, caktimi i punonjësit ───────── */
+
+.tab[aria-selected='true'] .spinner--xs {
+  color: inherit;
+}
+
+.table-wrap {
+  position: relative;
+}
+
+.table-wrap[data-loading] .table tbody {
+  opacity: 0.45;
+  transition: opacity 0.2s var(--ease);
+}
+
+.table-wrap[data-loading]::after {
+  content: '';
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  border-radius: 50%;
+  border: 2.5px solid var(--brand);
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+
+.table tbody tr {
+  cursor: pointer;
+}
+
+.table tbody tr:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+.table tbody tr:active {
+  background: var(--brand-soft);
+}
+
+.table__note {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.action-form {
+  animation: enter 0.26s var(--ease);
+}
+
+.assignees {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assignee {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.18s var(--ease),
+    background 0.18s var(--ease),
+    transform 0.12s var(--ease),
+    box-shadow 0.18s var(--ease);
+}
+
+.assignee:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.assignee:active {
+  transform: scale(0.99);
+}
+
+.assignee[aria-checked='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+
+.assignee__avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--brand-grad);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.assignee__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.assignee__name {
+  font-weight: 600;
+}
+
+.assignee__load {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.assignee__load[data-tone='busy'] {
+  color: var(--warn-ink);
+}
+
+.assignee__check {
+  color: var(--brand);
+  animation: theme-spin 0.3s var(--ease);
+}
+
+.bell__empty .spinner--xs {
+  margin-right: 6px;
 }

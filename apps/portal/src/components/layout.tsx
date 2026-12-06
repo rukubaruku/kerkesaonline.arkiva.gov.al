@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { api, setMe, useMe } from '../lib/api';
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config';
@@ -9,6 +9,7 @@ import { PrivacyDialog } from './privacy-dialog';
 export function Layout({ children }: { children: ReactNode }) {
   const { data: me } = useMe();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const privacyRef = useRef<HTMLDialogElement>(null);
 
   const logout = async () => {
@@ -19,12 +20,6 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <div className="gov-bar">
-        <div className="gov-bar__inner">
-          <span>Republika e Shqipërisë</span>
-          <ThemeToggle />
-        </div>
-      </div>
       <header className="site-header">
         <div className="site-header__inner">
           <Link to="/" className="brand" aria-label="Arkiva Online, faqja kryesore">
@@ -34,27 +29,34 @@ export function Layout({ children }: { children: ReactNode }) {
               <span className="brand__sub">Arkiva Online · Kërkesat për të dhëna biografike dhe pronësore</span>
             </span>
           </Link>
-          {me ? (
-            <div className="header-actions">
-              <span className="header-user hide-sm">
-                {me.firstName} {me.lastName}
-              </span>
-              <button className="btn btn--secondary btn--sm" onClick={logout}>
-                <LogOut size={15} aria-hidden />
-                Dilni
-              </button>
-            </div>
-          ) : null}
+          <div className="header-actions">
+            <ThemeToggle />
+            {me && (
+              <>
+                <span className="header-user hide-sm">
+                  {me.firstName} {me.lastName}
+                </span>
+                <button className="btn btn--secondary btn--sm" onClick={logout}>
+                  <LogOut size={15} aria-hidden />
+                  Dilni
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
-      <main>{children}</main>
+      <main>
+        <div className="route-enter" key={pathname}>
+          {children}
+        </div>
+      </main>
       <footer className="site-footer">
         <div className="site-footer__inner">
           <div className="site-footer__org">
             <Logo />
             <div>
               <h2>Drejtoria e Përgjithshme e Arkivave</h2>
-              <p>Arkiva Online është shërbimi elektronik për kërkesat e qytetarëve për të dhëna biografike dhe pronësore.</p>
+              <p>Shërbim elektronik për kërkesat për të dhëna biografike dhe pronësore.</p>
             </div>
           </div>
           <div>

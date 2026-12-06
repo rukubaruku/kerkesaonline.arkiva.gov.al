@@ -114,7 +114,8 @@
 @media (max-width: 900px) {
   .steps {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 8px;
   }
   .step {

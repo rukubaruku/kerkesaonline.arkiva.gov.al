@@ -26,6 +26,8 @@ import {
   RESPONSE_FILE_MAX_BYTES,
   ROLE_GROUPS,
   approveIdSchema,
+  assignSchema,
+  type AssignInput,
   confirmPaymentSchema,
   staffMessageSchema,
   staffNoteSchema,
@@ -54,8 +56,15 @@ export class StaffRequestsController {
   constructor(private readonly service: StaffRequestsService) {}
 
   @Get()
-  queue(@CurrentStaff() staff: Staff, @Query('status') status?: string, @Query('q') q?: string, @Query('mine') mine?: string) {
-    return this.service.queue(staff, status, q, mine === '1');
+  queue(@CurrentStaff() staff: Staff, @Query('tab') tab?: string, @Query('q') q?: string) {
+    return this.service.queue(staff, tab, q);
+  }
+
+  /** Punonjësit e sektorit që përgjegjësi mund të caktojë */
+  @Get('assignees')
+  @Roles(...ROLE_GROUPS.head)
+  assignees() {
+    return this.service.assignees();
   }
 
   @Get(':id')
@@ -98,6 +107,13 @@ export class StaffRequestsController {
   @Roles(...ROLE_GROUPS.sector)
   take(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
     return this.service.take(staff, id);
+  }
+
+  @Post(':id/assign')
+  @HttpCode(200)
+  @Roles(...ROLE_GROUPS.head)
+  assign(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(assignSchema)) body: AssignInput) {
+    return this.service.assign(staff, id, body.staffId);
   }
 
   @Post(':id/release')
@@ -161,11 +177,11 @@ export class StaffRequestsController {
     return this.service.returnResponse(staff, id, body.message);
   }
 
-  /* Superadmini */
+  /* Superadmini, ose punonjësi i sektorit për kërkesën që ka në shqyrtim */
 
   @Post(':id/reject')
   @HttpCode(200)
-  @Roles('ADMIN')
+  @Roles(...ROLE_GROUPS.sector)
   reject(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput) {
     return this.service.reject(staff, id, body.message);
   }

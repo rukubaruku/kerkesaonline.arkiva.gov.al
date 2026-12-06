@@ -2,35 +2,24 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AlertCircle, Paperclip, Search, Undo2, Zap } from 'lucide-react';
-import { can, requestStatusLabels, type RequestStatus, type RoleGroup, type StaffRequestRow, type StaffRole } from '@arkiva/shared';
+import { defaultQueueTab, queueTabsFor, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
 import { Alert } from '../../components/form';
 import { StatusBadge } from '../request/request-page';
 import { formatDate } from '../request/format';
 import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
 
-const MINE = 'te-miat';
-
-/** Radhët e punës, sipas rendit të trajtimit; secili rol sheh radhët e veta (superadmini të gjitha) */
-const TABS: { key: RequestStatus | typeof MINE | ''; label: string; groups?: RoleGroup[] }[] = [
-  { key: 'NE_VERIFIKIM', label: 'Mandate për verifikim', groups: ['payment'] },
-  { key: 'PRET_PAGESEN', label: 'Pret pagesën', groups: ['payment'] },
-  { key: 'PRANUAR', label: 'Të pranuara', groups: ['payment', 'sector'] },
-  { key: MINE, label: 'Të miat', groups: ['sector'] },
-  { key: 'NE_SHQYRTIM', label: 'Në shqyrtim', groups: ['sector', 'head'] },
-  { key: 'NE_MIRATIM', label: 'Për miratim', groups: ['sector', 'head'] },
-  { key: 'PER_PLOTESIM', label: 'Te qytetari për plotësim', groups: ['payment', 'sector'] },
-  { key: 'PERFUNDUAR', label: 'Të përfunduara' },
-  { key: 'REFUZUAR', label: 'Refuzuar' },
-  { key: '', label: 'Të gjitha' },
-];
-
-/** Radha që hapet e para, sipas rolit */
-function defaultTab(roles: StaffRole[]) {
-  if (roles.includes('ADMIN') || roles.includes('INFORMACION')) return 'NE_VERIFIKIM';
-  if (roles.includes('PERGJEGJES')) return 'NE_MIRATIM';
-  if (roles.includes('SEKTORI')) return 'PRANUAR';
-  return '';
-}
+/** Teksti kur menuja është bosh */
+const EMPTY: Record<QueueTab, string> = {
+  'te-reja': 'Nuk ka kërkesa të reja.',
+  verifikim: 'Nuk ka mandate për verifikim.',
+  'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
+  pranuara: 'Nuk ka kërkesa të pranuara pa punonjës.',
+  'te-miat': 'Nuk keni kërkesa në punë. Kur përgjegjësi t’ju caktojë një kërkesë, do të merrni njoftim.',
+  shqyrtim: 'Nuk ka kërkesa në shqyrtim.',
+  plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
+  perfunduar: 'Nuk ka kërkesa të përfunduara.',
+  refuzuar: 'Nuk ka kërkesa të refuzuara.',
+};
 
 function Deadline({ row }: { row: StaffRequestRow }) {
   if (!row.deadlineAt) return <span className="muted">—</span>;
@@ -50,10 +39,9 @@ export function QueuePage() {
   const [params, setParams] = useSearchParams();
   const { data: me } = useStaffMe();
   const roles = me?.roles ?? [];
-  const tabs = TABS.filter((t) => !t.groups || t.groups.some((g) => can(roles, g)));
-  const tab = params.get('statusi') ?? defaultTab(roles);
-  const mine = tab === MINE;
-  const status = mine ? '' : tab;
+  const tabs = queueTabsFor(roles);
+  const asked = params.get('menu') as QueueTab | null;
+  const tab: QueueTab = tabs.some((t) => t.key === asked) ? asked! : defaultQueueTab(roles);
   const [term, setTerm] = useState(params.get('q') ?? '');
   const [q, setQ] = useState(term);
 
@@ -64,17 +52,17 @@ export function QueuePage() {
 
   const query = useQuery({
     queryKey: ['staff-queue', tab, q],
-    queryFn: () => staffApi.queue(status, q, mine),
+    queryFn: () => staffApi.queue(tab, q),
     placeholderData: keepPreviousData,
     staleTime: 0,
     refetchInterval: 60_000,
   });
   const counts = query.data?.counts ?? {};
-  const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+  const switching = query.isFetching && query.isPlaceholderData;
 
   const select = (s: string) => {
     const next = new URLSearchParams(params);
-    next.set('statusi', s);
+    next.set('menu', s);
     setParams(next, { replace: true });
   };
 
@@ -96,11 +84,9 @@ export function QueuePage() {
 
       <div className="tabs" role="tablist" aria-label="Statusi">
         {tabs.map((t) => (
-          <button key={t.label} role="tab" aria-selected={tab === t.key} className="tab" onClick={() => select(t.key)}>
+          <button key={t.key} role="tab" aria-selected={!q && tab === t.key} className="tab" onClick={() => select(t.key)}>
             {t.label}
-            <span className="tab__count">
-              {t.key === MINE ? (query.data?.mine ?? 0) : t.key ? (counts[t.key] ?? 0) : total}
-            </span>
+            {switching && tab === t.key ? <span className="spinner spinner--xs" aria-hidden /> : <span className="tab__count">{counts[t.key] ?? 0}</span>}
           </button>
         ))}
       </div>
@@ -108,7 +94,8 @@ export function QueuePage() {
       {query.error ? (
         <Alert tone="error" icon={<AlertCircle size={18} />} title={errorText(query.error)} />
       ) : (
-        <div className="table-wrap" aria-busy={query.isFetching || undefined}>
+        <div className="table-wrap" aria-busy={query.isFetching || undefined} data-loading={switching || undefined}>
+          {q && <p className="table__note">Rezultatet nga të gjitha menutë tuaja</p>}
           <table className="table">
             <thead>
               <tr>
@@ -172,11 +159,7 @@ export function QueuePage() {
           </table>
           {query.data && query.data.rows.length === 0 && (
             <p className="table__empty">
-              {q
-                ? 'Asnjë kërkesë nuk përputhet me kërkimin.'
-                : mine
-                  ? 'Nuk keni kërkesa në shqyrtim. Merrni një nga „Të pranuara”.'
-                  : `Nuk ka kërkesa ${status ? `me statusin „${requestStatusLabels[status as RequestStatus]}”` : ''}.`}
+              {q ? 'Asnjë kërkesë nuk përputhet me kërkimin.' : EMPTY[tab]}
             </p>
           )}
         </div>

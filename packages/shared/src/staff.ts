@@ -48,8 +48,8 @@ export const RESPONSE_MATERIALS_MAX = 30;
 export const staffRoleDescriptions: Record<StaffRole, string> = {
   ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe auditimi i veprimeve.',
   INFORMACION: 'Konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit.',
-  SEKTORI: 'Merr kërkesat në shqyrtim, kërkon materiale shtesë, përgatit përgjigjen.',
-  PERGJEGJES: 'Miraton përgjigjen e punonjësit ose ia kthen me arsye.',
+  SEKTORI: 'Shqyrton kërkesat që i caktohen, kërkon materiale shtesë, përgatit përgjigjen.',
+  PERGJEGJES: 'Cakton punonjësin për çdo kërkesë, miraton përgjigjen ose ia kthen me arsye.',
 };
 
 export const STAFF_PASSWORD_MIN = 12;
@@ -149,6 +149,58 @@ export const staffReturnSchema = z.object({ message: message(5, 'arsyen e kthimi
 export const staffMessageSchema = z.object({ message: message(10, 'shpjegimin për qytetarin') });
 export type StaffMessageInput = z.infer<typeof staffMessageSchema>;
 
+/** Përgjegjësi i kalon kërkesën një punonjësi të sektorit */
+export const assignSchema = z.object({ staffId: z.string().uuid('Zgjidhni punonjësin') });
+export type AssignInput = z.infer<typeof assignSchema>;
+
+/** Punonjësi i sektorit që mund të caktohet, me numrin e kërkesave që ka në punë */
+export interface StaffAssignee {
+  id: string;
+  name: string;
+  open: number;
+}
+
+/* ───────────── Radhët e kërkesave ───────────── */
+
+export type QueueTab =
+  | 'te-reja'
+  | 'verifikim'
+  | 'pret-pagesen'
+  | 'pranuara'
+  | 'te-miat'
+  | 'shqyrtim'
+  | 'plotesim'
+  | 'perfunduar'
+  | 'refuzuar';
+
+/** Menutë e faqes së kërkesave; superadmini i sheh të gjitha përveç "Të miat" */
+export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] = [
+  { key: 'te-reja', label: 'Të reja', roles: ['INFORMACION', 'PERGJEGJES'] },
+  { key: 'verifikim', label: 'Verifikim pagese', roles: ['INFORMACION', 'PERGJEGJES'] },
+  { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['PERGJEGJES'] },
+  { key: 'pranuara', label: 'Të pranuara', roles: ['PERGJEGJES'] },
+  { key: 'te-miat', label: 'Të miat', roles: ['SEKTORI'] },
+  { key: 'shqyrtim', label: 'Për shqyrtim', roles: ['PERGJEGJES'] },
+  { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['SEKTORI', 'PERGJEGJES'] },
+  { key: 'perfunduar', label: 'Përfunduar', roles: ['SEKTORI', 'PERGJEGJES'] },
+  { key: 'refuzuar', label: 'Refuzuar', roles: ['SEKTORI', 'PERGJEGJES'] },
+];
+
+export const queueTabsFor = (roles: StaffRole[]) =>
+  QUEUE_TABS.filter((t) => (t.key === 'te-miat' ? roles.includes('SEKTORI') : roles.includes('ADMIN') || t.roles.some((r) => roles.includes(r))));
+
+/** Menuja që hapet e para, sipas rolit */
+export function defaultQueueTab(roles: StaffRole[]): QueueTab {
+  if (roles.includes('ADMIN')) return 'te-reja';
+  if (roles.includes('PERGJEGJES')) return 'shqyrtim';
+  if (roles.includes('INFORMACION')) return 'verifikim';
+  return 'te-miat';
+}
+
+/** Punonjësi i sektorit (pa rol drejtues) sheh vetëm kërkesat e veta te të mbyllurat */
+export const seesOnlyOwn = (roles: StaffRole[]) =>
+  roles.includes('SEKTORI') && !roles.includes('PERGJEGJES') && !roles.includes('ADMIN');
+
 export const staffNoteSchema = z.object({ text: message(2, 'shënimin') });
 
 /** Miratimi manual i kartës: punonjësi konfirmon numrat që lexon në foto */
@@ -212,9 +264,7 @@ export interface StaffRequestRow {
 
 export interface StaffQueueResponse {
   rows: StaffRequestRow[];
-  counts: Partial<Record<RequestStatus, number>>;
-  /** Kërkesat e hapura të punonjësit të identifikuar */
-  mine: number;
+  counts: Partial<Record<QueueTab, number>>;
 }
 
 export interface StaffDocument {
@@ -354,6 +404,7 @@ export const auditActionLabels: Record<string, string> = {
   PAYMENT_CONFIRMED: 'Konfirmoi pagesën',
   PAYMENT_SLIP_REJECTED: 'Refuzoi mandatin',
   REQUEST_TAKEN: 'Mori kërkesën në shqyrtim',
+  REQUEST_ASSIGNED: 'Caktoi punonjësin për kërkesën',
   REQUEST_RELEASED: 'Liroi kërkesën',
   REQUEST_RETURNED: 'Ktheu kërkesën për plotësim',
   REQUEST_REJECTED: 'Refuzoi kërkesën',

@@ -12,14 +12,16 @@ export function Logo({ onDark = false, className = '' }: { onDark?: boolean; cla
   );
 }
 
-export function ThemeToggle({ className = 'theme-toggle', compact = false }: { className?: string; compact?: boolean }) {
+/** Butoni që ndërron pamjen e çelët / të errët (vetëm ikonë) */
+export function ThemeToggle({ className = 'theme-btn' }: { className?: string }) {
   const { theme, toggle } = useTheme();
   const dark = theme === 'dark';
-  const label = dark ? 'Tema e çelët' : 'Tema e errët';
+  const label = dark ? 'Kalo në pamjen e çelët' : 'Kalo në pamjen e errët';
   return (
-    <button type="button" className={className} onClick={toggle} title={`Kalo në ${label.toLowerCase()}`} aria-label={compact ? label : undefined}>
-      {dark ? <Sun size={compact ? 17 : 14} aria-hidden /> : <Moon size={compact ? 17 : 14} aria-hidden />}
-      {!compact && <span>{label}</span>}
+    <button type="button" className={className} onClick={toggle} title={label} aria-label={label}>
+      <span className="theme-btn__icon" key={theme}>
+        {dark ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
+      </span>
     </button>
   );
 }
