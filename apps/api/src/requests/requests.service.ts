@@ -8,6 +8,7 @@ import {
   biographicIssues,
   emptyBiographicForm,
   formatLek,
+  onlySchool,
   type BiographicForm,
   type BiographicRequestDetail,
   type RequestDocType,
@@ -17,15 +18,19 @@ import { env } from '../common/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { invoiceAccounts, renderInvoice } from './invoice-pdf';
+import { deadlineFrom, holidaySet } from '../staff/work-days';
 
 const DETAIL_INCLUDE = {
   biographic: { include: { workPeriods: { orderBy: { sortOrder: 'asc' } } } },
   documents: { where: { deletedAt: null, type: { not: 'MANDAT_PAGESE' } }, orderBy: { createdAt: 'asc' } },
   invoices: { where: { type: 'TARIFE' }, orderBy: { issuedAt: 'desc' }, take: 1, include: { paymentSlip: true } },
   citizen: true,
+  // Mesazhi i fundit i punonjësit (p.sh. çfarë duhet plotësuar)
+  statusHistory: { where: { changedByActor: 'PUNONJES' }, orderBy: { createdAt: 'desc' }, take: 1 },
 } satisfies Prisma.RequestInclude;
 
 type RequestWithDetails = Prisma.RequestGetPayload<{ include: typeof DETAIL_INCLUDE }>;
+type FormSource = Prisma.RequestGetPayload<{ include: { biographic: { include: { workPeriods: true } } } }>;
 
 /** Sa skedarë lejohen për çdo lloj dokumenti */
 const PER_TYPE_MAX = 5;
@@ -135,7 +140,8 @@ export class RequestsService {
       this.prisma.request.update({
         where: { id },
         data: {
-          priority: form.priority,
+          // Pas dërgimit tarifa është faturuar: lloji i shërbimit nuk ndryshon më
+          priority: request.status === 'DRAFT' ? form.priority : request.priority,
           applicantRole: form.applicantRole,
           // Kur aplikon vetë, kërkuesi është gjithmonë mbajtësi i llogarisë së verifikuar
           applicantFirstName: self ? c.firstName : form.applicantFirstName,
@@ -234,13 +240,15 @@ export class RequestsService {
         message: 'Kërkesa mund të dërgohet pasi të verifikohet karta e identitetit. Drafti mbetet i ruajtur.',
       });
 
-    const form = this.toForm(request);
+    const form = requestToForm(request);
     const issues = biographicIssues(
       form,
       request.documents.map((d) => d.type as RequestDocType),
     );
     if (Object.keys(issues).length)
       throw new BadRequestException({ message: 'Kërkesa nuk është e plotë. Kontrolloni fushat e shënuara.', fieldErrors: issues });
+
+    if (request.status === 'PER_PLOTESIM') return this.resubmit(request);
 
     const priority = form.priority as Priority;
     const amountLek = await this.fee(request.serviceType, priority);
@@ -274,6 +282,48 @@ export class RequestsService {
       });
     });
     return this.get(citizenId, id);
+  }
+
+  /**
+   * Ridërgimi pas plotësimit: pa kod e faturë të re.
+   * Nëse pagesa ishte konfirmuar, afati rifillon nga ky moment.
+   */
+  private async resubmit(request: RequestWithDetails): Promise<BiographicRequestDetail> {
+    const inv = request.invoices[0];
+    const paid = inv?.status === 'E_KONFIRMUAR';
+    const to = paid ? 'NE_KERKIM' : inv?.status === 'MANDAT_I_NGARKUAR' ? 'NE_VERIFIKIM' : 'PRET_PAGESEN';
+    const now = new Date();
+    let deadlineAt: Date | undefined;
+    if (paid) {
+      const [holidays, cfg] = await Promise.all([
+        this.prisma.holiday.findMany({ where: { date: { gte: now } } }),
+        this.prisma.feeConfig.findFirst({
+          where: { serviceType: request.serviceType, priority: request.priority as Priority, validFrom: { lte: now } },
+          orderBy: { validFrom: 'desc' },
+        }),
+      ]);
+      deadlineAt = deadlineFrom(now, request.serviceType, request.priority as Priority, onlySchool(requestToForm(request)), holidaySet(holidays), cfg);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.request.updateMany({
+        where: { id: request.id, status: 'PER_PLOTESIM' },
+        data: { status: to, ...(deadlineAt && { deadlineAt }) },
+      });
+      if (moved.count !== 1) throw new ConflictException({ message: 'Kërkesa është ridërguar tashmë' });
+      await tx.statusHistory.create({
+        data: {
+          requestId: request.id,
+          fromStatus: 'PER_PLOTESIM',
+          toStatus: to,
+          changedByActor: 'QYTETAR',
+          messageToCitizen: 'Kërkesa u plotësua dhe u ridërgua.',
+        },
+      });
+      await tx.auditLog.create({
+        data: { actorType: 'QYTETAR', actorId: request.citizenId, action: 'REQUEST_RESUBMITTED', entityType: 'Request', entityId: request.id },
+      });
+    });
+    return this.get(request.citizenId, request.id);
   }
 
   /* ───────────── Pagesa ───────────── */
@@ -368,8 +418,9 @@ export class RequestsService {
     return request;
   }
 
+  /** Ndryshohet si draft, ose kur punonjësi e ka kthyer për plotësim */
   private assertEditable(r: { status: string }) {
-    if (r.status !== 'DRAFT') throw new ConflictException({ message: 'Kërkesa është dërguar dhe nuk mund të ndryshohet më' });
+    if (r.status !== 'DRAFT' && r.status !== 'PER_PLOTESIM') throw new ConflictException({ message: 'Kërkesa është dërguar dhe nuk mund të ndryshohet më' });
   }
 
   private summary(r: Prisma.RequestGetPayload<object>): RequestSummary {
@@ -390,50 +441,6 @@ export class RequestsService {
     };
   }
 
-  private toForm(r: RequestWithDetails): BiographicForm {
-    const b = r.biographic;
-    const f = emptyBiographicForm();
-    return {
-      ...f,
-      priority: r.priority,
-      applicantRole: r.applicantRole,
-      applicantFirstName: r.applicantFirstName,
-      applicantFatherName: r.applicantFatherName,
-      applicantLastName: r.applicantLastName,
-      applicantPhone: r.applicantPhone ?? '',
-      applicantAddress: r.applicantAddress ?? '',
-      relation: r.relation === 'TRASHEGIMTAR_TJETER' || r.relation === 'INSTITUCION' ? null : r.relation,
-      subjectFirstName: r.subjectFirstName ?? '',
-      subjectFatherName: r.subjectFatherName ?? '',
-      subjectLastName: r.subjectLastName ?? '',
-      hasNameChange: r.hasNameChange,
-      acceptedRules: r.acceptedRules,
-      ...(b && {
-        county: (b.county ?? '') as BiographicForm['county'],
-        cityOrVillage: b.cityOrVillage ?? '',
-        personalDocs: jsonList(b.personalDocs),
-        personalDocsPeriod: b.personalDocsPeriod ?? '',
-        schoolLevels: jsonList(b.schoolLevels),
-        schoolMode: b.schoolMode,
-        schoolName: b.schoolName ?? '',
-        schoolBranch: b.schoolBranch ?? '',
-        schoolPeriod: b.schoolPeriod ?? '',
-        registryNumber: b.registryNumber ?? '',
-        studyRightGrant: b.studyRightGrant,
-        workPeriods: b.workPeriods.map((w) => ({ institution: w.institution, fromYear: w.fromYear, toYear: w.toYear })),
-        appointmentDismissal: b.appointmentDismissal,
-        appointmentExactDate: b.appointmentExactDate,
-        appointmentDate: isoDate(b.appointmentDate),
-        appointmentFromYear: b.appointmentFromYear,
-        appointmentToYear: b.appointmentToYear,
-        persecution: jsonList(b.persecution),
-        persecutionPeriod: b.persecutionPeriod ?? '',
-        veteran: jsonList(b.veteran),
-        notes: b.notes ?? '',
-      }),
-    };
-  }
-
   private docDto(d: { id: string; type: string; originalName: string; mimeType: string; sizeBytes: number; createdAt: Date }) {
     return {
       id: d.id,
@@ -449,7 +456,7 @@ export class RequestsService {
     const inv = r.invoices[0];
     return {
       ...this.summary(r),
-      form: this.toForm(r),
+      form: requestToForm(r),
       documents: r.documents.map((d) => this.docDto(d)),
       invoice: inv
         ? {
@@ -464,6 +471,8 @@ export class RequestsService {
             rejectionNote: inv.rejectionNote,
           }
         : null,
+      staffMessage:
+        r.statusHistory[0] && r.statusHistory[0].toStatus === r.status ? r.statusHistory[0].messageToCitizen : null,
       account: {
         firstName: r.citizen.firstName,
         fatherName: r.citizen.fatherName,
@@ -473,4 +482,49 @@ export class RequestsService {
       },
     };
   }
+}
+
+/** Kërkesa nga databaza → formulari (i njëjtë për qytetarin dhe punonjësin) */
+export function requestToForm(r: FormSource): BiographicForm {
+  const b = r.biographic;
+  const f = emptyBiographicForm();
+  return {
+    ...f,
+    priority: r.priority,
+    applicantRole: r.applicantRole,
+    applicantFirstName: r.applicantFirstName,
+    applicantFatherName: r.applicantFatherName,
+    applicantLastName: r.applicantLastName,
+    applicantPhone: r.applicantPhone ?? '',
+    applicantAddress: r.applicantAddress ?? '',
+    relation: r.relation === 'TRASHEGIMTAR_TJETER' || r.relation === 'INSTITUCION' ? null : r.relation,
+    subjectFirstName: r.subjectFirstName ?? '',
+    subjectFatherName: r.subjectFatherName ?? '',
+    subjectLastName: r.subjectLastName ?? '',
+    hasNameChange: r.hasNameChange,
+    acceptedRules: r.acceptedRules,
+    ...(b && {
+      county: (b.county ?? '') as BiographicForm['county'],
+      cityOrVillage: b.cityOrVillage ?? '',
+      personalDocs: jsonList(b.personalDocs),
+      personalDocsPeriod: b.personalDocsPeriod ?? '',
+      schoolLevels: jsonList(b.schoolLevels),
+      schoolMode: b.schoolMode,
+      schoolName: b.schoolName ?? '',
+      schoolBranch: b.schoolBranch ?? '',
+      schoolPeriod: b.schoolPeriod ?? '',
+      registryNumber: b.registryNumber ?? '',
+      studyRightGrant: b.studyRightGrant,
+      workPeriods: b.workPeriods.map((w) => ({ institution: w.institution, fromYear: w.fromYear, toYear: w.toYear })),
+      appointmentDismissal: b.appointmentDismissal,
+      appointmentExactDate: b.appointmentExactDate,
+      appointmentDate: isoDate(b.appointmentDate),
+      appointmentFromYear: b.appointmentFromYear,
+      appointmentToYear: b.appointmentToYear,
+      persecution: jsonList(b.persecution),
+      persecutionPeriod: b.persecutionPeriod ?? '',
+      veteran: jsonList(b.veteran),
+      notes: b.notes ?? '',
+    }),
+  };
 }

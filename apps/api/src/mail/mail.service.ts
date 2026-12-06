@@ -38,6 +38,22 @@ export class MailService {
     await this.send(to, subject, text, html);
   }
 
+  /**
+   * Njoftim i shkurtër për qytetarin (vendimet e punonjësit).
+   * Nuk e ndal veprimin nëse SMTP dështon: gabimi shkruhet në log.
+   */
+  notify(to: string, firstName: string, subject: string, paragraphs: string[], link?: { url: string; label: string }) {
+    const text = [`Përshëndetje ${firstName},`, '', ...paragraphs.flatMap((p) => [p, '']), ...(link ? [`${link.label}: ${link.url}`, ''] : []), 'Drejtoria e Përgjithshme e Arkivave'].join('\n');
+    const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;color:#1c1e21;max-width:520px;line-height:1.5">
+  <p>Përshëndetje ${escapeHtml(firstName)},</p>
+  ${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n  ')}
+  ${link ? `<p style="margin:20px 0"><a href="${escapeHtml(link.url)}" style="background:#1e3a5f;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${escapeHtml(link.label)}</a></p>` : ''}
+  <p style="color:#5b6068;margin-top:24px">Drejtoria e Përgjithshme e Arkivave</p>
+</div>`;
+    this.send(to, subject, text, html).catch((e: Error) => this.logger.error(`Email-i për ${to} nuk u dërgua: ${e.message}`));
+  }
+
   private async send(to: string, subject: string, text: string, html: string) {
     if (!this.transporter) {
       // Vetëm në zhvillim: pa SMTP, mesazhi shfaqet në konsolë

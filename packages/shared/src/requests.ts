@@ -402,6 +402,43 @@ export interface BiographicRequestDetail extends RequestSummary {
   form: BiographicForm;
   documents: RequestDocument[];
   invoice: RequestInvoice | null;
+  /** Mesazhi i punonjësit për statusin aktual (p.sh. çfarë duhet plotësuar) */
+  staffMessage: string | null;
   /** Kërkuesi kur aplikon vetë: të dhënat nga llogaria e verifikuar */
   account: { firstName: string; fatherName: string; lastName: string; phone: string; idVerified: boolean };
+}
+
+/* ───────────── Përmbledhja e të dhënave të kërkuara ───────────── */
+
+const names = <T extends string>(list: T[], labels: Record<T, string>) => list.map((k) => labels[k]).join(', ');
+const withPeriod = (s: string, period: string) => (period ? `${s} (${period})` : s);
+
+/**
+ * Të dhënat që kërkohen, si rreshta [etiketa, vlera].
+ * `full`: për punonjësin, me të gjitha hollësitë dhe shënimet e plota.
+ */
+export function biographicObjectRows(v: BiographicForm, full = false): [string, string][] {
+  const rows: [string, string][] = [];
+  if (v.personalDocs.length)
+    rows.push(['Dokumente personale', withPeriod(names(v.personalDocs, personalDocLabels), v.personalDocsPeriod)]);
+  if (v.schoolLevels.length) {
+    const parts = [names(v.schoolLevels, schoolLevelLabels), v.schoolName, v.schoolPeriod];
+    if (full) parts.push(v.schoolBranch, v.schoolMode ? schoolModeLabels[v.schoolMode] : '', v.registryNumber && `amza ${v.registryNumber}`);
+    if (v.studyRightGrant) parts.push('e drejtë studimi');
+    rows.push(['Dokumente shkollore', parts.filter(Boolean).join(' · ')]);
+  }
+  if (v.workPeriods.length)
+    rows.push(['Vite pune', v.workPeriods.map((w) => `${w.institution} (${w.fromYear ?? '?'}–${w.toYear ?? '…'})`).join('; ')]);
+  if (v.appointmentDismissal)
+    rows.push([
+      'Emërim / largim / pushim',
+      v.appointmentExactDate
+        ? v.appointmentDate.split('-').reverse().join('.')
+        : `${v.appointmentFromYear ?? '?'}–${v.appointmentToYear ?? '?'}`,
+    ]);
+  if (v.persecution.length)
+    rows.push(['Ish të përndjekur', withPeriod(names(v.persecution, persecutionLabels), v.persecutionPeriod)]);
+  if (v.veteran.length) rows.push(['Veteranë', names(v.veteran, veteranLabels)]);
+  if (v.notes) rows.push(['Shënime', full || v.notes.length <= 140 ? v.notes : `${v.notes.slice(0, 140)}…`]);
+  return rows;
 }

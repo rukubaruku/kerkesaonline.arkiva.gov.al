@@ -186,6 +186,32 @@ Pranoni ridrejtimin HTTP → HTTPS. Pasi `https://kerkesaonline.arkiva.gov.al` h
 
 ---
 
+## Punonjësit e arkivit
+
+Paneli i punonjësit hapet te `https://kerkesaonline.arkiva.gov.al/staf`. Llogaritë krijohen vetëm nga serveri, jo nga interneti:
+
+```bash
+sudo /opt/kerkesaonline/deploy/staff.sh shto emri.mbiemri@arkiva.gov.al Emri Mbiemri ADMIN
+```
+
+Komanda pyet për fjalëkalimin (të paktën 12 karaktere) pa e shfaqur në ekran.
+
+Rolet:
+
+- `ADMIN`: të gjitha veprimet;
+- `PRANUES`: konfirmon pagesat, kthen ose refuzon kërkesat, verifikon kartat;
+- `KERKIM`, `NENSHKRUES`: shohin kërkesat dhe shtojnë shënime (veprimet e tyre vijnë në fazat e ardhshme).
+
+Disa role ndahen me presje: `PRANUES,KERKIM`.
+
+Komanda të tjera:
+
+```bash
+sudo /opt/kerkesaonline/deploy/staff.sh lista
+sudo /opt/kerkesaonline/deploy/staff.sh fjalekalim emri.mbiemri@arkiva.gov.al
+sudo /opt/kerkesaonline/deploy/staff.sh caktivizo emri.mbiemri@arkiva.gov.al
+```
+
 ## Përditësimet
 
 ```bash

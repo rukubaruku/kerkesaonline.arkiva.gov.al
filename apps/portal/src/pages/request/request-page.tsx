@@ -60,6 +60,23 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
               </div>
             )}
 
+            {d.status === 'REFUZUAR' && d.staffMessage && (
+              <div style={{ marginBottom: 24 }}>
+                <Alert tone="error" icon={<AlertCircle size={18} />} title="Kërkesa u refuzua">
+                  <p style={{ whiteSpace: 'pre-line' }}>{d.staffMessage}</p>
+                </Alert>
+              </div>
+            )}
+
+            {d.status === 'NE_KERKIM' && (
+              <div style={{ marginBottom: 24 }}>
+                <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa u konfirmua. Kërkesa është në kërkim në arkiv.">
+                  {d.staffMessage?.includes('Afati') && <p>{d.staffMessage.slice(d.staffMessage.indexOf('Afati'))}</p>}
+                  <p>Do t’ju njoftojmë me email kur përgjigjja të jetë gati.</p>
+                </Alert>
+              </div>
+            )}
+
             <PaymentSteps detail={d} />
 
             <h3 className="section-label">Përmbledhja</h3>
@@ -146,6 +163,6 @@ export function RequestPage() {
         </Alert>
       </div>
     );
-  if (q.data.status === 'DRAFT') return <Wizard key={q.data.id} detail={q.data} />;
+  if (q.data.status === 'DRAFT' || q.data.status === 'PER_PLOTESIM') return <Wizard key={q.data.id} detail={q.data} />;
   return <RequestStatusView detail={q.data} />;
 }

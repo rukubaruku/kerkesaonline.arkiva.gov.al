@@ -7,6 +7,7 @@ import { MailModule } from './mail/mail.service';
 import { AuthModule } from './auth/auth.controller';
 import { IdVerificationModule } from './id-verification/id-verification.controller';
 import { RequestsModule } from './requests/requests.controller';
+import { StaffModule } from './staff/staff.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -18,6 +19,7 @@ import { HealthController } from './health.controller';
     AuthModule,
     IdVerificationModule,
     RequestsModule,
+    StaffModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

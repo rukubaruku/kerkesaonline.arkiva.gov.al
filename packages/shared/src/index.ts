@@ -159,6 +159,8 @@ export interface IdVerificationResponse {
   attemptsUsed: number;
   attemptsLeft: number;
   idStatus: IdStatus;
+  /** Shpjegimi i punonjësit kur e refuzon kartën në kontrollin manual */
+  reviewNote: string | null;
 }
 
 export interface ApiError {
@@ -167,3 +169,4 @@ export interface ApiError {
 }
 
 export * from './requests';
+export * from './staff';
