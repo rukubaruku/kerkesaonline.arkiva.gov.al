@@ -3,6 +3,7 @@ import { Prisma, type Staff } from '@prisma/client';
 import type { IdReview } from '@arkiva/shared';
 import { env } from '../common/env';
 import { fieldError } from '../common/http';
+import { currentIp } from '../common/request-context';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -79,7 +80,7 @@ export class IdReviewsService {
           },
         }),
         this.prisma.auditLog.create({
-          data: { actorType: 'PUNONJES', actorId: staff.id, action: 'ID_APPROVED', entityType: 'Citizen', entityId: v.citizenId },
+          data: { actorType: 'PUNONJES', actorId: staff.id, action: 'ID_APPROVED', entityType: 'Citizen', entityId: v.citizenId, ip: currentIp() },
         }),
       ]);
     } catch (e) {
@@ -103,7 +104,7 @@ export class IdReviewsService {
       }),
       this.prisma.citizen.update({ where: { id: v.citizenId }, data: { idStatus: 'E_PAVERIFIKUAR' } }),
       this.prisma.auditLog.create({
-        data: { actorType: 'PUNONJES', actorId: staff.id, action: 'ID_REJECTED', entityType: 'Citizen', entityId: v.citizenId },
+        data: { actorType: 'PUNONJES', actorId: staff.id, action: 'ID_REJECTED', entityType: 'Citizen', entityId: v.citizenId, ip: currentIp() },
       }),
     ]);
     this.mail.notify(v.citizen.email, v.citizen.firstName, 'Karta juaj e identitetit nuk u verifikua', [

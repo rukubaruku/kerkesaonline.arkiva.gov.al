@@ -14,9 +14,10 @@ export type RequestStatus =
   | 'NE_VERIFIKIM'
   | 'PER_PLOTESIM'
   | 'REFUZUAR'
-  | 'NE_KERKIM'
+  | 'PRANUAR'
+  | 'NE_SHQYRTIM'
+  | 'NE_MIRATIM'
   | 'PRET_FOTOKOPJET'
-  | 'NE_NENSHKRIM'
   | 'PERFUNDUAR'
   | 'RISHIKIM';
 
@@ -26,9 +27,10 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
   NE_VERIFIKIM: 'Në verifikim',
   PER_PLOTESIM: 'Për plotësim',
   REFUZUAR: 'E refuzuar',
-  NE_KERKIM: 'Në kërkim',
+  PRANUAR: 'Pranuar',
+  NE_SHQYRTIM: 'Në shqyrtim',
+  NE_MIRATIM: 'Në miratim',
   PRET_FOTOKOPJET: 'Pret pagesën e fotokopjeve',
-  NE_NENSHKRIM: 'Në nënshkrim',
   PERFUNDUAR: 'E përfunduar',
   RISHIKIM: 'Në rishikim',
 };
@@ -538,12 +540,28 @@ export interface RequestSummary {
   submittedAt: string | null;
 }
 
+/** Skedarët e përgjigjes, siç i sheh qytetari pasi miratohet */
+export type ResponseFileType = 'SHKRESE_PERCJELLESE' | 'MATERIAL_PERGJIGJE';
+export const responseFileLabels: Record<ResponseFileType, string> = {
+  SHKRESE_PERCJELLESE: 'Shkresa përcjellëse',
+  MATERIAL_PERGJIGJE: 'Material',
+};
+export interface ResponseFile {
+  id: string;
+  type: ResponseFileType;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
 export interface BiographicRequestDetail extends RequestSummary {
   form: BiographicForm;
   documents: RequestDocument[];
   invoice: RequestInvoice | null;
   /** Mesazhi i punonjësit për statusin aktual (p.sh. çfarë duhet plotësuar) */
   staffMessage: string | null;
+  /** Përgjigjja e miratuar; bosh deri sa përgjegjësi i sektorit ta miratojë */
+  response: { publishedAt: string; files: ResponseFile[] } | null;
   /** Kërkuesi kur aplikon vetë: të dhënat nga llogaria e verifikuar */
   account: { firstName: string; fatherName: string; lastName: string; phone: string; idVerified: boolean };
 }

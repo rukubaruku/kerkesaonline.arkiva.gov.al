@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type {
+  AuditPage,
+  ResponseFileType,
+  StaffNotificationItem,
   ApproveIdInput,
   ConfirmPaymentInput,
   IdReview,
@@ -15,10 +18,11 @@ export const staffApi = {
   login: (data: StaffLoginInput) => request<StaffMe>('/staff/auth/login', json('POST', data)),
   logout: () => request<void>('/staff/auth/logout', { method: 'POST' }),
 
-  queue: (status: string, q: string) => {
+  queue: (status: string, q: string, mine = false) => {
     const params = new URLSearchParams();
     if (status) params.set('status', status);
     if (q.trim()) params.set('q', q.trim());
+    if (mine) params.set('mine', '1');
     return request<StaffQueueResponse>(`/staff/requests?${params}`);
   },
   get: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}`),
@@ -26,10 +30,33 @@ export const staffApi = {
     request<StaffRequestDetail>(`/staff/requests/${id}/confirm-payment`, json('POST', data)),
   rejectSlip: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/reject-slip`, json('POST', { message })),
   returnRequest: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/return`, json('POST', { message })),
+  take: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/take`, json('POST')),
+  release: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/release`, json('POST')),
+  uploadResponseFile: (id: string, type: ResponseFileType, file: File) => {
+    const form = new FormData();
+    form.append('type', type);
+    form.append('file', file);
+    return request<StaffRequestDetail>(`/staff/requests/${id}/response/files`, { method: 'POST', body: form });
+  },
+  removeResponseFile: (id: string, docId: string) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/response/files/${docId}`, { method: 'DELETE' }),
+  submitResponse: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/response/submit`, json('POST')),
+  approveResponse: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/response/approve`, json('POST')),
+  returnResponse: (id: string, message: string) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/response/return`, json('POST', { message })),
   reject: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/reject`, json('POST', { message })),
   addNote: (id: string, text: string) => request<StaffRequestDetail>(`/staff/requests/${id}/notes`, json('POST', { text })),
   documentUrl: (docId: string) => `/api/staff/documents/${docId}`,
   dossierUrl: (id: string) => `/api/staff/requests/${id}/dossier.pdf`,
+
+  notifications: () => request<StaffNotificationItem[]>('/staff/notifications'),
+  readNotification: (id: string) => request<void>(`/staff/notifications/${id}/read`, json('POST')),
+  readAllNotifications: () => request<void>('/staff/notifications/read-all', json('POST')),
+
+  audit: (f: { staffId?: string; action?: string; q?: string; cursor?: string }) => {
+    const params = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => !!e[1]));
+    return request<AuditPage>(`/staff/audit?${params}`);
+  },
 
   idReviews: () => request<IdReview[]>('/staff/id-reviews'),
   approveId: (verificationId: string, data: ApproveIdInput) =>
@@ -51,6 +78,8 @@ export function useStaffMe() {
       }
     },
     staleTime: 60_000,
+    // Numri i njoftimeve të palexuara rifreskohet vetë
+    refetchInterval: 60_000,
   });
 }
 

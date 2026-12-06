@@ -1,22 +1,36 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlertCircle, Paperclip, Search, Zap } from 'lucide-react';
-import { requestStatusLabels, type RequestStatus, type StaffRequestRow } from '@arkiva/shared';
+import { AlertCircle, Paperclip, Search, Undo2, Zap } from 'lucide-react';
+import { can, requestStatusLabels, type RequestStatus, type RoleGroup, type StaffRequestRow, type StaffRole } from '@arkiva/shared';
 import { Alert } from '../../components/form';
 import { StatusBadge } from '../request/request-page';
 import { formatDate } from '../request/format';
-import { errorText, staffApi } from '../../lib/staff-api';
+import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
 
-/** Radhët e punës, sipas rendit të trajtimit */
-const TABS: { status: RequestStatus | ''; label: string }[] = [
-  { status: 'NE_VERIFIKIM', label: 'Mandate për verifikim' },
-  { status: 'NE_KERKIM', label: 'Në kërkim' },
-  { status: 'PRET_PAGESEN', label: 'Pret pagesën' },
-  { status: 'PER_PLOTESIM', label: 'Për plotësim' },
-  { status: 'REFUZUAR', label: 'Refuzuar' },
-  { status: '', label: 'Të gjitha' },
+const MINE = 'te-miat';
+
+/** Radhët e punës, sipas rendit të trajtimit; secili rol sheh radhët e veta (superadmini të gjitha) */
+const TABS: { key: RequestStatus | typeof MINE | ''; label: string; groups?: RoleGroup[] }[] = [
+  { key: 'NE_VERIFIKIM', label: 'Mandate për verifikim', groups: ['payment'] },
+  { key: 'PRET_PAGESEN', label: 'Pret pagesën', groups: ['payment'] },
+  { key: 'PRANUAR', label: 'Të pranuara', groups: ['payment', 'sector'] },
+  { key: MINE, label: 'Të miat', groups: ['sector'] },
+  { key: 'NE_SHQYRTIM', label: 'Në shqyrtim', groups: ['sector', 'head'] },
+  { key: 'NE_MIRATIM', label: 'Për miratim', groups: ['sector', 'head'] },
+  { key: 'PER_PLOTESIM', label: 'Te qytetari për plotësim', groups: ['payment', 'sector'] },
+  { key: 'PERFUNDUAR', label: 'Të përfunduara' },
+  { key: 'REFUZUAR', label: 'Refuzuar' },
+  { key: '', label: 'Të gjitha' },
 ];
+
+/** Radha që hapet e para, sipas rolit */
+function defaultTab(roles: StaffRole[]) {
+  if (roles.includes('ADMIN') || roles.includes('INFORMACION')) return 'NE_VERIFIKIM';
+  if (roles.includes('SEKTORI')) return 'PRANUAR';
+  if (roles.includes('PERGJEGJES')) return 'NE_MIRATIM';
+  return '';
+}
 
 function Deadline({ row }: { row: StaffRequestRow }) {
   if (!row.deadlineAt) return <span className="muted">—</span>;
@@ -34,7 +48,12 @@ function Deadline({ row }: { row: StaffRequestRow }) {
 
 export function QueuePage() {
   const [params, setParams] = useSearchParams();
-  const status = params.get('statusi') ?? 'NE_VERIFIKIM';
+  const { data: me } = useStaffMe();
+  const roles = me?.roles ?? [];
+  const tabs = TABS.filter((t) => !t.groups || t.groups.some((g) => can(roles, g)));
+  const tab = params.get('statusi') ?? defaultTab(roles);
+  const mine = tab === MINE;
+  const status = mine ? '' : tab;
   const [term, setTerm] = useState(params.get('q') ?? '');
   const [q, setQ] = useState(term);
 
@@ -44,8 +63,8 @@ export function QueuePage() {
   }, [term]);
 
   const query = useQuery({
-    queryKey: ['staff-queue', status, q],
-    queryFn: () => staffApi.queue(status, q),
+    queryKey: ['staff-queue', tab, q],
+    queryFn: () => staffApi.queue(status, q, mine),
     placeholderData: keepPreviousData,
     staleTime: 0,
     refetchInterval: 60_000,
@@ -76,16 +95,12 @@ export function QueuePage() {
       </div>
 
       <div className="tabs" role="tablist" aria-label="Statusi">
-        {TABS.map((t) => (
-          <button
-            key={t.label}
-            role="tab"
-            aria-selected={status === t.status}
-            className="tab"
-            onClick={() => select(t.status)}
-          >
+        {tabs.map((t) => (
+          <button key={t.label} role="tab" aria-selected={tab === t.key} className="tab" onClick={() => select(t.key)}>
             {t.label}
-            <span className="tab__count">{t.status ? (counts[t.status] ?? 0) : total}</span>
+            <span className="tab__count">
+              {t.key === MINE ? (query.data?.mine ?? 0) : t.key ? (counts[t.key] ?? 0) : total}
+            </span>
           </button>
         ))}
       </div>
@@ -101,6 +116,7 @@ export function QueuePage() {
                 <th>Personi</th>
                 <th className="hide-md">Kërkuesi</th>
                 <th>Statusi</th>
+                <th className="hide-md">Punonjësi</th>
                 <th className="hide-md">Dërguar</th>
                 <th>Afati</th>
               </tr>
@@ -128,7 +144,14 @@ export function QueuePage() {
                         <Paperclip size={13} aria-hidden />
                       </span>
                     )}
+                    {r.returned && (
+                      <span className="flag flag--warn" title="Kthyer nga përgjegjësi">
+                        <Undo2 size={13} aria-hidden />
+                        <span className="sr-only">Kthyer nga përgjegjësi</span>
+                      </span>
+                    )}
                   </td>
+                  <td className="hide-md muted">{r.assignee ?? '—'}</td>
                   <td className="hide-md muted">{r.submittedAt && formatDate(r.submittedAt)}</td>
                   <td>
                     <Deadline row={r} />
@@ -139,7 +162,11 @@ export function QueuePage() {
           </table>
           {query.data && query.data.rows.length === 0 && (
             <p className="table__empty">
-              {q ? 'Asnjë kërkesë nuk përputhet me kërkimin.' : `Nuk ka kërkesa ${status ? `me statusin „${requestStatusLabels[status as RequestStatus]}”` : ''}.`}
+              {q
+                ? 'Asnjë kërkesë nuk përputhet me kërkimin.'
+                : mine
+                  ? 'Nuk keni kërkesa në shqyrtim. Merrni një nga „Të pranuara”.'
+                  : `Nuk ka kërkesa ${status ? `me statusin „${requestStatusLabels[status as RequestStatus]}”` : ''}.`}
             </p>
           )}
         </div>

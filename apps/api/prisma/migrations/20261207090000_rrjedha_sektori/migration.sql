@@ -1,0 +1,90 @@
+-- Rrjedha e re: Informacioni → Sektori → Përgjegjësi.
+-- Hapi 1: zgjerohen enumet me vlerat e vjetra dhe të reja, që të dhënat ekzistuese të kalojnë pa humbje.
+ALTER TABLE `Request` MODIFY `status` ENUM('DRAFT', 'PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'REFUZUAR', 'NE_KERKIM', 'NE_NENSHKRIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM', 'PRET_FOTOKOPJET', 'PERFUNDUAR', 'RISHIKIM') NOT NULL DEFAULT 'DRAFT';
+ALTER TABLE `StatusHistory`
+    MODIFY `fromStatus` ENUM('DRAFT', 'PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'REFUZUAR', 'NE_KERKIM', 'NE_NENSHKRIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM', 'PRET_FOTOKOPJET', 'PERFUNDUAR', 'RISHIKIM') NULL,
+    MODIFY `toStatus` ENUM('DRAFT', 'PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'REFUZUAR', 'NE_KERKIM', 'NE_NENSHKRIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM', 'PRET_FOTOKOPJET', 'PERFUNDUAR', 'RISHIKIM') NOT NULL;
+ALTER TABLE `Document` MODIFY `type` ENUM('KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'TRUNG_FAMILJAR', 'AKT_TRASHEGIMIE', 'KONTRATE', 'VENDIM_GJYKATE', 'AKT_INSTITUCIONI', 'PROKURE', 'NDRYSHIM_GJENERALITETESH', 'MANDAT_PAGESE', 'FLETE_SHTESE', 'PERGJIGJE_DRAFT', 'PERGJIGJE_E_VULOSUR', 'SHKRESE_PERCJELLESE', 'MATERIAL_PERGJIGJE') NOT NULL;
+
+-- Hapi 2: statuset e vjetra → të rejat
+UPDATE `Request` SET `status` = IF(`assignedSearcherId` IS NULL, 'PRANUAR', 'NE_SHQYRTIM') WHERE `status` = 'NE_KERKIM';
+UPDATE `Request` SET `status` = 'NE_MIRATIM' WHERE `status` = 'NE_NENSHKRIM';
+UPDATE `StatusHistory` SET `fromStatus` = 'PRANUAR' WHERE `fromStatus` = 'NE_KERKIM';
+UPDATE `StatusHistory` SET `toStatus` = 'PRANUAR' WHERE `toStatus` = 'NE_KERKIM';
+UPDATE `StatusHistory` SET `fromStatus` = 'NE_MIRATIM' WHERE `fromStatus` = 'NE_NENSHKRIM';
+UPDATE `StatusHistory` SET `toStatus` = 'NE_MIRATIM' WHERE `toStatus` = 'NE_NENSHKRIM';
+UPDATE `Document` SET `type` = 'MATERIAL_PERGJIGJE' WHERE `type` = 'PERGJIGJE_DRAFT';
+UPDATE `Document` SET `type` = 'SHKRESE_PERCJELLESE' WHERE `type` = 'PERGJIGJE_E_VULOSUR';
+DELETE FROM `RetentionPolicy` WHERE `documentType` IN ('PERGJIGJE_DRAFT', 'PERGJIGJE_E_VULOSUR');
+
+-- Rolet e punonjësve (JSON): PRANUES → INFORMACION, KERKIM → SEKTORI, NENSHKRUES → PERGJEGJES
+UPDATE `Staff` SET `roles` = CAST(REPLACE(REPLACE(REPLACE(CAST(`roles` AS CHAR), '"PRANUES"', '"INFORMACION"'), '"KERKIM"', '"SEKTORI"'), '"NENSHKRUES"', '"PERGJEGJES"') AS JSON);
+
+-- Hapi 3: skema përfundimtare
+-- DropForeignKey
+ALTER TABLE `Response` DROP FOREIGN KEY `Response_draftDocumentId_fkey`;
+
+-- DropForeignKey
+ALTER TABLE `Response` DROP FOREIGN KEY `Response_sealedDocumentId_fkey`;
+
+-- DropIndex
+DROP INDEX `Response_draftDocumentId_key` ON `Response`;
+
+-- DropIndex
+DROP INDEX `Response_sealedDocumentId_key` ON `Response`;
+
+-- AlterTable
+ALTER TABLE `Document` ADD COLUMN `responseId` CHAR(36) NULL,
+    MODIFY `type` ENUM('KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'TRUNG_FAMILJAR', 'AKT_TRASHEGIMIE', 'KONTRATE', 'VENDIM_GJYKATE', 'AKT_INSTITUCIONI', 'PROKURE', 'NDRYSHIM_GJENERALITETESH', 'MANDAT_PAGESE', 'FLETE_SHTESE', 'SHKRESE_PERCJELLESE', 'MATERIAL_PERGJIGJE') NOT NULL;
+
+-- AlterTable
+ALTER TABLE `Request` MODIFY `status` ENUM('DRAFT', 'PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'REFUZUAR', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM', 'PRET_FOTOKOPJET', 'PERFUNDUAR', 'RISHIKIM') NOT NULL DEFAULT 'DRAFT';
+
+-- AlterTable
+ALTER TABLE `Response` DROP COLUMN `akshiReference`,
+    DROP COLUMN `draftDocumentId`,
+    DROP COLUMN `sealedAt`,
+    DROP COLUMN `sealedDocumentId`,
+    ADD COLUMN `preparedById` CHAR(36) NULL,
+    ADD COLUMN `returnReason` TEXT NULL,
+    ADD COLUMN `returnedAt` DATETIME(3) NULL,
+    ADD COLUMN `submittedAt` DATETIME(3) NULL;
+
+-- AlterTable
+ALTER TABLE `RetentionPolicy` DROP PRIMARY KEY,
+    MODIFY `documentType` ENUM('KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'TRUNG_FAMILJAR', 'AKT_TRASHEGIMIE', 'KONTRATE', 'VENDIM_GJYKATE', 'AKT_INSTITUCIONI', 'PROKURE', 'NDRYSHIM_GJENERALITETESH', 'MANDAT_PAGESE', 'FLETE_SHTESE', 'SHKRESE_PERCJELLESE', 'MATERIAL_PERGJIGJE') NOT NULL,
+    ADD PRIMARY KEY (`documentType`);
+
+-- AlterTable
+ALTER TABLE `StatusHistory` ADD COLUMN `internalNote` TEXT NULL,
+    MODIFY `fromStatus` ENUM('DRAFT', 'PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'REFUZUAR', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM', 'PRET_FOTOKOPJET', 'PERFUNDUAR', 'RISHIKIM') NULL,
+    MODIFY `toStatus` ENUM('DRAFT', 'PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'REFUZUAR', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM', 'PRET_FOTOKOPJET', 'PERFUNDUAR', 'RISHIKIM') NOT NULL;
+
+-- CreateTable
+CREATE TABLE `StaffNotification` (
+    `id` CHAR(36) NOT NULL,
+    `staffId` CHAR(36) NOT NULL,
+    `requestId` CHAR(36) NULL,
+    `text` TEXT NOT NULL,
+    `readAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `StaffNotification_staffId_readAt_idx`(`staffId`, `readAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateIndex
+CREATE INDEX `AuditLog_action_createdAt_idx` ON `AuditLog`(`action`, `createdAt`);
+
+-- AddForeignKey
+ALTER TABLE `Document` ADD CONSTRAINT `Document_responseId_fkey` FOREIGN KEY (`responseId`) REFERENCES `Response`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `Response` ADD CONSTRAINT `Response_preparedById_fkey` FOREIGN KEY (`preparedById`) REFERENCES `Staff`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `StaffNotification` ADD CONSTRAINT `StaffNotification_staffId_fkey` FOREIGN KEY (`staffId`) REFERENCES `Staff`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `StaffNotification` ADD CONSTRAINT `StaffNotification_requestId_fkey` FOREIGN KEY (`requestId`) REFERENCES `Request`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+

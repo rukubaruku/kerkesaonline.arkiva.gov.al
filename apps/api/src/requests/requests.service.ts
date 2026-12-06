@@ -5,6 +5,7 @@ import {
   MAX_DRAFTS,
   REQUEST_DOCS_MAX,
   REQUEST_DOC_MAX_BYTES,
+  REQUEST_DOC_TYPE_KEYS,
   biographicIssues,
   emptyBiographicForm,
   formatLek,
@@ -13,8 +14,10 @@ import {
   type BiographicRequestDetail,
   type RequestDocType,
   type RequestSummary,
+  type ResponseFileType,
 } from '@arkiva/shared';
 import { env } from '../common/env';
+import { uploadName } from '../common/http';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { invoiceAccounts, renderInvoice } from './invoice-pdf';
@@ -26,9 +29,19 @@ export const FORM_INCLUDE = {
   property: { include: { indications: { orderBy: { sortOrder: 'asc' } } } },
 } satisfies Prisma.RequestInclude;
 
+/** Dokumentet që ngarkon qytetari me kërkesën (pa mandatin, kartën dhe skedarët e përgjigjes) */
+export const REQUEST_DOCS_WHERE = { deletedAt: null, type: { in: [...REQUEST_DOC_TYPE_KEYS] } } satisfies Prisma.DocumentWhereInput;
+
 const DETAIL_INCLUDE = {
   ...FORM_INCLUDE,
-  documents: { where: { deletedAt: null, type: { not: 'MANDAT_PAGESE' } }, orderBy: { createdAt: 'asc' } },
+  documents: { where: REQUEST_DOCS_WHERE, orderBy: { createdAt: 'asc' } },
+  // Përgjigjja shfaqet vetëm pasi e miraton përgjegjësi i sektorit
+  responses: {
+    where: { publishedAt: { not: null } },
+    orderBy: { version: 'desc' },
+    take: 1,
+    include: { files: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } } },
+  },
   invoices: { where: { type: 'TARIFE' }, orderBy: { issuedAt: 'desc' }, take: 1, include: { paymentSlip: true } },
   citizen: true,
   // Mesazhi i fundit i punonjësit (p.sh. çfarë duhet plotësuar)
@@ -42,7 +55,7 @@ type FormSource = Prisma.RequestGetPayload<{ include: typeof FORM_INCLUDE }>;
 const PER_TYPE_MAX = 5;
 
 /** Kontrollon bajtet e para, jo vetëm emrin e skedarit */
-function sniffMime(buf: Buffer): string | null {
+export function sniffMime(buf: Buffer): string | null {
   if (buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
   if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
@@ -245,7 +258,7 @@ export class RequestsService {
         sha256,
         mimeType,
         sizeBytes: f.size,
-        originalName: f.originalname.slice(0, 180) || 'dokument',
+        originalName: uploadName(f, 'dokument'),
         citizenId,
         requestId: id,
       },
@@ -256,7 +269,10 @@ export class RequestsService {
   async readDocument(citizenId: string, id: string, docId: string) {
     const request = await this.load(citizenId, id);
     const slip = request.invoices[0]?.paymentSlip;
-    const doc = request.documents.find((d) => d.id === docId) ?? (slip?.id === docId ? slip : undefined);
+    const doc =
+      request.documents.find((d) => d.id === docId) ??
+      (slip?.id === docId ? slip : undefined) ??
+      request.responses[0]?.files.find((d) => d.id === docId);
     if (!doc) throw new NotFoundException({ message: 'Dokumenti nuk u gjet' });
     return { doc, data: await this.storage.get(doc.storageKey) };
   }
@@ -334,7 +350,14 @@ export class RequestsService {
   private async resubmit(request: RequestWithDetails): Promise<BiographicRequestDetail> {
     const inv = request.invoices[0];
     const paid = inv?.status === 'E_KONFIRMUAR';
-    const to = paid ? 'NE_KERKIM' : inv?.status === 'MANDAT_I_NGARKUAR' ? 'NE_VERIFIKIM' : 'PRET_PAGESEN';
+    // Pas pagesës, kërkesa kthehet te punonjësi i sektorit që e kishte (ose në radhën e sektorit)
+    const to = paid
+      ? request.assignedToId
+        ? 'NE_SHQYRTIM'
+        : 'PRANUAR'
+      : inv?.status === 'MANDAT_I_NGARKUAR'
+        ? 'NE_VERIFIKIM'
+        : 'PRET_PAGESEN';
     const now = new Date();
     let deadlineAt: Date | undefined;
     if (paid) {
@@ -365,6 +388,14 @@ export class RequestsService {
       await tx.auditLog.create({
         data: { actorType: 'QYTETAR', actorId: request.citizenId, action: 'REQUEST_RESUBMITTED', entityType: 'Request', entityId: request.id },
       });
+      if (paid && request.assignedToId)
+        await tx.staffNotification.create({
+          data: {
+            staffId: request.assignedToId,
+            requestId: request.id,
+            text: `Qytetari e plotësoi dhe e ridërgoi kërkesën ${request.code}.`,
+          },
+        });
     });
     return this.get(request.citizenId, request.id);
   }
@@ -412,7 +443,7 @@ export class RequestsService {
           sha256,
           mimeType,
           sizeBytes: f.size,
-          originalName: f.originalname.slice(0, 180) || 'mandat',
+          originalName: uploadName(f, 'mandat'),
           citizenId,
           requestId: id,
         },
@@ -475,7 +506,8 @@ export class RequestsService {
       id: r.id,
       code: r.code,
       serviceType: r.serviceType,
-      status: r.status,
+      // "Në miratim" është hap i brendshëm i sektorit; qytetari sheh "Në shqyrtim"
+      status: r.status === 'NE_MIRATIM' ? 'NE_SHQYRTIM' : r.status,
       priority: r.priority,
       subjectName: subject.trim(),
       createdAt: r.createdAt.toISOString(),
@@ -512,6 +544,18 @@ export class RequestsService {
                 ? { id: inv.paymentSlip.id, originalName: inv.paymentSlip.originalName, uploadedAt: inv.slipUploadedAt.toISOString() }
                 : null,
             rejectionNote: inv.rejectionNote,
+          }
+        : null,
+      response: r.responses[0]?.publishedAt
+        ? {
+            publishedAt: r.responses[0].publishedAt.toISOString(),
+            files: r.responses[0].files.map((f) => ({
+              id: f.id,
+              type: f.type as ResponseFileType,
+              originalName: f.originalName,
+              mimeType: f.mimeType,
+              sizeBytes: f.sizeBytes,
+            })),
           }
         : null,
       staffMessage:

@@ -1,8 +1,31 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, CheckCircle2, ExternalLink, FileDown, FileText, IdCard, Undo2, XCircle, Zap } from 'lucide-react';
 import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  FileDown,
+  FileText,
+  IdCard,
+  Inbox,
+  Lock,
+  Send,
+  Stamp,
+  Trash2,
+  Undo2,
+  Upload,
+  UserCheck,
+  XCircle,
+  Zap,
+} from 'lucide-react';
+import {
+  can,
+  RESPONSE_FILE_MAX_BYTES,
+  type ResponseFileType,
+  type StaffMe,
+  type StaffResponseFile,
   objectRows,
   relationLabel,
   formatLek,
@@ -54,26 +77,40 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 
 /* ───────────── Veprimet ───────────── */
 
-type Mode = 'confirm' | 'reject-slip' | 'return' | 'reject';
+type Mode = 'confirm' | 'reject-slip' | 'return' | 'reject' | 'return-response';
 
-const messageCopy: Record<Exclude<Mode, 'confirm'>, { title: string; hint: string; button: string; placeholder: string }> = {
+const messageCopy: Record<Exclude<Mode, 'confirm'>, { title: string; label: string; hint: string; button: string; placeholder: string; min: number }> = {
   'reject-slip': {
-    title: 'Refuzo mandatin',
+    title: 'Pagesa nuk është në rregull',
+    label: 'Mesazhi për qytetarin',
     hint: 'Qytetari njoftohet me email dhe ngarkon një mandat tjetër.',
     button: 'Refuzo mandatin',
     placeholder: 'P.sh. Mandati nuk lexohet. Ngarkoni një foto më të qartë ku duket numri i transaksionit.',
+    min: 10,
   },
   return: {
-    title: 'Kthe për plotësim',
-    hint: 'Qytetari e plotëson kërkesën dhe e dërgon përsëri pa paguar sërish.',
-    button: 'Kthe për plotësim',
+    title: 'Kërko materiale shtesë',
+    label: 'Mesazhi për qytetarin',
+    hint: 'Qytetari e merr me email, i shton materialet dhe e ridërgon pa paguar sërish. Kërkesa kthehet te ju.',
+    button: 'Kthe te qytetari',
     placeholder: 'P.sh. Certifikata familjare nuk tregon lidhjen me gjyshin. Ngarkoni certifikatën e lindjes së prindit.',
+    min: 10,
   },
   reject: {
     title: 'Refuzo kërkesën',
-    hint: 'Kërkesa mbyllet. Përdoreni vetëm kur kërkesa nuk mund të plotësohet.',
+    label: 'Mesazhi për qytetarin',
+    hint: 'Kërkesa mbyllet pa përgjigje. Përdoreni vetëm kur kërkesa nuk mund të trajtohet.',
     button: 'Refuzo kërkesën',
     placeholder: 'Arsyeja e refuzimit, siç do ta lexojë qytetari.',
+    min: 10,
+  },
+  'return-response': {
+    title: 'Ktheje për shqyrtim',
+    label: 'Arsyeja për punonjësin',
+    hint: 'Punonjësi e sheh si njoftim në panel. Qytetari nuk e sheh.',
+    button: 'Ktheje te punonjësi',
+    placeholder: 'P.sh. Shkresa përcjellëse nuk përmend fletët e fondit 490. Shtoni edhe kopjen e aktit të vitit 1947.',
+    min: 5,
   },
 };
 
@@ -82,12 +119,18 @@ function MessageForm({ mode, detail, onDone, onCancel }: { mode: Exclude<Mode, '
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const m = useMutation({
-    mutationFn: () =>
-      mode === 'reject-slip'
-        ? staffApi.rejectSlip(detail.id, text)
-        : mode === 'return'
-          ? staffApi.returnRequest(detail.id, text)
-          : staffApi.reject(detail.id, text),
+    mutationFn: () => {
+      switch (mode) {
+        case 'reject-slip':
+          return staffApi.rejectSlip(detail.id, text);
+        case 'return':
+          return staffApi.returnRequest(detail.id, text);
+        case 'return-response':
+          return staffApi.returnResponse(detail.id, text);
+        default:
+          return staffApi.reject(detail.id, text);
+      }
+    },
     onSuccess: onDone,
     onError: (e) => setError(e instanceof ApiError ? (e.fieldErrors.message ?? e.message) : errorText(e)),
   });
@@ -97,14 +140,14 @@ function MessageForm({ mode, detail, onDone, onCancel }: { mode: Exclude<Mode, '
       className="action-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim().length < 10) return setError('Shkruani shpjegimin për qytetarin (të paktën 10 karaktere)');
+        if (text.trim().length < copy.min) return setError(`Shkruani ${copy.label.toLowerCase()} (të paktën ${copy.min} karaktere)`);
         setError(null);
         m.mutate();
       }}
       noValidate
     >
       <h3 className="action-form__title">{copy.title}</h3>
-      <Field label="Mesazhi për qytetarin" hint={copy.hint} error={error ?? undefined}>
+      <Field label={copy.label} hint={copy.hint} error={error ?? undefined}>
         {({ id, describedBy, invalid }) => (
           <Textarea
             id={id}
@@ -136,7 +179,8 @@ function ConfirmPayment({ detail, onDone, onCancel }: { detail: StaffRequestDeta
     <div className="action-form">
       <h3 className="action-form__title">Konfirmo pagesën</h3>
       <p className="muted" style={{ fontSize: 13.5 }}>
-        Mandati dhe dokumentet janë në rregull? Kërkesa kalon në kërkim dhe afati i përgjigjes fillon nga sot.
+        Mandati përputhet me faturën? Kërkesa pranohet dhe kalon te Sektori i Shërbimit ndaj Qytetarëve. Qytetari njoftohet
+        me email që pagesa u konfirmua.
       </p>
       {m.error && <Alert tone="error" icon={<AlertCircle size={18} />} title={errorText(m.error)} />}
       <div className="action-form__buttons">
@@ -151,24 +195,45 @@ function ConfirmPayment({ detail, onDone, onCancel }: { detail: StaffRequestDeta
   );
 }
 
-function Actions({ detail, canAct }: { detail: StaffRequestDetail; canAct: boolean }) {
+const updateDetail = (d: StaffRequestDetail) => {
+  queryClient.setQueryData(['staff-request', d.id], d);
+  queryClient.invalidateQueries({ queryKey: ['staff-queue'] });
+};
+
+function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const s = detail.status;
   const inv = detail.invoice;
   const idOk = detail.citizen.idStatus === 'E_VERIFIKUAR';
+  const admin = me.roles.includes('ADMIN');
+  const mine = detail.assignee?.id === me.id || admin;
+  const quick = useMutation({
+    mutationFn: (kind: 'take' | 'release') => (kind === 'take' ? staffApi.take(detail.id) : staffApi.release(detail.id)),
+    onSuccess: (d, kind) => {
+      updateDetail(d);
+      setDone(kind === 'take' ? 'E morët në shqyrtim. Kërkesa shfaqet te „Të miat”.' : 'Kërkesa u kthye në radhën e sektorit.');
+    },
+  });
 
-  const can = {
-    confirm: (s === 'NE_VERIFIKIM' || s === 'PRET_PAGESEN') && !!inv && inv.status !== 'E_KONFIRMUAR' && idOk,
-    rejectSlip: s === 'NE_VERIFIKIM' && inv?.status === 'MANDAT_I_NGARKUAR',
-    return: ['PRET_PAGESEN', 'NE_VERIFIKIM', 'NE_KERKIM'].includes(s),
-    reject: ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM'].includes(s),
+  const allowed = {
+    confirm: can(me.roles, 'payment') && (s === 'NE_VERIFIKIM' || s === 'PRET_PAGESEN') && !!inv && inv.status !== 'E_KONFIRMUAR' && idOk,
+    rejectSlip: can(me.roles, 'payment') && s === 'NE_VERIFIKIM' && inv?.status === 'MANDAT_I_NGARKUAR',
+    take: can(me.roles, 'sector') && s === 'PRANUAR',
+    return: can(me.roles, 'sector') && (s === 'PRANUAR' || (s === 'NE_SHQYRTIM' && mine)),
+    release: can(me.roles, 'sector') && s === 'NE_SHQYRTIM' && mine,
+    reject: admin && ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM'].includes(s),
   };
-  if (!canAct || !Object.values(can).some(Boolean)) return null;
+  const info =
+    s === 'NE_SHQYRTIM' && detail.assignee && detail.assignee.id !== me.id
+      ? `Në shqyrtim te ${detail.assignee.name}.`
+      : s === 'PRANUAR' && !can(me.roles, 'sector')
+        ? 'Pagesa u konfirmua. Printoni dosjen dhe dorëzojeni te Sektori i Shërbimit ndaj Qytetarëve.'
+        : null;
+  if (!Object.values(allowed).some(Boolean) && !info && !done) return null;
 
   const finish = (label: string) => (d: StaffRequestDetail) => {
-    queryClient.setQueryData(['staff-request', d.id], d);
-    queryClient.invalidateQueries({ queryKey: ['staff-queue'] });
+    updateDetail(d);
     setMode(null);
     setDone(label);
   };
@@ -184,48 +249,280 @@ function Actions({ detail, canAct }: { detail: StaffRequestDetail; canAct: boole
             <Alert tone="ok" icon={<CheckCircle2 size={18} />} title={done} />
           </div>
         )}
-        {s === 'NE_VERIFIKIM' && !idOk && (
+        {info && !done && <p className="muted" style={{ fontSize: 13.5, marginTop: 8 }}>{info}</p>}
+        {s === 'NE_VERIFIKIM' && !idOk && can(me.roles, 'payment') && (
           <div style={{ marginTop: 12 }}>
             <Alert tone="warn" icon={<IdCard size={18} />} title="Karta e identitetit nuk është verifikuar">
               Pagesa konfirmohet pasi të verifikohet karta te <Link to="/staf/karta">Kartat e identitetit</Link>.
             </Alert>
           </div>
         )}
+        {quick.error && (
+          <div style={{ marginTop: 12 }}>
+            <Alert tone="error" icon={<AlertCircle size={18} />} title={errorText(quick.error)} />
+          </div>
+        )}
         {mode === 'confirm' ? (
-          <ConfirmPayment detail={detail} onDone={finish('Pagesa u konfirmua. Kërkesa kaloi në kërkim.')} onCancel={() => setMode(null)} />
+          <ConfirmPayment detail={detail} onDone={finish('Pagesa u konfirmua. Printoni dosjen dhe dorëzojeni te sektori.')} onCancel={() => setMode(null)} />
         ) : mode ? (
           <MessageForm
             mode={mode}
             detail={detail}
             onDone={finish(
-              mode === 'reject-slip' ? 'Mandati u refuzua. Qytetari u njoftua.' : mode === 'return' ? 'Kërkesa u kthye për plotësim.' : 'Kërkesa u refuzua.',
+              mode === 'reject-slip'
+                ? 'Mandati u refuzua. Qytetari u njoftua.'
+                : mode === 'return'
+                  ? 'Kërkesa iu kthye qytetarit. Kur ta ridërgojë, do të merrni njoftim.'
+                  : mode === 'return-response'
+                    ? 'Përgjigjja iu kthye punonjësit.'
+                    : 'Kërkesa u refuzua.',
             )}
             onCancel={() => setMode(null)}
           />
         ) : (
           <div className="action-list">
-            {can.confirm && (
+            {allowed.confirm && (
               <Button size="sm" onClick={() => setMode('confirm')}>
                 <CheckCircle2 size={16} aria-hidden /> Konfirmo pagesën
               </Button>
             )}
-            {can.rejectSlip && (
+            {allowed.rejectSlip && (
               <Button size="sm" variant="secondary" onClick={() => setMode('reject-slip')}>
-                <XCircle size={16} aria-hidden /> Refuzo mandatin
+                <XCircle size={16} aria-hidden /> Pagesa nuk është në rregull
               </Button>
             )}
-            {can.return && (
+            {allowed.take && (
+              <Button size="sm" loading={quick.isPending} onClick={() => quick.mutate('take')}>
+                <UserCheck size={16} aria-hidden /> Merre në shqyrtim
+              </Button>
+            )}
+            {allowed.return && (
               <Button size="sm" variant="secondary" onClick={() => setMode('return')}>
-                <Undo2 size={16} aria-hidden /> Kthe për plotësim
+                <Undo2 size={16} aria-hidden /> Kërko materiale shtesë
               </Button>
             )}
-            {can.reject && (
+            {allowed.release && (
+              <Button size="sm" variant="ghost" loading={quick.isPending} onClick={() => quick.mutate('release')}>
+                <Inbox size={16} aria-hidden /> Ktheje në radhën e sektorit
+              </Button>
+            )}
+            {allowed.reject && (
               <Button size="sm" variant="ghost" className="btn--danger-text" onClick={() => setMode('reject')}>
                 Refuzo kërkesën
               </Button>
             )}
           </div>
         )}
+      </div>
+    </section>
+  );
+}
+
+/* ───────────── Përgjigjja ───────────── */
+
+const sizeText = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+
+function ResponseFileRow({ file, onRemove, busy }: { file: StaffResponseFile; onRemove?: () => void; busy?: boolean }) {
+  return (
+    <li className="rfile">
+      <a href={staffApi.documentUrl(file.id)} target="_blank" rel="noreferrer" className="doc-link">
+        <FileText size={15} aria-hidden />
+        <span className="doc-link__name">{file.originalName}</span>
+        <ExternalLink size={13} aria-hidden className="doc-link__ext" />
+      </a>
+      <span className="rfile__meta">
+        {sizeText(file.sizeBytes)} · {file.uploadedBy ?? '—'}, {formatDateTime(file.createdAt)}
+      </span>
+      {onRemove && (
+        <button type="button" className="icon-btn" onClick={onRemove} disabled={busy} aria-label={`Hiq ${file.originalName}`} title="Hiq skedarin">
+          <Trash2 size={15} />
+        </button>
+      )}
+    </li>
+  );
+}
+
+function UploadButton({ label, accept, multiple, onFiles, busy }: { label: string; accept: string; multiple?: boolean; onFiles: (f: File[]) => void; busy: boolean }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={ref}
+        type="file"
+        hidden
+        accept={accept}
+        multiple={multiple}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          if (files.length) onFiles(files);
+        }}
+      />
+      <Button type="button" size="sm" variant="secondary" loading={busy} onClick={() => ref.current?.click()}>
+        <Upload size={16} aria-hidden /> {label}
+      </Button>
+    </>
+  );
+}
+
+function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
+  const r = detail.response;
+  const s = detail.status;
+  const admin = me.roles.includes('ADMIN');
+  const editable = s === 'NE_SHQYRTIM' && can(me.roles, 'sector') && (detail.assignee?.id === me.id || admin);
+  const reviewing = s === 'NE_MIRATIM' && can(me.roles, 'head');
+  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [returning, setReturning] = useState(false);
+
+  const upload = useMutation({
+    mutationFn: async ({ type, files }: { type: ResponseFileType; files: File[] }) => {
+      let last: StaffRequestDetail | null = null;
+      for (const [i, f] of files.entries()) {
+        if (f.size > RESPONSE_FILE_MAX_BYTES) throw new Error(`„${f.name}” është më i madh se ${RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB`);
+        if (files.length > 1) setProgress(`Po ngarkohet ${i + 1} nga ${files.length}…`);
+        last = await staffApi.uploadResponseFile(detail.id, type, f);
+        updateDetail(last);
+      }
+      return last;
+    },
+    onMutate: () => setError(null),
+    onSettled: () => setProgress(null),
+    onError: (e) => setError(e instanceof ApiError ? e.message : e instanceof Error ? e.message : errorText(e)),
+  });
+  const remove = useMutation({
+    mutationFn: (docId: string) => staffApi.removeResponseFile(detail.id, docId),
+    onSuccess: updateDetail,
+    onError: (e) => setError(errorText(e)),
+  });
+  const submit = useMutation({ mutationFn: () => staffApi.submitResponse(detail.id), onSuccess: updateDetail, onError: (e) => setError(errorText(e)) });
+  const approve = useMutation({ mutationFn: () => staffApi.approveResponse(detail.id), onSuccess: updateDetail, onError: (e) => setError(errorText(e)) });
+
+  if (!r && !editable) return null;
+  const busy = upload.isPending || remove.isPending;
+  const returned = r?.returnedAt && !r.submittedAt && s === 'NE_SHQYRTIM';
+
+  return (
+    <section className="panel response">
+      <div className="panel__body">
+        <div className="response__head">
+          <h2 className="panel__title" style={{ fontSize: 17 }}>
+            Përgjigjja për qytetarin
+          </h2>
+          {s === 'NE_MIRATIM' && r?.submittedAt && (
+            <span className="muted" style={{ fontSize: 13 }}>
+              Dërguar për miratim nga {r.preparedBy} më {formatDateTime(r.submittedAt)}
+            </span>
+          )}
+          {s === 'PERFUNDUAR' && r?.approvedAt && (
+            <span className="text-ok" style={{ fontSize: 13 }}>
+              <Lock size={13} aria-hidden /> Miratuar nga {r.approvedBy} më {formatDateTime(r.approvedAt)}
+            </span>
+          )}
+        </div>
+
+        {returned && (
+          <div style={{ marginTop: 14 }}>
+            <Alert tone="warn" icon={<Undo2 size={18} />} title="Përgjegjësi e ktheu për shqyrtim">
+              <p style={{ whiteSpace: 'pre-line' }}>{r.returnReason}</p>
+            </Alert>
+          </div>
+        )}
+        {error && (
+          <div style={{ marginTop: 14 }}>
+            <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />
+          </div>
+        )}
+
+        <div className="response__part">
+          <div className="response__label">
+            <Stamp size={16} aria-hidden />
+            <div>
+              <strong>1. Shkresa përcjellëse</strong>
+              <small>PDF e vulosur elektronikisht. Një skedar; i riu zëvendëson të vjetrin.</small>
+            </div>
+          </div>
+          {r?.coverLetter ? (
+            <ul className="rfiles">
+              <ResponseFileRow file={r.coverLetter} />
+            </ul>
+          ) : (
+            <p className="response__empty">Nuk është ngarkuar ende.</p>
+          )}
+          {editable && (
+            <UploadButton
+              label={r?.coverLetter ? 'Zëvendëso shkresën' : 'Ngarko shkresën (PDF)'}
+              accept="application/pdf"
+              busy={upload.isPending && upload.variables?.type === 'SHKRESE_PERCJELLESE'}
+              onFiles={(files) => upload.mutate({ type: 'SHKRESE_PERCJELLESE', files: files.slice(0, 1) })}
+            />
+          )}
+        </div>
+
+        <div className="response__part">
+          <div className="response__label">
+            <FileText size={16} aria-hidden />
+            <div>
+              <strong>2. Materialet e përgjigjes</strong>
+              <small>Kopjet e dokumenteve të gjetura: PDF, JPG ose PNG, deri në {RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB secili.</small>
+            </div>
+          </div>
+          {r?.materials.length ? (
+            <ul className="rfiles">
+              {r.materials.map((f) => (
+                <ResponseFileRow key={f.id} file={f} busy={busy} onRemove={editable ? () => remove.mutate(f.id) : undefined} />
+              ))}
+            </ul>
+          ) : (
+            <p className="response__empty">{editable ? 'Shtoni një ose më shumë materiale.' : 'Pa materiale.'}</p>
+          )}
+          {editable && (
+            <div className="response__upload">
+              <UploadButton
+                label="Shto materiale"
+                accept="application/pdf,image/jpeg,image/png"
+                multiple
+                busy={upload.isPending && upload.variables?.type === 'MATERIAL_PERGJIGJE'}
+                onFiles={(files) => upload.mutate({ type: 'MATERIAL_PERGJIGJE', files })}
+              />
+              {progress && <span className="muted" style={{ fontSize: 13 }}>{progress}</span>}
+            </div>
+          )}
+        </div>
+
+        {editable && (
+          <div className="response__foot">
+            <p className="muted">Përgjegjësi i sektorit e shqyrton para se t’i dërgohet qytetarit.</p>
+            <Button loading={submit.isPending} disabled={!r?.coverLetter || busy} onClick={() => submit.mutate()}>
+              <Send size={16} aria-hidden /> Dërgo për miratim
+            </Button>
+          </div>
+        )}
+
+        {reviewing &&
+          (returning ? (
+            <MessageForm
+              mode="return-response"
+              detail={detail}
+              onDone={(d) => {
+                updateDetail(d);
+                setReturning(false);
+              }}
+              onCancel={() => setReturning(false)}
+            />
+          ) : (
+            <div className="response__foot">
+              <p className="muted">Pas miratimit, qytetari njoftohet me email dhe e gjen përgjigjen në llogarinë e tij.</p>
+              <div className="action-list" style={{ marginTop: 0 }}>
+                <Button variant="secondary" onClick={() => setReturning(true)}>
+                  <Undo2 size={16} aria-hidden /> Ktheje për shqyrtim
+                </Button>
+                <Button loading={approve.isPending} onClick={() => approve.mutate()}>
+                  <CheckCircle2 size={16} aria-hidden /> Mirato dhe njofto qytetarin
+                </Button>
+              </div>
+            </div>
+          ))}
       </div>
     </section>
   );
@@ -299,7 +596,6 @@ export function StaffRequestPage() {
   const d = q.data;
   const f = d.form;
   const inv = d.invoice;
-  const canAct = !!me?.roles.some((r) => r === 'ADMIN' || r === 'PRANUES');
   const self = f.relation === 'VETE_PERSONI';
   const property = d.serviceType === 'PRONESORE';
   const late = d.deadlineAt && new Date(d.deadlineAt) < new Date() && d.status !== 'PERFUNDUAR' && d.status !== 'REFUZUAR';
@@ -326,6 +622,7 @@ export function StaffRequestPage() {
             )}
           </h1>
           <p className="page__lead">
+            {d.assignee && d.status !== 'PERFUNDUAR' && <>Te {d.assignee.name} · </>}
             Dërguar më {d.submittedAt && formatDateTime(d.submittedAt)}
             {d.deadlineAt && (
               <>
@@ -337,13 +634,14 @@ export function StaffRequestPage() {
         </div>
         {d.paymentConfirmedAt && (
           <a href={staffApi.dossierUrl(d.id)} target="_blank" rel="noreferrer" className="btn btn--secondary">
-            <FileDown size={16} aria-hidden /> Dosja e kërkesës (PDF)
+            <FileDown size={16} aria-hidden /> Printo kërkesën (PDF)
           </a>
         )}
       </div>
 
       <div className="staff-grid">
         <div className="staff-grid__main">
+          {me && <ResponsePanel detail={d} me={me} />}
           {d.rejectionReason && (
             <Alert tone="error" icon={<XCircle size={18} />} title="Kërkesa u refuzua">
               {d.rejectionReason}
@@ -435,6 +733,7 @@ export function StaffRequestPage() {
                       </span>
                     </div>
                     {h.message && <p>{h.message}</p>}
+                    {h.internalNote && <p className="timeline__internal">{h.internalNote}</p>}
                   </li>
                 ))}
               </ol>
@@ -485,7 +784,7 @@ export function StaffRequestPage() {
               </div>
             </section>
           )}
-          <Actions detail={d} canAct={canAct} />
+          {me && <Actions detail={d} me={me} />}
           <Notes detail={d} />
         </aside>
       </div>

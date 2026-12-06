@@ -764,6 +764,11 @@
   color: var(--warn);
 }
 
+.badge[data-status='NE_MIRATIM'] {
+  background: #efeaf6;
+  color: #4b3a75;
+}
+
 .badge[data-status='PERFUNDUAR'] {
   background: var(--ok-soft);
   color: var(--ok);
@@ -913,4 +918,87 @@
 
 .invoice-btn {
   margin-top: 12px;
+}
+
+/* Përgjigjja e arkivit, te faqja e kërkesës së qytetarit */
+.answer {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ok);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  margin-bottom: 28px;
+  background: var(--surface);
+}
+
+.answer__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--ok);
+}
+
+.answer__head h2 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.answer__head p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.answer__files {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.answer__file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--surface-sunken);
+  transition: border-color 0.15s var(--ease);
+}
+
+.answer__file:hover {
+  border-color: var(--brand);
+}
+
+.answer__file > svg:first-child {
+  color: var(--brand);
+  flex: none;
+}
+
+.answer__file span {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.answer__file strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.answer__file small {
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answer__dl {
+  color: var(--muted);
+  flex: none;
 }

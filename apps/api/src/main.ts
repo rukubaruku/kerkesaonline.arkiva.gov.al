@@ -1,3 +1,4 @@
+import { requestContext } from './common/request-context';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -20,6 +21,7 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
   app.set('trust proxy', 1); // pas Nginx
+  app.use(requestContext);
   app.disable('x-powered-by');
   app.enableCors({ origin: env.PORTAL_URL, credentials: true });
 
