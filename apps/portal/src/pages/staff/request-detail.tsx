@@ -1,4 +1,4 @@
-import { Loader } from '../../components/loading';
+import { Loader, PageSkeleton } from '../../components/loading';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -690,7 +690,7 @@ export function StaffRequestPage() {
   const { data: me } = useStaffMe();
   const q = useQuery({ queryKey: ['staff-request', id], queryFn: () => staffApi.get(id), staleTime: 0 });
 
-  if (q.isLoading) return <Loader label="Po hapet kërkesa…" />;
+  if (q.isLoading) return <PageSkeleton kind="detail" label="Po hapet kërkesa…" />;
   if (q.error || !q.data)
     return (
       <div className="staff-page">

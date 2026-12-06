@@ -1,4 +1,4 @@
-import { Loader } from '../../components/loading';
+import { PageSkeleton } from '../../components/loading';
 import { useEffect } from 'react';
 import { refreshNotifications } from '../../components/citizen-bell';
 import { Link, Navigate, useParams } from 'react-router-dom';
@@ -193,10 +193,10 @@ export function RequestPage() {
     if (loaded && unread > 0) refreshNotifications();
   }, [loaded, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (meLoading) return <Loader />;
+  if (meLoading) return <PageSkeleton kind="form" />;
   if (!me) return <Navigate to="/hyrje" replace />;
   // Drafti hapet vetëm me të dhënat më të fundit nga serveri, jo nga kopja në memorie
-  if (q.isLoading || (q.isFetching && !q.isFetchedAfterMount)) return <Loader label="Po hapet kërkesa…" />;
+  if (q.isLoading || (q.isFetching && !q.isFetchedAfterMount)) return <PageSkeleton kind="form" label="Po hapet kërkesa…" />;
   if (q.error || !q.data)
     return (
       <div className="page">

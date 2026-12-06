@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -15,17 +15,19 @@ import './styles/request.css';
 import './styles/staff.css';
 import { queryClient, useMe } from './lib/api';
 import { Layout } from './components/layout';
-import { RegisterPage } from './pages/register/register-page';
 import { LoginPage } from './pages/login-page';
-import { AccountPage } from './pages/account-page';
-import { RequestPage } from './pages/request/request-page';
-import { StaffApp } from './pages/staff/staff-app';
-import { Loader, TopProgress } from './components/loading';
+import { PageSkeleton, TopProgress } from './components/loading';
+
+// Faqet ngarkohen kur hapen: qytetari nuk shkarkon panelin e stafit, faqja e parë hapet më shpejt
+const RegisterPage = lazy(() => import('./pages/register/register-page').then((m) => ({ default: m.RegisterPage })));
+const AccountPage = lazy(() => import('./pages/account-page').then((m) => ({ default: m.AccountPage })));
+const RequestPage = lazy(() => import('./pages/request/request-page').then((m) => ({ default: m.RequestPage })));
+const StaffApp = lazy(() => import('./pages/staff/staff-app').then((m) => ({ default: m.StaffApp })));
 import { citizenReady } from '@arkiva/shared';
 
 function Home() {
   const { data: me, isLoading } = useMe();
-  if (isLoading) return <Loader />;
+  if (isLoading) return <PageSkeleton kind="account" />;
   if (!me) return <Navigate to="/regjistrim" replace />;
   return <Navigate to={citizenReady(me) ? '/llogaria' : '/regjistrim'} replace />;
 }
@@ -36,19 +38,49 @@ createRoot(document.getElementById('root')!).render(
       <TopProgress />
       <BrowserRouter>
         <Routes>
-          <Route path="/staf/*" element={<StaffApp />} />
+          <Route
+            path="/staf/*"
+            element={
+              <Suspense fallback={<PageSkeleton kind="staff" />}>
+                <StaffApp />
+              </Suspense>
+            }
+          />
           <Route
             element={
               <Layout>
-                <Outlet />
+                <Suspense fallback={<PageSkeleton />}>
+                  <Outlet />
+                </Suspense>
               </Layout>
             }
           >
             <Route path="/" element={<Home />} />
-            <Route path="/regjistrim" element={<RegisterPage />} />
+            <Route
+              path="/regjistrim"
+              element={
+                <Suspense fallback={<PageSkeleton kind="form" />}>
+                  <RegisterPage />
+                </Suspense>
+              }
+            />
             <Route path="/hyrje" element={<LoginPage />} />
-            <Route path="/llogaria" element={<AccountPage />} />
-            <Route path="/kerkesa/:id" element={<RequestPage />} />
+            <Route
+              path="/llogaria"
+              element={
+                <Suspense fallback={<PageSkeleton kind="account" />}>
+                  <AccountPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/kerkesa/:id"
+              element={
+                <Suspense fallback={<PageSkeleton kind="form" />}>
+                  <RequestPage />
+                </Suspense>
+              }
+            />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

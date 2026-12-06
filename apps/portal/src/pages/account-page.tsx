@@ -1,4 +1,4 @@
-import { Loader } from '../components/loading';
+import { PageSkeleton } from '../components/loading';
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -42,7 +42,7 @@ export function AccountPage() {
     refreshNotifications();
     if (open) navigate(`/kerkesa/${open}`);
   };
-  if (isLoading) return <Loader />;
+  if (isLoading) return <PageSkeleton kind="account" />;
   if (!me) return <Navigate to="/hyrje" replace />;
   if (!citizenReady(me)) {
     return <Navigate to="/regjistrim" replace />;
