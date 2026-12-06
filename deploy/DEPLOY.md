@@ -282,6 +282,18 @@ Skedarët që mungojnë rikthehen. Ata që ekzistojnë zëvendësohen me version
 
 Backup-et janë në serverin e aplikacioneve, jo në atë të databazës, ndaj mbijetojnë një prishje të serverit të databazës. Për mbrojtje edhe nga humbja e të dy serverave, kopjoni rregullisht dosjen `/var/backups/kerkesaonline` edhe në një vend tjetër (p.sh. me `rsync -aH`, që ruan hard link-et).
 
+## Reset-i i të dhënave (nisje nga e para)
+
+Fshin qytetarët, kërkesat, dokumentet (edhe skedarët në disk), faturat, njoftimet, auditimin,
+sesionet dhe punonjësit e tjerë. Mbeten superadminët (me fjalëkalimin dhe kodin e hyrjes),
+tarifat, festat dhe afatet e ruajtjes. Kodet e kërkesave nisin sërish nga 000001.
+Para fshirjes merret vetë një backup i plotë me emrin `para-resetit`; kërkon shkrimin e `FSHIJ`.
+
+```bash
+sudo /opt/kerkesaonline/deploy/db-reset.sh                      # mban të gjithë superadminët
+sudo /opt/kerkesaonline/deploy/db-reset.sh emri@arkiva.gov.al   # mban vetëm këtë superadmin
+```
+
 ## Përditësimet
 
 ```bash
