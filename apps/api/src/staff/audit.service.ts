@@ -9,7 +9,7 @@ const PAGE = 50;
 /** Fushat e metadata-s që shfaqen si lidhje, jo si tekst */
 const HIDDEN_KEYS = new Set(['requestId', 'kodi']);
 
-/** Regjistri i veprimeve, vetëm për superadminin */
+/** Auditimi i veprimeve, vetëm për superadminin */
 @Injectable()
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}

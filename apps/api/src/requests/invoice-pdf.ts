@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { formatLek } from '@arkiva/shared';
 import { env } from '../common/env';
@@ -28,11 +29,13 @@ const FONTS = {
   mono: font('plex-mono', 'IBMPlexMono-Medium.woff'),
 };
 
-const INK = '#1b1d21';
-const MUTED = '#646a73';
-const LINE = '#cbc7be';
-const BRAND = '#1e3a5f';
-const MARK = '#b71c1c';
+const INK = '#292728';
+const MUTED = '#625d57';
+const LINE = '#cfc9c0';
+const BRAND = '#292728';
+const MARK = '#f29327';
+// Logoja e institucionit (e rasterizuar nga SVG-ja zyrtare)
+export const LOGO_PNG = resolve(__dirname, '../../assets/logo.png');
 
 const date = (d: Date) =>
   `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
@@ -60,7 +63,8 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
 
   // Shiriti i identitetit dhe koka
   doc.rect(0, 0, doc.page.width, 4).fill(MARK);
-  doc.fillColor(INK).font('b').fontSize(13).text(env.INVOICE_BENEFICIARY.toUpperCase(), L, 56, { width: W * 0.62 });
+  doc.image(LOGO_PNG, L, 52, { fit: [74, 52] });
+  doc.fillColor(INK).font('b').fontSize(12.5).text(env.INVOICE_BENEFICIARY.toUpperCase(), L + 86, 56, { width: W * 0.62 - 86 });
   if (env.INVOICE_NIPT) doc.font('r').fontSize(9.5).fillColor(MUTED).text(`NIPT ${env.INVOICE_NIPT}`);
   doc.font('r').fontSize(9.5).fillColor(MUTED).text('Arkiva Online · ' + data.portalUrl.replace(/^https?:\/\//, ''));
 
@@ -78,7 +82,7 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
 
   // Rreshti i shërbimit
   y += 72;
-  doc.rect(L, y, W, 24).fill('#f5f4f0');
+  doc.rect(L, y, W, 24).fill('#f3f1ed');
   doc.font('b').fontSize(9).fillColor(MUTED);
   doc.text('PËRSHKRIMI', L + 10, y + 8, { characterSpacing: 0.6 });
   doc.text('SHUMA', L + 10, y + 8, { width: W - 20, align: 'right', characterSpacing: 0.6 });

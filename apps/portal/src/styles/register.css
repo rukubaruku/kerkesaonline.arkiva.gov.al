@@ -89,7 +89,7 @@
 .step[data-state='done'] .step__dot {
   background: var(--brand);
   border-color: var(--brand);
-  color: #fff;
+  color: var(--brand-ink);
 }
 
 .step__title {
@@ -227,7 +227,9 @@
 }
 
 .otp__cell {
+  flex: 0 1 52px;
   width: 52px;
+  min-width: 0;
   height: 60px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -250,7 +252,7 @@
 }
 
 .otp__cell[data-filled='true'] {
-  border-color: #9aa6b8;
+  border-color: var(--line-hover);
 }
 
 .otp[data-invalid='true'] .otp__cell {
@@ -372,8 +374,8 @@
 }
 
 .drop:hover {
-  border-color: #9aa6b8;
-  background: #f6f7f8;
+  border-color: var(--line-hover);
+  background: var(--surface-sunken);
 }
 
 .drop[data-drag='true'] {
@@ -383,7 +385,7 @@
 
 .drop[data-invalid='true'] {
   border-color: var(--err);
-  background: #fffafa;
+  background: var(--err-soft);
 }
 
 .drop:focus-within {
@@ -400,7 +402,7 @@
 
 .drop__art {
   width: 150px;
-  color: #9aa1ab;
+  color: var(--placeholder);
 }
 
 .drop__text {
@@ -431,7 +433,7 @@
 
 .preview__img {
   flex: 1;
-  background: #eceae4;
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   min-height: 170px;
@@ -484,7 +486,7 @@
 }
 
 .icon-btn:hover {
-  background: rgba(27, 29, 33, 0.06);
+  background: var(--hover);
   color: var(--ink);
 }
 
@@ -574,7 +576,7 @@
 .progress li[data-state='done'] .progress__icon {
   background: var(--ok);
   border-color: var(--ok);
-  color: #fff;
+  color: var(--surface);
 }
 
 .result {
@@ -620,7 +622,7 @@
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--warn-soft);
-  color: #5e3e00;
+  color: var(--warn-ink);
   font-size: 14.5px;
 }
 
@@ -664,7 +666,7 @@
 }
 
 .dialog::backdrop {
-  background: rgba(20, 22, 26, 0.45);
+  background: var(--overlay);
 }
 
 .dialog[open] {

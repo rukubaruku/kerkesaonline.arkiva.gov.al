@@ -1,43 +1,143 @@
 /* ─────────────────────────────────────────────────────────────
-   Arkiva Online – sistemi i dizajnit
-   Ton i qetë institucional: letër e ngrohtë, bojë blu e errët,
-   e kuqja vetëm si shenjë identiteti.
+   Arkiva Online: sistemi i dizajnit
+   Ngjyrat vijnë nga logoja e DPA-së: antracit (#292728) për tekstin
+   dhe veprimet, portokallia (#F29327) vetëm si shenjë identiteti.
+   Tema e errët aktivizohet me data-theme="dark" në <html>.
    ───────────────────────────────────────────────────────────── */
 
 :root {
-  --paper: #f5f4f0;
+  --paper: #f3f1ed;
   --surface: #ffffff;
-  --surface-sunken: #faf9f6;
-  --ink: #1b1d21;
-  --ink-2: #3d4148;
-  --muted: #646a73;
-  --faint: #8a8f97;
-  --line: #e3e0d9;
-  --line-strong: #cbc7be;
+  --surface-sunken: #f8f7f4;
+  --surface-2: #ece9e3;
+  --ink: #292728;
+  --ink-2: #45413d;
+  --muted: #625d57;
+  --faint: #8a847c;
+  --placeholder: #a29c94;
+  --line: #dfdbd3;
+  --line-strong: #c4beb4;
+  --line-hover: #a8a196;
 
-  --brand: #1e3a5f;
-  --brand-hover: #162d4a;
-  --brand-soft: #e9eef5;
-  --brand-ring: rgba(30, 58, 95, 0.18);
-  --mark: #b71c1c;
+  /* Veprimet kryesore: antracit, si teksti i logos */
+  --brand: #292728;
+  --brand-hover: #000000;
+  --brand-ink: #ffffff;
+  --brand-disabled: #a29c94;
+  --brand-soft: #f1ece4;
+  --brand-ring: rgba(242, 147, 39, 0.35);
+  /* Lidhjet: portokallia e errësuar, që të lexohet mbi të bardhë */
+  --link: #9a4d00;
+  --link-hover: #6f3700;
+  /* Portokallia e logos: vija, shenja, numërues */
+  --mark: #f29327;
+  --mark-soft: #fdf1e2;
+  --mark-ink: #2b1a05;
 
-  --ok: #1f7a4d;
-  --ok-soft: #e8f3ec;
-  --warn: #8a5a00;
-  --warn-soft: #fbf3e2;
+  --ok: #1d6b45;
+  --ok-soft: #e7f2eb;
+  --ok-line: #bfdccb;
+  --ok-ink: #124a2f;
+  --warn: #8a5300;
+  --warn-soft: #fbf1df;
+  --warn-line: #ebd3a6;
+  --warn-ink: #573400;
   --err: #b42318;
-  --err-soft: #fcecea;
+  --err-soft: #fbebe9;
+  --err-line: #efc2bc;
+  --err-ink: #7a1a12;
+  --err-strong: #8f1c13;
+  --info-soft: #eef0f2;
+  --info-line: #d3d8de;
+  --info-ink: #2f3a46;
+  --violet-soft: #efeaf6;
+  --violet-ink: #4b3a75;
+  --teal-soft: #e6f0f0;
+  --teal-ink: #1f5556;
 
-  --radius-sm: 6px;
-  --radius: 10px;
-  --shadow: 0 1px 2px rgba(27, 29, 33, 0.04), 0 1px 1px rgba(27, 29, 33, 0.03);
-  --shadow-pop: 0 10px 30px -12px rgba(27, 29, 33, 0.25);
+  --head: #292728;
+  --head-ink: #ffffff;
+  --head-muted: rgba(255, 255, 255, 0.68);
+  --head-hover: rgba(255, 255, 255, 0.09);
+  --head-active: rgba(255, 255, 255, 0.15);
+  --head-line: rgba(255, 255, 255, 0.24);
+
+  --hover: rgba(41, 39, 40, 0.05);
+  --overlay: rgba(20, 19, 18, 0.5);
+  --note-soft: #fbf6e8;
+  --note-line: #ecdfba;
+
+  --radius-sm: 3px;
+  --radius: 4px;
+  --shadow: none;
+  --shadow-pop: 0 8px 24px -10px rgba(20, 19, 18, 0.3);
 
   --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --paper: #161514;
+  --surface: #1f1e1c;
+  --surface-sunken: #1a1918;
+  --surface-2: #2a2826;
+  --ink: #ece8e2;
+  --ink-2: #d2cdc5;
+  --muted: #a39d94;
+  --faint: #827c74;
+  --placeholder: #6f6a63;
+  --line: #34312e;
+  --line-strong: #4a4642;
+  --line-hover: #625d57;
+
+  /* Në errësirë, veprimi kryesor merr portokallinë e logos */
+  --brand: #f29327;
+  --brand-hover: #f7a64a;
+  --brand-ink: #1b1206;
+  --brand-disabled: #5d4a33;
+  --brand-soft: #2c241b;
+  --brand-ring: rgba(242, 147, 39, 0.35);
+  --link: #f5a54d;
+  --link-hover: #ffc27e;
+  --mark: #f29327;
+  --mark-soft: #33261a;
+  --mark-ink: #1b1206;
+
+  --ok: #5cc48e;
+  --ok-soft: #16271e;
+  --ok-line: #24513a;
+  --ok-ink: #9fdcbb;
+  --warn: #e2a64b;
+  --warn-soft: #2b2214;
+  --warn-line: #5a4320;
+  --warn-ink: #f0cb8f;
+  --err: #f07a6e;
+  --err-soft: #301a17;
+  --err-line: #6a2c25;
+  --err-ink: #f6b3aa;
+  --err-strong: #c2382b;
+  --info-soft: #23272b;
+  --info-line: #3a4148;
+  --info-ink: #c9d1d9;
+  --violet-soft: #2a2433;
+  --violet-ink: #cbbcea;
+  --teal-soft: #1a2a2a;
+  --teal-ink: #9fd0cf;
+
+  --head: #0f0e0d;
+  --head-line: rgba(255, 255, 255, 0.18);
+
+  --hover: rgba(255, 255, 255, 0.05);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --note-soft: #2a2516;
+  --note-line: #4d4326;
+
+  --shadow-pop: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
+
+  color-scheme: dark;
 }
 
 *,
@@ -75,13 +175,13 @@ p {
 }
 
 a {
-  color: var(--brand);
+  color: var(--link);
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
 
 a:hover {
-  color: var(--brand-hover);
+  color: var(--link-hover);
 }
 
 button {
@@ -89,12 +189,12 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--mark);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--brand-soft);
+  background: var(--mark-soft);
 }
 
 .sr-only {
@@ -117,24 +217,43 @@ button {
 
 /* ───────── Struktura e faqes ───────── */
 
+/* Shiriti i sipërm institucional */
+.gov-bar {
+  background: var(--head);
+  color: var(--head-muted);
+  font-size: 12.5px;
+}
+
+.gov-bar__inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gov-bar a {
+  color: var(--head-muted);
+  text-decoration: none;
+}
+
+.gov-bar a:hover {
+  color: var(--head-ink);
+}
+
 .site-header {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
-  position: relative;
-}
-
-.site-header::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--mark);
+  box-shadow: inset 0 -3px 0 var(--mark);
 }
 
 .site-header__inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 18px 24px 16px;
+  padding: 14px 24px 17px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -144,30 +263,54 @@ button {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   color: inherit;
   text-decoration: none;
+  min-width: 0;
 }
 
-.brand__seal {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
-  background: var(--brand);
-  color: #fff;
-  display: grid;
-  place-items: center;
+.brand:hover {
+  color: inherit;
+}
+
+.logo {
+  display: block;
   flex: none;
+  height: 52px;
+  width: auto;
+}
+
+.logo--dark,
+[data-theme='dark'] .logo--light {
+  display: none;
+}
+
+[data-theme='dark'] .logo--dark {
+  display: block;
+}
+
+/* Mbi sfond të errët (kreu i panelit), gjithmonë varianti i çelët i vijave */
+.logo--on-dark {
+  display: block !important;
+}
+
+.brand__text {
+  display: grid;
+  gap: 2px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+  min-width: 0;
 }
 
 .brand__name {
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.2;
+  letter-spacing: -0.005em;
 }
 
 .brand__sub {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.3;
 }
@@ -175,34 +318,72 @@ button {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   font-size: 14px;
   color: var(--muted);
+}
+
+.header-user {
+  padding-right: 6px;
+  color: var(--ink-2);
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  background: var(--head-hover);
+  color: var(--head-ink);
 }
 
 .page {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 40px 24px 72px;
+  padding: 36px 24px 72px;
 }
 
 .page__head {
-  max-width: 640px;
+  max-width: 680px;
   margin-bottom: 28px;
 }
 
-.eyebrow {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
   color: var(--muted);
-  margin-bottom: 8px;
+}
+
+.crumbs li + li::before {
+  content: '/';
+  margin-right: 6px;
+  color: var(--faint);
+}
+
+.crumbs a {
+  color: var(--muted);
 }
 
 .page__title {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .page__lead {
@@ -212,24 +393,86 @@ button {
 }
 
 .site-footer {
+  margin-top: 24px;
+  background: var(--surface);
   border-top: 1px solid var(--line);
-  color: var(--faint);
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 13.5px;
 }
 
 .site-footer__inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 20px 24px 28px;
+  padding: 28px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 40px;
+}
+
+.site-footer h2 {
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.site-footer p + p {
+  margin-top: 4px;
+}
+
+.site-footer a {
+  color: var(--ink-2);
+}
+
+.site-footer__org {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.site-footer__org .logo {
+  height: 40px;
+}
+
+.site-footer__legal {
+  border-top: 1px solid var(--line);
+}
+
+.site-footer__legal > div {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  font-size: 12.5px;
+  color: var(--faint);
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
   justify-content: space-between;
+  gap: 6px 24px;
+}
+
+@media (max-width: 760px) {
+  .site-footer__inner {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {
+  .gov-bar__inner {
+    padding: 0 16px;
+  }
   .site-header__inner {
-    padding: 14px 16px 12px;
+    padding: 12px 16px 15px;
+  }
+  .logo {
+    height: 40px;
+  }
+  .brand {
+    gap: 10px;
+  }
+  .brand__text {
+    padding-left: 10px;
+  }
+  .brand__name {
+    font-size: 14px;
   }
   .brand__sub {
     display: none;
@@ -238,10 +481,15 @@ button {
     padding: 24px 16px 56px;
   }
   .page__title {
-    font-size: 23px;
+    font-size: 22px;
   }
   .page__lead {
     font-size: 15px;
+  }
+  .site-footer__inner,
+  .site-footer__legal > div {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 }
 
@@ -375,7 +623,7 @@ button {
 }
 
 .control:hover {
-  border-color: #b3aea3;
+  border-color: var(--line-hover);
 }
 
 .control:focus-within {
@@ -388,7 +636,7 @@ button {
 }
 
 .control[data-invalid='true']:focus-within {
-  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.15);
+  box-shadow: 0 0 0 3px var(--err-line);
 }
 
 .control[data-valid='true'] .control__status {
@@ -410,7 +658,7 @@ button {
 }
 
 .control input::placeholder {
-  color: #a5a9af;
+  color: var(--placeholder);
 }
 
 .control--mono input {
@@ -483,10 +731,10 @@ button {
   background: var(--err);
 }
 .strength[data-score='2'] .strength__seg:nth-child(-n + 2) {
-  background: #c27c0e;
+  background: var(--warn);
 }
 .strength[data-score='3'] .strength__seg:nth-child(-n + 3) {
-  background: #3f8f5f;
+  background: var(--ok);
 }
 .strength[data-score='4'] .strength__seg:nth-child(-n + 4) {
   background: var(--ok);
@@ -544,7 +792,7 @@ button {
   height: 20px;
   margin: 1px 0 0;
   border: 1.5px solid var(--line-strong);
-  border-radius: 5px;
+  border-radius: 2px;
   background: var(--surface);
   display: grid;
   place-items: center;
@@ -558,8 +806,8 @@ button {
   content: '';
   width: 10px;
   height: 6px;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-left: 2px solid var(--brand-ink);
+  border-bottom: 2px solid var(--brand-ink);
   transform: rotate(-45deg) translate(1px, -1px) scale(0);
   transition: transform 0.15s var(--ease);
 }
@@ -574,7 +822,7 @@ button {
 }
 
 .check input:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--mark);
   outline-offset: 2px;
 }
 
@@ -586,7 +834,7 @@ button {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--brand);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
@@ -595,7 +843,7 @@ button {
 }
 
 .linklike:hover {
-  color: var(--brand-hover);
+  color: var(--link-hover);
 }
 
 .linklike:disabled {
@@ -637,16 +885,16 @@ button {
 
 .btn--primary {
   background: var(--brand);
-  color: #fff;
+  color: var(--brand-ink);
 }
 
 .btn--primary:hover:not(:disabled) {
   background: var(--brand-hover);
-  color: #fff;
+  color: var(--brand-ink);
 }
 
 .btn--primary:disabled {
-  background: #8d9bb0;
+  background: var(--brand-disabled);
 }
 
 .btn--secondary {
@@ -656,7 +904,7 @@ button {
 }
 
 .btn--secondary:hover:not(:disabled) {
-  border-color: #a7a296;
+  border-color: var(--line-hover);
   background: var(--surface-sunken);
   color: var(--ink);
 }
@@ -668,7 +916,7 @@ button {
 }
 
 .btn--ghost:hover:not(:disabled) {
-  background: rgba(27, 29, 33, 0.05);
+  background: var(--hover);
   color: var(--ink);
 }
 
@@ -715,26 +963,26 @@ button {
 
 .alert--error {
   background: var(--err-soft);
-  border-color: #f1c4bf;
-  color: #7a1a12;
+  border-color: var(--err-line);
+  color: var(--err-ink);
 }
 
 .alert--warn {
   background: var(--warn-soft);
-  border-color: #ecd9ad;
-  color: #5e3e00;
+  border-color: var(--warn-line);
+  color: var(--warn-ink);
 }
 
 .alert--info {
   background: var(--brand-soft);
-  border-color: #cdd8e6;
-  color: #1c3150;
+  border-color: var(--info-line);
+  color: var(--info-ink);
 }
 
 .alert--ok {
   background: var(--ok-soft);
-  border-color: #c3dfcd;
-  color: #134d31;
+  border-color: var(--ok-line);
+  color: var(--ok-ink);
 }
 
 /* ───────── Animacionet ───────── */

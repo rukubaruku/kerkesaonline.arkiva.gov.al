@@ -1,6 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, CheckCircle2, Download, FileText, Paperclip, Stamp } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, FileText, Paperclip, Stamp } from 'lucide-react';
 import {
   responseFileLabels,
   relationLabel,
@@ -37,11 +37,13 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
 
   return (
     <div className="page">
-      <Link to="/llogaria" className="back">
-        <ArrowLeft size={16} aria-hidden /> Llogaria ime
-      </Link>
       <div className="page__head">
-        <p className="eyebrow">Kërkesë për të dhëna {d.serviceType === 'PRONESORE' ? 'pronësore' : 'biografike'}</p>
+        <ol className="crumbs" aria-label="Vendndodhja">
+          <li>
+            <Link to="/llogaria">Llogaria ime</Link>
+          </li>
+          <li>Kërkesë për të dhëna {d.serviceType === 'PRONESORE' ? 'pronësore' : 'biografike'}</li>
+        </ol>
         <h1 className="page__title page__title--code">
           {d.code} <StatusBadge status={d.status} />
         </h1>

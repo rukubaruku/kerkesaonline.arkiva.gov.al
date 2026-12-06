@@ -3,10 +3,22 @@ import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Archive, Bell, LogOut } from 'lucide-react';
-import { can, staffLoginSchema, staffRoleLabels, type StaffLoginInput } from '@arkiva/shared';
+import { AlertCircle, Bell, CheckCircle2, LogOut } from 'lucide-react';
+import {
+  EMAIL_CODE_LENGTH,
+  STAFF_CODE_TTL_MINUTES,
+  can,
+  isLoginChallenge,
+  staffLoginSchema,
+  staffRoleLabels,
+  type StaffLoginChallenge,
+  type StaffLoginInput,
+  type StaffMe,
+} from '@arkiva/shared';
 import { Alert, Button, Field, Input, PasswordInput } from '../../components/form';
-import { queryClient } from '../../lib/api';
+import { ApiError, queryClient } from '../../lib/api';
+import { Logo, ThemeToggle } from '../../components/brand';
+import { OtpInput } from '../../components/otp-input';
 import { errorText, setStaffMe, staffApi, useStaffMe } from '../../lib/staff-api';
 import { QueuePage } from './queue-page';
 import { StaffRequestPage } from './request-detail';
@@ -117,14 +129,10 @@ function StaffLayout() {
       <header className="staff-header">
         <div className="staff-header__inner">
           <Link to="/staf" className="brand brand--staff" aria-label="Paneli i punonjësit">
-            <span className="brand__seal" aria-hidden>
-              <Archive size={18} strokeWidth={1.75} />
-            </span>
-            <span>
+            <Logo onDark />
+            <span className="brand__text">
               <span className="brand__name">Arkiva Online</span>
-              <span className="brand__sub" style={{ display: 'block' }}>
-                Paneli i punonjësit
-              </span>
+              <span className="brand__sub">Paneli i punonjësit</span>
             </span>
           </Link>
           {pending ? (
@@ -143,12 +151,13 @@ function StaffLayout() {
               {me.roles.includes('ADMIN') && (
                 <>
                   <NavLink to="/staf/punonjesit">Punonjësit</NavLink>
-                  <NavLink to="/staf/regjistri">Regjistri</NavLink>
+                  <NavLink to="/staf/auditimi">Auditimi</NavLink>
                 </>
               )}
             </nav>
           )}
           <div className="header-actions">
+            <ThemeToggle className="bell__btn" compact />
             {!pending && <NotificationBell unread={me.unreadNotifications} />}
             <Link to="/staf/fjalekalimi" className="staff-user hide-sm" title="Fjalëkalimi im">
               {me.firstName} {me.lastName}
@@ -172,6 +181,7 @@ function StaffLogin() {
   const { data: me } = useStaffMe();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<StaffLoginChallenge | null>(null);
   const {
     register,
     handleSubmit,
@@ -180,12 +190,17 @@ function StaffLogin() {
 
   if (me) return <Navigate to="/staf" replace />;
 
+  const enter = (m: StaffMe) => {
+    setStaffMe(m);
+    navigate(m.mustChangePassword ? '/staf/fjalekalimi' : '/staf');
+  };
+
   const onSubmit = handleSubmit(async (data) => {
     setError(null);
     try {
-      const me = await staffApi.login(data);
-      setStaffMe(me);
-      navigate(me.mustChangePassword ? '/staf/fjalekalimi' : '/staf');
+      const r = await staffApi.login(data);
+      if (isLoginChallenge(r)) setChallenge(r);
+      else enter(r);
     } catch (e) {
       setError(errorText(e));
     }
@@ -193,37 +208,170 @@ function StaffLogin() {
 
   return (
     <div className="staff staff--login">
-      <form className="panel staff-login" onSubmit={onSubmit} noValidate>
-        <div className="panel__body" style={{ display: 'grid', gap: 18 }}>
-          <div className="brand brand--staff">
-            <span className="brand__seal" aria-hidden>
-              <Archive size={18} strokeWidth={1.75} />
-            </span>
-            <span>
-              <span className="brand__name">Drejtoria e Përgjithshme e Arkivave</span>
-              <span className="brand__sub" style={{ display: 'block' }}>
-                Paneli i punonjësit
-              </span>
-            </span>
+      <div className="staff-login__top">
+        <ThemeToggle />
+      </div>
+      <div className="staff-login">
+        <div className="staff-login__brand">
+          <Logo />
+          <div>
+            <p className="brand__name">Drejtoria e Përgjithshme e Arkivave</p>
+            <p className="brand__sub">Arkiva Online · Paneli i punonjësit</p>
           </div>
-          {error && <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />}
-          <Field label="Email-i i punës" error={errors.email?.message}>
-            {({ id, describedBy, invalid }) => (
-              <Input id={id} type="email" autoComplete="username" aria-describedby={describedBy} invalid={invalid} {...register('email')} />
-            )}
-          </Field>
-          <Field label="Fjalëkalimi" error={errors.password?.message}>
-            {({ id, describedBy, invalid }) => (
-              <PasswordInput id={id} autoComplete="current-password" aria-describedby={describedBy} invalid={invalid} {...register('password')} />
-            )}
-          </Field>
-          <Button type="submit" block loading={isSubmitting}>
-            Hyni
-          </Button>
         </div>
-      </form>
+        {challenge ? (
+          <LoginCode
+            challenge={challenge}
+            onResent={setChallenge}
+            onDone={enter}
+            onRestart={(msg) => {
+              setChallenge(null);
+              setError(msg);
+            }}
+          />
+        ) : (
+          <form className="panel" onSubmit={onSubmit} noValidate>
+            <div className="panel__body staff-login__body">
+              <div>
+                <h1 className="panel__title">Hyrja në panel</h1>
+                <p className="panel__desc">Me email-in e punës. Pas fjalëkalimit do t'ju dërgojmë një kod me email.</p>
+              </div>
+              {error && <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />}
+              <Field label="Email-i i punës" error={errors.email?.message}>
+                {({ id, describedBy, invalid }) => (
+                  <Input id={id} type="email" autoComplete="username" aria-describedby={describedBy} invalid={invalid} {...register('email')} />
+                )}
+              </Field>
+              <Field label="Fjalëkalimi" error={errors.password?.message}>
+                {({ id, describedBy, invalid }) => (
+                  <PasswordInput id={id} autoComplete="current-password" aria-describedby={describedBy} invalid={invalid} {...register('password')} />
+                )}
+              </Field>
+              <Button type="submit" block loading={isSubmitting}>
+                Vazhdo
+              </Button>
+            </div>
+          </form>
+        )}
+        <p className="staff-login__note">Vetëm për punonjësit e DPA-së. Çdo hyrje dhe veprim regjistrohet.</p>
+      </div>
     </div>
   );
+}
+
+/** Hapi i dytë i hyrjes: kodi me 6 shifra nga email-i */
+function LoginCode({
+  challenge,
+  onResent,
+  onDone,
+  onRestart,
+}: {
+  challenge: StaffLoginChallenge;
+  onResent: (c: StaffLoginChallenge) => void;
+  onDone: (me: StaffMe) => void;
+  onRestart: (message: string) => void;
+}) {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [shake, setShake] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState(false);
+  const wait = useCountdown(challenge.resendAvailableAt);
+
+  const submit = async (value = code) => {
+    if (value.length !== EMAIL_CODE_LENGTH || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await staffApi.verifyLogin(value));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return onRestart(e.message);
+      setError(e instanceof ApiError ? (e.fieldErrors.code ?? e.message) : errorText(e));
+      setShake(true);
+      setTimeout(() => setShake(false), 400);
+      setCode('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    setError(null);
+    try {
+      onResent(await staffApi.resendLoginCode());
+      setResent(true);
+      setCode('');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return onRestart(e.message);
+      setError(errorText(e));
+    }
+  };
+
+  return (
+    <form
+      className="panel"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+      noValidate
+    >
+      <div className="panel__body staff-login__body">
+        <div>
+          <h1 className="panel__title">Kodi i hyrjes</h1>
+          <p className="panel__desc">
+            E dërguam te <strong>{challenge.sentTo}</strong>. Kodi vlen {STAFF_CODE_TTL_MINUTES} minuta.
+          </p>
+        </div>
+        {resent && !error && <Alert tone="ok" icon={<CheckCircle2 size={18} />} title="U dërgua një kod i ri. I mëparshmi nuk vlen më." />}
+        <div>
+          <OtpInput
+            length={EMAIL_CODE_LENGTH}
+            value={code}
+            onChange={(v) => {
+              setCode(v);
+              if (error) setError(null);
+            }}
+            onComplete={submit}
+            invalid={!!error}
+            shake={shake}
+            disabled={busy}
+            describedBy={error ? 'code-error' : undefined}
+          />
+          {error && (
+            <p className="field__error" id="code-error" role="alert">
+              <AlertCircle size={14} aria-hidden />
+              {error}
+            </p>
+          )}
+        </div>
+        <Button type="submit" block loading={busy} disabled={code.length !== EMAIL_CODE_LENGTH}>
+          Hyni
+        </Button>
+        <p className="staff-login__resend">
+          {wait > 0 ? (
+            <>Kod i ri mund të kërkohet pas {wait} sekondash.</>
+          ) : (
+            <button type="button" className="linklike" onClick={resend}>
+              Dërgo një kod të ri
+            </button>
+          )}
+          <button type="button" className="linklike" onClick={() => onRestart('')}>
+            Kthehu te fjalëkalimi
+          </button>
+        </p>
+      </div>
+    </form>
+  );
+}
+
+function useCountdown(until: string) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [until]);
+  return Math.max(0, Math.ceil((new Date(until).getTime() - now) / 1000));
 }
 
 export function StaffApp() {
@@ -234,7 +382,7 @@ export function StaffApp() {
         <Route index element={<QueuePage />} />
         <Route path="kerkesa/:id" element={<StaffRequestPage />} />
         <Route path="karta" element={<IdReviewsPage />} />
-        <Route path="regjistri" element={<AuditPage />} />
+        <Route path="auditimi" element={<AuditPage />} />
         <Route path="punonjesit" element={<MembersPage />} />
         <Route path="fjalekalimi" element={<PasswordPage />} />
         <Route path="*" element={<Navigate to="/staf" replace />} />

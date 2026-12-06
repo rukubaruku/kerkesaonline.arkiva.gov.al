@@ -10,7 +10,9 @@ import type {
   ApproveIdInput,
   ConfirmPaymentInput,
   IdReview,
+  StaffLoginChallenge,
   StaffLoginInput,
+  StaffLoginResult,
   StaffMe,
   StaffQueueResponse,
   StaffRequestDetail,
@@ -19,7 +21,9 @@ import { ApiError, json, queryClient, request } from './api';
 
 export const staffApi = {
   me: () => request<StaffMe>('/staff/auth/me'),
-  login: (data: StaffLoginInput) => request<StaffMe>('/staff/auth/login', json('POST', data)),
+  login: (data: StaffLoginInput) => request<StaffLoginResult>('/staff/auth/login', json('POST', data)),
+  verifyLogin: (code: string) => request<StaffMe>('/staff/auth/verify', json('POST', { code })),
+  resendLoginCode: () => request<StaffLoginChallenge>('/staff/auth/resend', json('POST')),
   logout: () => request<void>('/staff/auth/logout', { method: 'POST' }),
   changePassword: (data: ChangePasswordInput) => request<StaffMe>('/staff/auth/password', json('POST', data)),
 

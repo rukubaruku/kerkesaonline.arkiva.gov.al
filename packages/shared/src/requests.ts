@@ -22,7 +22,7 @@ export type RequestStatus =
   | 'RISHIKIM';
 
 export const requestStatusLabels: Record<RequestStatus, string> = {
-  DRAFT: 'Draft',
+  DRAFT: 'E padërguar',
   PRET_PAGESEN: 'Pret pagesën',
   NE_VERIFIKIM: 'Në verifikim',
   PER_PLOTESIM: 'Për plotësim',

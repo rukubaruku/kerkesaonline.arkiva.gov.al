@@ -12,6 +12,8 @@ declare module 'express-session' {
   interface SessionData {
     citizenId?: string;
     staffId?: string;
+    /** Hyrja e punonjësit pas fjalëkalimit, në pritje të kodit me email */
+    staffPending?: { id: string; codeHash: string; expires: number; attempts: number; sends: number; sentAt: number };
   }
 }
 
