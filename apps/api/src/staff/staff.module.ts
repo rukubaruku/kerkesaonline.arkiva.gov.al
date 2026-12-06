@@ -47,6 +47,18 @@ export class StaffRequestsController {
     return this.service.get(id);
   }
 
+  @Get(':id/dossier.pdf')
+  async dossier(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Req() req: Request, @Res() res: Response) {
+    const { pdf, fileName } = await this.service.dossier(staff, id, req.ip);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Length': String(pdf.length),
+      'Content-Disposition': `inline; filename="${fileName}"`,
+      'Cache-Control': 'private, no-store',
+    });
+    res.end(pdf);
+  }
+
   @Post(':id/confirm-payment')
   @HttpCode(200)
   @Roles(...RECEPTION_ROLES)
