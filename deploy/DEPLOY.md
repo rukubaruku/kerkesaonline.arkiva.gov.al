@@ -226,29 +226,6 @@ Komandat pyesin për fjalëkalimin pa e shfaqur në ekran.
 
 Nëse serveri i email-it nuk punon dhe askush nuk hyn dot, kodi me email mund të çaktivizohet përkohësisht: shtoni `STAFF_2FA=off` në `/etc/kerkesaonline/api.env` dhe rinisni shërbimin (`systemctl restart kerkesaonline-api`). Hiqeni sapo email-i të punojë sërish.
 
-## Databaza në serverin e aplikacioneve
-
-Databaza mund të kalojë nga serveri i databazës në të njëjtin server me aplikacionin (MySQL lokal, i arritshëm vetëm nga `127.0.0.1`):
-
-```bash
-git -C /opt/kerkesaonline pull --ff-only && sudo /opt/kerkesaonline/deploy/local-db.sh
-```
-
-Skripti:
-
-1. instalon MySQL Server nëse mungon; nëse ka tashmë MySQL, e përdor pa prekur databazat e tjera;
-2. krijon databazën `kerkesa_online` dhe përdoruesin `kerkesaonline` me fjalëkalim të ri, të gjeneruar automatikisht;
-3. ndal API-n për pak sekonda, kopjon të gjitha të dhënat dhe krahason numrin e rreshtave tabelë për tabelë;
-4. ndryshon `DATABASE_URL` te `/etc/kerkesaonline/api.env` dhe rinis API-n.
-
-Kopja e konfigurimit të vjetër mbetet te `/etc/kerkesaonline/api.env.para-db-lokale`. Nëse diçka dështon, skripti rikthen konfigurimin e vjetër vetë. Databaza në serverin tjetër nuk preket: mbajeni si rezervë disa ditë. Pas kalimit nuk përditësohet më.
-
-Kthimi te databaza e vjetër, nëse duhet:
-
-```bash
-cp -p /etc/kerkesaonline/api.env.para-db-lokale /etc/kerkesaonline/api.env && systemctl restart kerkesaonline-api
-```
-
 ## Përditësimet
 
 ```bash
