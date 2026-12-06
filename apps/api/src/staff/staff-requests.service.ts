@@ -27,6 +27,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { FORM_INCLUDE, REQUEST_DOCS_WHERE, requestToForm, sniffMime } from '../requests/requests.service';
 import { isAdmin, staffName, staffRoles } from './staff-http';
+
+/** Kartat e identitetit (të llogarisë ose të ngarkuara te kërkesa) */
+const ID_CARD_TYPES: readonly string[] = ['KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'KARTE_IDENTITETI'];
+/** Kartën e identitetit e shohin vetëm superadmini dhe Informacioni, që kontrollon kërkuesin */
+const seesIdCard = (staff?: Staff) => !!staff && staffRoles(staff).some((r) => r === 'ADMIN' || r === 'INFORMACION');
 import { renderDossier, type DossierAttachment } from './dossier-pdf';
 import { deadlineFrom, holidaySet } from './work-days';
 
@@ -204,7 +209,7 @@ export class StaffRequestsService {
         idFrontId: idv?.frontDocumentId ?? null,
         idBackId: idv?.backDocumentId ?? null,
       } : null,
-      documents: r.documents.map(docDto),
+      documents: r.documents.filter((d) => seesIdCard(staff) || !ID_CARD_TYPES.includes(d.type)).map(docDto),
       invoice: inv
         ? {
             id: inv.id,
@@ -239,9 +244,7 @@ export class StaffRequestsService {
   async readDocument(staff: Staff, docId: string, ip?: string) {
     const doc = await this.prisma.document.findUnique({ where: { id: docId } });
     if (!doc) throw new NotFoundException({ message: 'Dokumenti nuk u gjet' });
-    // Fotot e kartës: vetëm superadmini dhe Informacioni, që verifikon kartat
-    const roles = staffRoles(staff);
-    if ((doc.type === 'KARTE_ID_PARA' || doc.type === 'KARTE_ID_MBRAPA') && !roles.includes('ADMIN') && !roles.includes('INFORMACION'))
+    if (ID_CARD_TYPES.includes(doc.type) && !seesIdCard(staff))
       throw new ForbiddenException({ message: 'Nuk keni të drejtë të hapni këtë dokument' });
     await this.prisma.auditLog.create({
       data: {
@@ -276,7 +279,7 @@ export class StaffRequestsService {
     const front = idDocs.find((d) => d.id === idv?.frontDocumentId);
     const back = idDocs.find((d) => d.id === idv?.backDocumentId);
     const order = REQUEST_DOC_TYPE_KEYS as readonly string[];
-    const requestDocs = [...r.documents].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+    const requestDocs = r.documents.filter((d) => seesIdCard(staff) || !ID_CARD_TYPES.includes(d.type)).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
 
     // Karta e identitetit është e dhënë e llogarisë: vetëm superadmini dhe Informacioni (që e verifikon)
     const roles = staffRoles(staff);
@@ -315,7 +318,7 @@ export class StaffRequestsService {
         address: c.address ?? '',
         nid: c.nid ?? '',
       },
-      idVerified: c.idStatus === 'E_VERIFIKUAR',
+      idVerified: c.idStatus === 'E_VERIFIKUAR' || r.documents.some((d) => d.type === 'KARTE_IDENTITETI'),
       hasSlip: !!inv.paymentSlip,
       docTypes: r.documents.map((d) => d.type),
       receivedBy: inv.confirmedBy ? staffName(inv.confirmedBy) : null,

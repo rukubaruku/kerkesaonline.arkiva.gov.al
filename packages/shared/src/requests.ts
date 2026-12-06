@@ -148,6 +148,7 @@ export type VeteranType = keyof typeof veteranLabels;
 
 /** Dokumentet që qytetari ngarkon te një kërkesë */
 export const requestDocLabels = {
+  KARTE_IDENTITETI: 'Karta e identitetit e kërkuesit',
   TRUNG_FAMILJAR: 'Certifikata e trungut familjar',
   AKT_TRASHEGIMIE: 'Akti i trashëgimisë',
   PROKURE: 'Prokura',
@@ -318,7 +319,14 @@ const hasObject = (f: BiographicForm) =>
 
 /** Dokumentet e detyrueshme sipas përgjigjeve në formular */
 export function requiredDocs(f: Pick<BiographicForm, 'relation' | 'applicantRole' | 'hasNameChange'>) {
-  const docs: { key: 'lidhja' | 'prokura' | 'gjeneralitete'; types: RequestDocType[]; label: string; why: string }[] = [];
+  const docs: { key: 'karta' | 'lidhja' | 'prokura' | 'gjeneralitete'; types: RequestDocType[]; label: string; why: string }[] = [
+    {
+      key: 'karta',
+      types: ['KARTE_IDENTITETI'],
+      label: 'Karta e identitetit e kërkuesit',
+      why: 'Të dyja anët e kartës, foto ose skanim i qartë. Kërkohet për çdo kërkesë.',
+    },
+  ];
   if (f.relation === 'TRASHEGIMTAR_TJETER')
     docs.push({
       key: 'lidhja',

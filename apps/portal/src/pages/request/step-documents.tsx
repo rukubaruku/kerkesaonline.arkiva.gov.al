@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, FileText, Info, Paperclip, Trash2, Upload } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FileText, Paperclip, Trash2, Upload } from 'lucide-react';
 import {
   REQUEST_DOC_MAX_BYTES,
   REQUEST_DOC_TYPES,
@@ -8,7 +8,6 @@ import {
   type RequestDocType,
   type RequestDocument,
 } from '@arkiva/shared';
-import { Alert } from '../../components/form';
 import { ApiError, api } from '../../lib/api';
 import type { DocsProps } from './types';
 
@@ -162,16 +161,9 @@ export function StepDocuments({ values, err, detail, docs, setDocs }: DocsProps)
   };
   return (
     <>
-      {required.length === 0 ? (
-        <Alert tone="info" icon={<Info size={18} />} title="Nuk kërkohet asnjë dokument">
-          Kur kërkoni të dhëna për veten, pa prokurë dhe pa ndryshime gjeneralitetesh, mjafton karta e identitetit e
-          verifikuar në llogari.
-        </Alert>
-      ) : (
-        <p className="panel__desc" style={{ marginTop: 0, marginBottom: 18 }}>
-          Sipas përgjigjeve tuaja duhen dokumentet e mëposhtme. Skanimi ose foto e qartë e të gjitha faqeve mjafton.
-        </p>
-      )}
+      <p className="panel__desc" style={{ marginTop: 0, marginBottom: 18 }}>
+        Sipas përgjigjeve tuaja duhen dokumentet e mëposhtme. Skanimi ose foto e qartë e të gjitha faqeve mjafton.
+      </p>
 
       <div className="docs">
         {required.map((d) => (

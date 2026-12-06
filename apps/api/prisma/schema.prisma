@@ -135,6 +135,7 @@ enum PreviousIndications {
 enum DocumentType {
   KARTE_ID_PARA
   KARTE_ID_MBRAPA
+  KARTE_IDENTITETI // e kërkuesit, e ngarkuar te kërkesa
   TRUNG_FAMILJAR
   AKT_TRASHEGIMIE
   KONTRATE

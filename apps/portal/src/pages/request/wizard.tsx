@@ -24,14 +24,14 @@ import { StepSummary } from './step-summary';
 const STEPS: { key: BiographicStep; title: string; short: string; meta: string }[] = [
   { key: 'kerkuesi', title: 'Kërkuesi dhe lidhja', short: 'Kërkuesi', meta: 'Kush aplikon dhe për kë' },
   { key: 'te-dhenat', title: 'Të dhënat që kërkoni', short: 'Të dhënat', meta: 'Vendi dhe dokumentet në arkiv' },
-  { key: 'dokumentet', title: 'Dokumentet', short: 'Dokumentet', meta: 'Skanimet që vërtetojnë lidhjen' },
+  { key: 'dokumentet', title: 'Dokumentet', short: 'Dokumentet', meta: 'Karta e identitetit dhe skanimet' },
   { key: 'permbledhja', title: 'Shërbimi dhe dërgimi', short: 'Dërgimi', meta: 'Tarifa, afati, konfirmimi' },
 ];
 
 const STEP_DESC: Record<BiographicStep, string> = {
   kerkuesi: 'Tregoni kush e bën kërkesën dhe për cilin person kërkohen të dhënat.',
   'te-dhenat': 'Zgjidhni një ose më shumë lloje dokumentesh. Sa më shumë hollësi, aq më i shpejtë kërkimi.',
-  dokumentet: 'Ngarkoni dokumentet që kërkohen sipas përgjigjeve tuaja.',
+  dokumentet: 'Ngarkoni kartën e identitetit dhe dokumentet që kërkohen sipas përgjigjeve tuaja.',
   permbledhja: 'Zgjidhni shërbimin, kontrolloni të dhënat dhe dërgojeni kërkesën.',
 };
 
