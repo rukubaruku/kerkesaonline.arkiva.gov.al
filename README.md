@@ -65,9 +65,9 @@ Shihni [deploy/DEPLOY.md](deploy/DEPLOY.md).
 - Fotot ruhen të enkriptuara (AES-256-GCM) në `storage/`.
 - Leximi i MRZ bëhet në server me Tesseract (modeli OCR-B në `apps/api/assets/tessdata`). Nuk përdoret asnjë shërbim i jashtëm.
 
-## Çfarë duhet konfirmuar para prodhimit
+## Shënime për prodhimin
 
-- **Pozicioni i NID-it në MRZ.** Sistemi supozon që NID-i është në fushën opsionale të rreshtit të parë. Duhet provuar me foto të kartave të vërteta.
+- ~~Pozicioni i NID-it në MRZ~~: u konfirmua me një kartë të vërtetë në prodhim (dhjetor 2026). NID-i është në fushën opsionale të rreshtit të parë.
 - Kontaktet e ndihmës në `apps/portal/src/config.ts` janë shembuj dhe duhen zëvendësuar.
 - Leximi OCR tani bëhet brenda procesit të API-t. Për ngarkesë të madhe do të kalojë në radhë (BullMQ + Redis).
 - Skanimi antivirus i skedarëve (ClamAV) dhe ruajtja në MinIO do të shtohen në fazën tjetër.
