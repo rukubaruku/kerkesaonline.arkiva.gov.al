@@ -1,0 +1,12 @@
+-- AlterTable
+ALTER TABLE `BiographicDetails` ADD COLUMN `appointmentExactDate` BOOLEAN NOT NULL DEFAULT true;
+
+-- AlterTable
+ALTER TABLE `Request` MODIFY `priority` ENUM('NORMAL', 'PERSHPEJTUAR') NULL,
+    MODIFY `applicantRole` ENUM('KERKUES', 'I_AUTORIZUAR') NOT NULL DEFAULT 'KERKUES',
+    MODIFY `subjectFirstName` VARCHAR(191) NULL,
+    MODIFY `subjectLastName` VARCHAR(191) NULL,
+    MODIFY `relation` ENUM('VETE_PERSONI', 'PRIND', 'GJYSH', 'STERGJYSH', 'KATRAGJYSH', 'TRASHEGIMTAR_TJETER', 'INSTITUCION') NULL;
+
+-- AlterTable
+ALTER TABLE `WorkPeriod` MODIFY `fromYear` INTEGER NULL;

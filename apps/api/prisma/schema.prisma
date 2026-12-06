@@ -299,11 +299,11 @@ model Request {
   citizenId   String        @db.Char(36)
   citizen     Citizen       @relation(fields: [citizenId], references: [id])
   serviceType ServiceType
-  priority    Priority
+  priority    Priority? // zgjidhet në hapin e fundit
   status      RequestStatus @default(DRAFT)
 
   // Seksioni I: kërkuesi (kur llogaria është e të autorizuarit, plotësohet këtu)
-  applicantRole       ApplicantRole
+  applicantRole       ApplicantRole @default(KERKUES)
   applicantFirstName  String
   applicantFatherName String
   applicantLastName   String
@@ -311,13 +311,13 @@ model Request {
   applicantAddress    String?
 
   // Personi për të cilin kërkohen të dhëna / pronari
-  subjectFirstName  String
+  subjectFirstName  String?
   subjectFatherName String?
-  subjectLastName   String
+  subjectLastName   String?
   hasNameChange     Boolean @default(false)
 
   // Seksioni II: lidhja
-  relation Relation
+  relation Relation? // bosh vetëm te draftet
 
   // Afatet dhe datat kryesore
   submittedAt        DateTime?
@@ -374,6 +374,7 @@ model BiographicDetails {
 
   // 3. Emërim / Largim / Pushim (maksimum 5 vjet kur data nuk dihet)
   appointmentDismissal Boolean   @default(false)
+  appointmentExactDate Boolean   @default(true)
   appointmentDate      DateTime? @db.Date
   appointmentFromYear  Int?
   appointmentToYear    Int?
@@ -397,7 +398,7 @@ model WorkPeriod {
   requestId   String            @db.Char(36)
   details     BiographicDetails @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
   institution String
-  fromYear    Int
+  fromYear    Int?
   toYear      Int?
   sortOrder   Int               @default(0)
 }
