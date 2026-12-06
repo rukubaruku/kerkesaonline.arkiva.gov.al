@@ -39,7 +39,9 @@ export class StaffGuard implements CanActivate {
       throw new UnauthorizedException({ message: 'Llogaria nuk është aktive' });
     }
     const needed = this.reflector.getAllAndOverride<StaffRole[] | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
-    if (needed?.length && !staffRoles(staff).some((r) => needed.includes(r)))
+    // Superadmini lejohet në çdo veprim
+    const roles = staffRoles(staff);
+    if (needed?.length && !roles.includes('ADMIN') && !roles.some((r) => needed.includes(r)))
       throw new ForbiddenException({ message: 'Ky veprim nuk lejohet për rolin tuaj' });
     req.staff = staff;
     return true;
@@ -51,5 +53,7 @@ export const CurrentStaff = createParamDecorator((_: unknown, ctx: ExecutionCont
   if (!staff) throw new ForbiddenException();
   return staff;
 });
+
+export const isAdmin = (s: Pick<Staff, 'roles'>) => staffRoles(s).includes('ADMIN');
 
 export const staffName = (s: { firstName: string; lastName: string }) => `${s.firstName} ${s.lastName}`;

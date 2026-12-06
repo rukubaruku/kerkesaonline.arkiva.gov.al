@@ -13,11 +13,12 @@ datasource db {
 
 // ─────────────────────────────── Enumet ───────────────────────────────
 
+// Rolet ruhen si JSON te Staff.roles; ky enum shërben vetëm si dokumentim
 enum StaffRole {
-  ADMIN // Administrator
-  PRANUES // Punonjës pranues
-  KERKIM // Punonjës kërkimi
-  NENSHKRUES // Nënshkrues / përgjegjës
+  ADMIN // Superadmin: çdo veprim në sistem dhe regjistri i veprimeve
+  INFORMACION // Informacioni: konfirmon pagesën dhe printon kërkesën
+  SEKTORI // Punonjës i sektorit të shërbimit ndaj qytetarëve
+  PERGJEGJES // Përgjegjësi i sektorit: miraton ose kthen përgjigjen
 }
 
 enum IdStatus {
@@ -55,9 +56,10 @@ enum RequestStatus {
   NE_VERIFIKIM
   PER_PLOTESIM
   REFUZUAR
-  NE_KERKIM
+  PRANUAR // pagesa u konfirmua, pret punonjësin e sektorit
+  NE_SHQYRTIM // te një punonjës i sektorit
+  NE_MIRATIM // përgjigjja pret përgjegjësin e sektorit
   PRET_FOTOKOPJET
-  NE_NENSHKRIM
   PERFUNDUAR
   RISHIKIM
 }
@@ -142,8 +144,8 @@ enum DocumentType {
   NDRYSHIM_GJENERALITETESH
   MANDAT_PAGESE
   FLETE_SHTESE
-  PERGJIGJE_DRAFT
-  PERGJIGJE_E_VULOSUR
+  SHKRESE_PERCJELLESE // e vulosur elektronikisht jashtë sistemit
+  MATERIAL_PERGJIGJE
 }
 
 enum ScanStatus {
@@ -285,10 +287,12 @@ model Staff {
   idReviews         IdVerification[]
   assignedRequests  Request[]        @relation("AssignedSearcher")
   confirmedInvoices Invoice[]
-  approvedResponses Response[]
+  preparedResponses Response[]       @relation("ResponsePreparer")
+  approvedResponses Response[]       @relation("ResponseApprover")
   statusChanges     StatusHistory[]
   notes             RequestNote[]
   uploadedDocuments Document[]
+  notifications     StaffNotification[]
 }
 
 // ─────────────────────────────── Kërkesa ───────────────────────────────
@@ -328,10 +332,10 @@ model Request {
   reviewReason       String? @db.Text
   rejectionReason    String? @db.Text
 
-  // Kërkimi
-  assignedSearcherId String? @db.Char(36)
-  assignedSearcher   Staff?  @relation("AssignedSearcher", fields: [assignedSearcherId], references: [id])
-  pagesFound         Int?
+  // Punonjësi i sektorit që e ka marrë në shqyrtim
+  assignedToId String? @map("assignedSearcherId") @db.Char(36)
+  assignedTo   Staff?  @relation("AssignedSearcher", fields: [assignedToId], references: [id])
+  pagesFound   Int?
 
   acceptedRules Boolean  @default(false) // "Kam lexuar rregullat..."
   createdAt     DateTime @default(now())
@@ -345,10 +349,11 @@ model Request {
   statusHistory StatusHistory[]
   notes         RequestNote[]
   notifications Notification[]
+  staffNotifications StaffNotification[]
 
   @@index([status, deadlineAt])
   @@index([citizenId])
-  @@index([assignedSearcherId])
+  @@index([assignedToId])
 }
 
 // Seksioni III i formularit biografik
@@ -468,8 +473,10 @@ model Document {
   idBackOf         IdVerification? @relation("IdBack")
   paymentSlipOf    Invoice?        @relation("PaymentSlip")
   invoicePdfOf     Invoice?        @relation("InvoicePdf")
-  draftResponseOf  Response?       @relation("DraftResponse")
-  sealedResponseOf Response?       @relation("SealedResponse")
+
+  // Skedarët e përgjigjes: shkresa përcjellëse dhe materialet
+  responseId String?   @db.Char(36)
+  response   Response? @relation(fields: [responseId], references: [id])
 
   @@index([requestId, type])
   @@index([deleteAfter])
@@ -520,19 +527,22 @@ model Response {
   id        String  @id @default(uuid()) @db.Char(36)
   requestId String  @db.Char(36)
   request   Request @relation(fields: [requestId], references: [id])
-  version   Int     @default(1) // 2, 3... pas rishikimit
+  version   Int     @default(1)
 
-  draftDocumentId  String?   @unique @db.Char(36)
-  draftDocument    Document? @relation("DraftResponse", fields: [draftDocumentId], references: [id])
-  sealedDocumentId String?   @unique @db.Char(36)
-  sealedDocument   Document? @relation("SealedResponse", fields: [sealedDocumentId], references: [id])
+  preparedById String?   @db.Char(36)
+  preparedBy   Staff?    @relation("ResponsePreparer", fields: [preparedById], references: [id])
+  submittedAt  DateTime? // dërguar te përgjegjësi; bosh kur punohet ose është kthyer
 
-  approvedById   String?   @db.Char(36)
-  approvedBy     Staff?    @relation(fields: [approvedById], references: [id])
-  approvedAt     DateTime?
-  akshiReference String? // identifikuesi nga sistemi i vulës së AKSHI-t
-  sealedAt       DateTime?
-  publishedAt    DateTime?
+  // Kthimi nga përgjegjësi
+  returnedAt   DateTime?
+  returnReason String?   @db.Text
+
+  approvedById String?   @db.Char(36)
+  approvedBy   Staff?    @relation("ResponseApprover", fields: [approvedById], references: [id])
+  approvedAt   DateTime?
+  publishedAt  DateTime? // qytetari e sheh në llogari
+
+  files Document[]
 
   @@unique([requestId, version])
 }
@@ -546,6 +556,7 @@ model StatusHistory {
   fromStatus       RequestStatus?
   toStatus         RequestStatus
   messageToCitizen String? @db.Text // p.sh. çfarë mungon kur kthehet për plotësim
+  internalNote     String? @db.Text // vetëm për punonjësit, p.sh. arsyeja e kthimit nga përgjegjësi
   changedById      String?        @db.Char(36)
   changedBy        Staff?         @relation(fields: [changedById], references: [id])
   changedByActor   ActorType
@@ -582,6 +593,20 @@ model Notification {
   @@index([status])
 }
 
+// Njoftimet në panelin e punonjësit
+model StaffNotification {
+  id        String    @id @default(uuid()) @db.Char(36)
+  staffId   String    @db.Char(36)
+  staff     Staff     @relation(fields: [staffId], references: [id])
+  requestId String?   @db.Char(36)
+  request   Request?  @relation(fields: [requestId], references: [id])
+  text      String    @db.Text
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([staffId, readAt])
+}
+
 // Regjistri i veprimeve: kush hapi, ndryshoi ose miratoi çfarë
 model AuditLog {
   id         BigInt    @id @default(autoincrement())
@@ -596,6 +621,7 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([actorId, createdAt])
+  @@index([action, createdAt])
 }
 
 // ─────────────────────────────── Konfigurimi ───────────────────────────────

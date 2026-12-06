@@ -198,11 +198,12 @@ Komanda pyet për fjalëkalimin (të paktën 12 karaktere) pa e shfaqur në ekra
 
 Rolet:
 
-- `ADMIN`: të gjitha veprimet;
-- `PRANUES`: konfirmon pagesat, kthen ose refuzon kërkesat, verifikon kartat;
-- `KERKIM`, `NENSHKRUES`: shohin kërkesat dhe shtojnë shënime (veprimet e tyre vijnë në fazat e ardhshme).
+- `ADMIN`: superadmin, çdo veprim në sistem dhe regjistri i veprimeve të punonjësve;
+- `INFORMACION`: Informacioni, konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit;
+- `SEKTORI`: punonjës i Sektorit të Shërbimit ndaj Qytetarëve, merr kërkesën në shqyrtim, e kthen te qytetari për materiale shtesë, ngarkon shkresën përcjellëse të vulosur dhe materialet e përgjigjes;
+- `PERGJEGJES`: përgjegjësi i sektorit, miraton përgjigjen (qytetari njoftohet) ose ia kthen punonjësit me arsye.
 
-Disa role ndahen me presje: `PRANUES,KERKIM`.
+Disa role ndahen me presje: `SEKTORI,PERGJEGJES`.
 
 Komanda të tjera:
 

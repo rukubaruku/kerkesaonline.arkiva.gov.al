@@ -1,15 +1,97 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
-import { AlertCircle, Archive, LogOut } from 'lucide-react';
-import { staffLoginSchema, staffRoleLabels, type StaffLoginInput } from '@arkiva/shared';
+import { AlertCircle, Archive, Bell, LogOut } from 'lucide-react';
+import { can, staffLoginSchema, staffRoleLabels, type StaffLoginInput } from '@arkiva/shared';
 import { Alert, Button, Field, Input, PasswordInput } from '../../components/form';
 import { queryClient } from '../../lib/api';
 import { errorText, setStaffMe, staffApi, useStaffMe } from '../../lib/staff-api';
 import { QueuePage } from './queue-page';
 import { StaffRequestPage } from './request-detail';
 import { IdReviewsPage } from './id-reviews';
+import { AuditPage } from './audit-page';
+import { formatDateTime } from '../request/format';
+
+/** Njoftimet e punonjësit: p.sh. përgjegjësi e ktheu përgjigjen, qytetari ridërgoi kërkesën */
+function NotificationBell({ unread }: { unread: number }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const list = useQuery({ queryKey: ['staff-notifications'], queryFn: staffApi.notifications, enabled: open, staleTime: 0 });
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['staff-notifications'] });
+    queryClient.invalidateQueries({ queryKey: ['staff-me'] });
+  };
+
+  return (
+    <div className="bell" ref={ref}>
+      <button
+        type="button"
+        className="bell__btn"
+        aria-expanded={open}
+        aria-label={unread ? `Njoftimet, ${unread} të palexuara` : 'Njoftimet'}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Bell size={18} aria-hidden />
+        {unread > 0 && <span className="bell__count">{unread > 9 ? '9+' : unread}</span>}
+      </button>
+      {open && (
+        <div className="bell__panel" role="dialog" aria-label="Njoftimet">
+          <div className="bell__head">
+            <strong>Njoftimet</strong>
+            {unread > 0 && (
+              <button type="button" className="linklike" onClick={() => staffApi.readAllNotifications().then(refresh)}>
+                Shënoji të lexuara
+              </button>
+            )}
+          </div>
+          {list.isLoading ? (
+            <p className="bell__empty">Duke u hapur…</p>
+          ) : !list.data?.length ? (
+            <p className="bell__empty">Nuk keni njoftime.</p>
+          ) : (
+            <ul className="bell__list">
+              {list.data.map((n) => (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    className="bell__item"
+                    data-unread={!n.readAt || undefined}
+                    onClick={async () => {
+                      setOpen(false);
+                      if (!n.readAt) await staffApi.readNotification(n.id).catch(() => undefined);
+                      refresh();
+                      if (n.requestId) navigate(`/staf/kerkesa/${n.requestId}`);
+                    }}
+                  >
+                    <span>{n.text}</span>
+                    <small>{formatDateTime(n.createdAt)}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function StaffLayout() {
   const { data: me, isLoading } = useStaffMe();
@@ -43,12 +125,16 @@ function StaffLayout() {
             <NavLink to="/staf" end>
               Kërkesat
             </NavLink>
-            <NavLink to="/staf/karta">
-              Kartat e identitetit
-              {me.pendingIdReviews > 0 && <span className="count">{me.pendingIdReviews}</span>}
-            </NavLink>
+            {can(me.roles, 'payment') && (
+              <NavLink to="/staf/karta">
+                Kartat e identitetit
+                {me.pendingIdReviews > 0 && <span className="count">{me.pendingIdReviews}</span>}
+              </NavLink>
+            )}
+            {me.roles.includes('ADMIN') && <NavLink to="/staf/regjistri">Regjistri</NavLink>}
           </nav>
           <div className="header-actions">
+            <NotificationBell unread={me.unreadNotifications} />
             <span className="staff-user hide-sm">
               {me.firstName} {me.lastName}
               <small>{me.roles.map((r) => staffRoleLabels[r]).join(', ')}</small>
@@ -132,6 +218,7 @@ export function StaffApp() {
         <Route index element={<QueuePage />} />
         <Route path="kerkesa/:id" element={<StaffRequestPage />} />
         <Route path="karta" element={<IdReviewsPage />} />
+        <Route path="regjistri" element={<AuditPage />} />
         <Route path="*" element={<Navigate to="/staf" replace />} />
       </Route>
     </Routes>

@@ -43,6 +43,11 @@ export class StaffAuthController {
   @Post('logout')
   @HttpCode(204)
   async logout(@Req() req: Request) {
+    const staffId = req.session?.staffId;
+    if (staffId)
+      await this.prisma.auditLog.create({
+        data: { actorType: 'PUNONJES', actorId: staffId, action: 'STAFF_LOGOUT', entityType: 'Staff', entityId: staffId, ip: req.ip },
+      });
     await endSession(req);
   }
 
@@ -60,6 +65,7 @@ export class StaffAuthController {
       lastName: s.lastName,
       roles: staffRoles(s),
       pendingIdReviews: await this.prisma.citizen.count({ where: { idStatus: 'PER_KONTROLL_MANUAL' } }),
+      unreadNotifications: await this.prisma.staffNotification.count({ where: { staffId: s.id, readAt: null } }),
     };
   }
 }

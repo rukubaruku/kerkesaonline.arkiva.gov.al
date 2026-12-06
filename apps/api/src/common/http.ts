@@ -59,3 +59,13 @@ export const startSession = (req: Request, citizenId: string) =>
 
 export const endSession = (req: Request) =>
   new Promise<void>((resolve) => req.session.destroy(() => resolve()));
+
+/**
+ * Emri i skedarit të ngarkuar. Multer e lexon si latin1, ndaj "ë" del "Ã«";
+ * e kthejmë në UTF-8 dhe heqim karakteret që nuk duhen në emër.
+ */
+export function uploadName(file: { originalname: string }, fallback: string, max = 180): string {
+  const utf8 = Buffer.from(file.originalname, 'latin1').toString('utf8');
+  const name = (utf8.includes('\uFFFD') ? file.originalname : utf8).replace(/[\u0000-\u001f\u007f/\\]/g, '').trim();
+  return name.slice(0, max) || fallback;
+}

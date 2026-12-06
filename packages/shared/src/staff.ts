@@ -5,6 +5,7 @@ import type {
   Priority,
   RequestDocType,
   RequestStatus,
+  ResponseFileType,
   ServiceType,
 } from './requests';
 
@@ -12,17 +13,36 @@ import type {
    Paneli i punonjësit: rolet, skemat e veprimeve, përgjigjet e API-t
    ───────────────────────────────────────────────────────────── */
 
-export type StaffRole = 'ADMIN' | 'PRANUES' | 'KERKIM' | 'NENSHKRUES';
+export type StaffRole = 'ADMIN' | 'INFORMACION' | 'SEKTORI' | 'PERGJEGJES';
+
+export const STAFF_ROLES: StaffRole[] = ['ADMIN', 'INFORMACION', 'SEKTORI', 'PERGJEGJES'];
 
 export const staffRoleLabels: Record<StaffRole, string> = {
-  ADMIN: 'Administrator',
-  PRANUES: 'Pranues',
-  KERKIM: 'Kërkim',
-  NENSHKRUES: 'Nënshkrues',
+  ADMIN: 'Superadmin',
+  INFORMACION: 'Informacioni',
+  SEKTORI: 'Sektori i shërbimit ndaj qytetarëve',
+  PERGJEGJES: 'Përgjegjës i sektorit',
 };
 
-/** Rolet që verifikojnë pagesat, dokumentet dhe kartat e identitetit */
-export const RECEPTION_ROLES: StaffRole[] = ['ADMIN', 'PRANUES'];
+/**
+ * Kush bën çfarë. Superadmini (ADMIN) lejohet kudo, pa u shtuar këtu.
+ * - payment: konfirmon pagesën, refuzon mandatin, verifikon kartat
+ * - sector: merr kërkesën në shqyrtim, e kthen për plotësim, përgatit përgjigjen
+ * - head: miraton ose kthen përgjigjen
+ */
+export const ROLE_GROUPS = {
+  payment: ['INFORMACION'],
+  sector: ['SEKTORI'],
+  head: ['PERGJEGJES'],
+} satisfies Record<string, StaffRole[]>;
+export type RoleGroup = keyof typeof ROLE_GROUPS;
+
+export const can = (roles: StaffRole[], group: RoleGroup) =>
+  roles.includes('ADMIN') || ROLE_GROUPS[group].some((r) => roles.includes(r));
+
+/** Përgjigjja: madhësia e skedarëve dhe sa materiale lejohen */
+export const RESPONSE_FILE_MAX_BYTES = 20 * 1024 * 1024;
+export const RESPONSE_MATERIALS_MAX = 30;
 
 export const staffLoginSchema = z.object({
   email: z.string().trim().toLowerCase().email('Adresa e email-it nuk është e saktë'),
@@ -48,6 +68,9 @@ export const confirmPaymentSchema = z.object({
   paidAmountLek: z.coerce.number().int('Shuma në lekë, pa presje').min(1).optional(),
 });
 export type ConfirmPaymentInput = z.input<typeof confirmPaymentSchema>;
+
+/** Arsyeja kur përgjegjësi e kthen përgjigjen te punonjësi */
+export const staffReturnSchema = z.object({ message: message(5, 'arsyen e kthimit') });
 
 /** Mesazh për qytetarin: refuzim mandati, kthim për plotësim, refuzim kërkese */
 export const staffMessageSchema = z.object({ message: message(10, 'shpjegimin për qytetarin') });
@@ -81,6 +104,16 @@ export interface StaffMe {
   lastName: string;
   roles: StaffRole[];
   pendingIdReviews: number;
+  unreadNotifications: number;
+}
+
+export interface StaffNotificationItem {
+  id: string;
+  text: string;
+  requestId: string | null;
+  requestCode: string | null;
+  readAt: string | null;
+  createdAt: string;
 }
 
 export interface StaffRequestRow {
@@ -95,11 +128,16 @@ export interface StaffRequestRow {
   deadlineAt: string | null;
   invoiceStatus: InvoiceStatus | null;
   hasSlip: boolean;
+  assignee: string | null;
+  /** Përgjegjësi e ka kthyer dhe punonjësi ende nuk e ka ridërguar */
+  returned: boolean;
 }
 
 export interface StaffQueueResponse {
   rows: StaffRequestRow[];
   counts: Partial<Record<RequestStatus, number>>;
+  /** Kërkesat e hapura të punonjësit të identifikuar */
+  mine: number;
 }
 
 export interface StaffDocument {
@@ -116,8 +154,32 @@ export interface StaffHistoryEntry {
   fromStatus: RequestStatus | null;
   toStatus: RequestStatus;
   message: string | null;
+  /** Shënim i brendshëm, p.sh. arsyeja e kthimit nga përgjegjësi; qytetari nuk e sheh */
+  internalNote: string | null;
   actor: string;
   createdAt: string;
+}
+
+export interface StaffResponseFile {
+  id: string;
+  type: ResponseFileType;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedBy: string | null;
+  createdAt: string;
+}
+
+export interface StaffResponse {
+  id: string;
+  preparedBy: string | null;
+  submittedAt: string | null;
+  returnedAt: string | null;
+  returnReason: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  coverLetter: StaffResponseFile | null;
+  materials: StaffResponseFile[];
 }
 
 export interface StaffNote {
@@ -137,6 +199,8 @@ export interface StaffRequestDetail {
   paymentConfirmedAt: string | null;
   deadlineAt: string | null;
   rejectionReason: string | null;
+  assignee: { id: string; name: string } | null;
+  response: StaffResponse | null;
   form: BiographicForm;
   citizen: {
     id: string;
@@ -190,4 +254,51 @@ export interface IdReview {
   frontId: string | null;
   backId: string | null;
   createdAt: string;
+}
+
+/* ───────────── Regjistri i veprimeve (superadmin) ───────────── */
+
+export const auditActionLabels: Record<string, string> = {
+  STAFF_LOGIN: 'Hyrje në panel',
+  STAFF_LOGIN_FAILED: 'Hyrje e dështuar',
+  STAFF_LOGOUT: 'Dalje nga paneli',
+  DOCUMENT_VIEWED: 'Hapi një dokument',
+  DOSSIER_DOWNLOADED: 'Printoi / shkarkoi dosjen',
+  PAYMENT_CONFIRMED: 'Konfirmoi pagesën',
+  PAYMENT_SLIP_REJECTED: 'Refuzoi mandatin',
+  REQUEST_TAKEN: 'Mori kërkesën në shqyrtim',
+  REQUEST_RELEASED: 'Liroi kërkesën',
+  REQUEST_RETURNED: 'Ktheu kërkesën për plotësim',
+  REQUEST_REJECTED: 'Refuzoi kërkesën',
+  NOTE_ADDED: 'Shtoi shënim',
+  RESPONSE_FILE_UPLOADED: 'Ngarkoi skedar përgjigjeje',
+  RESPONSE_FILE_REMOVED: 'Hoqi skedar përgjigjeje',
+  RESPONSE_SUBMITTED: 'Dërgoi përgjigjen për miratim',
+  RESPONSE_APPROVED: 'Miratoi përgjigjen',
+  RESPONSE_RETURNED: 'Ktheu përgjigjen për shqyrtim',
+  ID_APPROVED: 'Miratoi kartën e identitetit',
+  ID_REJECTED: 'Refuzoi kartën e identitetit',
+  REQUEST_SUBMITTED: 'Qytetari dërgoi kërkesën',
+  REQUEST_RESUBMITTED: 'Qytetari ridërgoi kërkesën',
+};
+
+export interface AuditEntry {
+  id: string;
+  createdAt: string;
+  actorType: 'QYTETAR' | 'PUNONJES' | 'SISTEM';
+  actor: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  /** Kur veprimi lidhet me një kërkesë */
+  request: { id: string; code: string | null } | null;
+  ip: string | null;
+  details: string | null;
+}
+
+export interface AuditPage {
+  entries: AuditEntry[];
+  /** Kursori për faqen tjetër, ose null në fund */
+  next: string | null;
+  staff: { id: string; name: string }[];
 }

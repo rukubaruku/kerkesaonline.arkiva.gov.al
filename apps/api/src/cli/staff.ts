@@ -6,7 +6,7 @@
  *   staff.js caktivizo <email> | aktivizo <email>
  *   staff.js lista
  *
- * Rolet: ADMIN, PRANUES, KERKIM, NENSHKRUES
+ * Rolet: ADMIN (superadmin), INFORMACION, SEKTORI, PERGJEGJES
  * Lexon vetëm DATABASE_URL nga mjedisi (shih deploy/staff.sh).
  */
 import { PrismaClient } from '@prisma/client';
@@ -14,7 +14,7 @@ import argon2 from 'argon2';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
-const ROLES = ['ADMIN', 'PRANUES', 'KERKIM', 'NENSHKRUES'];
+const ROLES = ['ADMIN', 'INFORMACION', 'SEKTORI', 'PERGJEGJES'];
 const prisma = new PrismaClient();
 
 function fail(msg: string): never {

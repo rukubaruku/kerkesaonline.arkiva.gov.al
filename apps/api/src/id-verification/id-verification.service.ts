@@ -11,7 +11,7 @@ import {
 } from '@arkiva/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { fieldError } from '../common/http';
+import { fieldError, uploadName } from '../common/http';
 import { MrzReader, type MrzRead } from './mrz-reader';
 
 const MIN_IMAGE_WIDTH = 600;
@@ -55,7 +55,7 @@ export class IdVerificationService {
       citizenId,
       storageKey: stored.storageKey,
       sha256: stored.sha256,
-      originalName: file.originalname.slice(0, 200),
+      originalName: uploadName(file, 'karta', 200),
       mimeType: file.mimetype,
       sizeBytes: file.size,
     });

@@ -1,7 +1,8 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, CheckCircle2, Paperclip } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Download, FileText, Paperclip, Stamp } from 'lucide-react';
 import {
+  responseFileLabels,
   relationLabel,
   formatLek,
   invoiceStatusLabels,
@@ -68,16 +69,46 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
               </div>
             )}
 
-            {d.status === 'NE_KERKIM' && (
+            {(d.status === 'PRANUAR' || d.status === 'NE_SHQYRTIM') && (
               <div style={{ marginBottom: 24 }}>
-                <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa u konfirmua. Kërkesa është në kërkim në arkiv.">
-                  {d.staffMessage?.includes('Afati') && <p>{d.staffMessage.slice(d.staffMessage.indexOf('Afati'))}</p>}
-                  <p>Do t’ju njoftojmë me email kur përgjigjja të jetë gati.</p>
+                <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa u konfirmua. Kërkesa është në shqyrtim.">
+                  <p>
+                    Kërkesën e shqyrtojnë punonjësit e Sektorit të Shërbimit ndaj Qytetarëve. Nëse nevojiten materiale apo
+                    informacione të tjera, do t’ju shkruajnë me email. Përgjigjja do të shfaqet këtu.
+                  </p>
                 </Alert>
               </div>
             )}
 
-            <PaymentSteps detail={d} />
+            {d.response && (
+              <div className="answer">
+                <div className="answer__head">
+                  <Stamp size={20} aria-hidden />
+                  <div>
+                    <h2>Përgjigjja e arkivit</h2>
+                    <p>Publikuar më {formatDate(d.response.publishedAt)}. Shkresa përcjellëse është e vulosur elektronikisht.</p>
+                  </div>
+                </div>
+                <ul className="answer__files">
+                  {[...d.response.files]
+                    .sort((a, b) => Number(b.type === 'SHKRESE_PERCJELLESE') - Number(a.type === 'SHKRESE_PERCJELLESE'))
+                    .map((f) => (
+                      <li key={f.id}>
+                        <a href={api.documentUrl(d.id, f.id)} target="_blank" rel="noreferrer" className="answer__file">
+                          <FileText size={18} aria-hidden />
+                          <span>
+                            <strong>{responseFileLabels[f.type]}</strong>
+                            <small>{f.originalName}</small>
+                          </span>
+                          <Download size={16} aria-hidden className="answer__dl" />
+                        </a>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
+
+            {!d.response && <PaymentSteps detail={d} />}
 
             <h3 className="section-label">Përmbledhja</h3>
             <dl className="facts facts--tight">
