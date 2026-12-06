@@ -1,0 +1,16 @@
+# /etc/systemd/system/kerkesaonline-backup.service
+[Unit]
+Description=Arkiva Online: backup i databazës
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kerkesaonline/deploy/db-backup.sh
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/kerkesaonline
+NoNewPrivileges=true

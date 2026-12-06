@@ -226,6 +226,50 @@ Komandat pyesin për fjalëkalimin pa e shfaqur në ekran.
 
 Nëse serveri i email-it nuk punon dhe askush nuk hyn dot, kodi me email mund të çaktivizohet përkohësisht: shtoni `STAFF_2FA=off` në `/etc/kerkesaonline/api.env` dhe rinisni shërbimin (`systemctl restart kerkesaonline-api`). Hiqeni sapo email-i të punojë sërish.
 
+## Backup-i i databazës
+
+Çdo natë rreth orës 02:30, serveri i aplikacioneve merr një kopje të databazës nga serveri i databazës. Lidhja është me TLS dhe pa ndalur aplikacionin. Kopja kompresohet, enkriptohet (AES-256) dhe ruhet te `/var/backups/kerkesaonline`. Mbahen ditoret e 14 ditëve të fundit dhe ato të datës 1 të çdo muaji për 12 muaj.
+
+Aktivizimi, një herë:
+
+```bash
+git -C /opt/kerkesaonline pull --ff-only && sudo /opt/kerkesaonline/deploy/backup-install.sh
+```
+
+Skripti instalon vetëm klientin MySQL (`mysqldump`, jo serverin), krijon çelësin `/etc/kerkesaonline/backup.key`, aktivizon timer-in dhe merr backup-in e parë.
+
+**Ruajeni çelësin jashtë serverit** (`cat /etc/kerkesaonline/backup.key`), bashkë me `STORAGE_KEY`. Pa të, backup-et nuk hapen.
+
+Kontrolli:
+
+```bash
+systemctl list-timers kerkesaonline-backup.timer
+```
+
+```bash
+journalctl -u kerkesaonline-backup -n 20
+```
+
+Backup me dorë, p.sh. para një ndryshimi të madh:
+
+```bash
+sudo systemctl start kerkesaonline-backup
+```
+
+Lista dhe rikthimi:
+
+```bash
+sudo /opt/kerkesaonline/deploy/db-restore.sh
+```
+
+```bash
+sudo /opt/kerkesaonline/deploy/db-restore.sh /var/backups/kerkesaonline/kerkesa_online_DATA.sql.gz.enc
+```
+
+Rikthimi kërkon të shkruani `RIKTHE`. Para tij merret automatikisht një backup i gjendjes aktuale (`…_para-rikthimit`). API-ja ndalet gjatë rikthimit dhe riniset vetë.
+
+Backup-et janë në serverin e aplikacioneve, jo në atë të databazës, ndaj mbijetojnë një prishje të serverit të databazës. Për mbrojtje edhe nga humbja e të dy serverave, kopjoni rregullisht dosjen `/var/backups/kerkesaonline` edhe në një vend tjetër. Dokumentet e ngarkuara (`/var/lib/kerkesaonline/storage`) nuk përfshihen në këtë backup.
+
 ## Përditësimet
 
 ```bash
