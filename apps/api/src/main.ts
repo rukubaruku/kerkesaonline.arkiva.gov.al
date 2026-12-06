@@ -10,6 +10,7 @@ import { PrismaService } from './prisma/prisma.service';
 declare module 'express-session' {
   interface SessionData {
     citizenId?: string;
+    staffId?: string;
   }
 }
 

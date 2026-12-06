@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CloudOff, Loader2, Send, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CloudOff, Loader2, MessageSquareWarning, Send, Trash2 } from 'lucide-react';
 import {
   FEES,
   biographicFormSchema,
@@ -223,6 +223,7 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
   };
 
   const current = STEPS[step];
+  const returned = detail.status === 'PER_PLOTESIM';
   const props = { form, values, err, detail };
   const amount = values.priority ? formatLek(FEES.BIOGRAFIKE[values.priority]) : null;
 
@@ -230,11 +231,20 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
     <div className="page" ref={top} style={{ scrollMarginTop: 16 }}>
       <div className="page__head page__head--row">
         <div>
-          <p className="eyebrow">Kërkesë për të dhëna biografike</p>
+          <p className="eyebrow">{returned ? `Kërkesa ${detail.code} · për plotësim` : 'Kërkesë për të dhëna biografike'}</p>
           <h1 className="page__title">{current.title}</h1>
           <p className="page__lead">{STEP_DESC[current.key]}</p>
         </div>
       </div>
+
+      {returned && (
+        <div style={{ marginBottom: 24 }}>
+          <Alert tone="warn" icon={<MessageSquareWarning size={18} />} title="Arkivi ju ktheu kërkesën për plotësim">
+            {detail.staffMessage && <p style={{ whiteSpace: 'pre-line' }}>{detail.staffMessage}</p>}
+            <p style={{ marginTop: 6 }}>Bëni ndryshimet, pastaj dërgojeni përsëri nga hapi i fundit. Nuk paguani sërish.</p>
+          </Alert>
+        </div>
+      )}
 
       <div className="register">
         <aside className="register__aside">
@@ -305,6 +315,8 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
               <Button type="button" variant="ghost" onClick={() => goTo(step - 1)}>
                 <ArrowLeft size={16} aria-hidden /> Kthehu
               </Button>
+            ) : returned ? (
+              <span />
             ) : (
               <Button type="button" variant="ghost" onClick={remove}>
                 <Trash2 size={16} aria-hidden /> Fshi draftin
@@ -316,7 +328,7 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
               </Button>
             ) : (
               <Button type="button" onClick={submit} loading={submitting} disabled={!detail.account.idVerified}>
-                <Send size={16} aria-hidden /> Dërgo kërkesën
+                <Send size={16} aria-hidden /> {returned ? 'Ridërgo kërkesën' : 'Dërgo kërkesën'}
               </Button>
             )}
           </div>

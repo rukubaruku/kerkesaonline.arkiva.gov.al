@@ -49,6 +49,13 @@ export function StepId({ me }: { me: MeResponse }) {
         setView('result');
       });
     }
+    // Karta e refuzuar nga punonjësi: qytetari sheh arsyen para se të ngarkojë foto të reja
+    if (me.idStatus === 'E_PAVERIFIKUAR') {
+      api
+        .latestId()
+        .then((r) => r?.reviewNote && setResult(r))
+        .catch(() => undefined);
+    }
   }, [me.idStatus]);
 
   if (view === 'processing') {
@@ -161,7 +168,15 @@ function IdForm({
             <Alert tone="error" icon={<AlertCircle size={18} />} title={formError} />
           </div>
         )}
-        {previous && previous.attemptsLeft > 0 && (
+        {previous?.reviewNote && (
+          <div style={{ marginBottom: 20 }}>
+            <Alert tone="warn" icon={<AlertTriangle size={18} />} title="Punonjësi i arkivit nuk e verifikoi dot kartën">
+              <p style={{ whiteSpace: 'pre-line' }}>{previous.reviewNote}</p>
+              <p style={{ marginTop: 6 }}>Ngarkoni foto të reja të të dy anëve.</p>
+            </Alert>
+          </div>
+        )}
+        {previous && !previous.reviewNote && previous.attemptsLeft > 0 && (
           <div style={{ marginBottom: 20 }}>
             <Alert
               tone="warn"

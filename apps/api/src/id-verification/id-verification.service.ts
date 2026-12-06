@@ -40,7 +40,7 @@ export class IdVerificationService {
       throw new ConflictException({ message: 'Karta juaj është në kontroll nga një punonjës' });
     }
 
-    const used = await this.prisma.idVerification.count({ where: { citizenId } });
+    const used = await this.prisma.idVerification.count({ where: await this.attemptsWhere(citizenId) });
     if (used >= ID_MAX_ATTEMPTS) throw new ForbiddenException({ message: 'Keni arritur numrin maksimal të përpjekjeve' });
 
     await this.checkImage('front', front);
@@ -87,7 +87,7 @@ export class IdVerificationService {
   async latest(citizenId: string): Promise<IdVerificationResponse | null> {
     const [v, used, citizen] = await Promise.all([
       this.prisma.idVerification.findFirst({ where: { citizenId }, orderBy: { createdAt: 'desc' } }),
-      this.prisma.idVerification.count({ where: { citizenId } }),
+      this.attemptsWhere(citizenId).then((where) => this.prisma.idVerification.count({ where })),
       this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId }, select: { idStatus: true } }),
     ]);
     return v ? this.toResponse(v, used, citizen.idStatus) : null;
@@ -130,9 +130,10 @@ export class IdVerificationService {
       result = mismatched.length ? 'NUK_PERPUTHET' : 'PERPUTHET';
     }
 
-    const used = await this.prisma.idVerification.count({ where: { citizenId: v.citizenId } });
+    const since = await this.attemptsWhere(v.citizenId);
+    const used = await this.prisma.idVerification.count({ where: since });
     const unreadableCount =
-      (await this.prisma.idVerification.count({ where: { citizenId: v.citizenId, result: 'NUK_LEXOHET' } })) +
+      (await this.prisma.idVerification.count({ where: { ...since, result: 'NUK_LEXOHET' } })) +
       (result === 'NUK_LEXOHET' ? 1 : 0);
 
     // Pas 3 leximeve të pasuksesshme, ose kur mbarojnë përpjekjet, e shikon punonjësi
@@ -208,6 +209,16 @@ export class IdVerificationService {
     }
   }
 
+  /** Përpjekjet numërohen nga refuzimi i fundit i punonjësit, që qytetari të ketë sërish 5 përpjekje */
+  private async attemptsWhere(citizenId: string) {
+    const rejected = await this.prisma.idVerification.findFirst({
+      where: { citizenId, approved: false },
+      orderBy: { reviewedAt: 'desc' },
+      select: { reviewedAt: true },
+    });
+    return { citizenId, ...(rejected?.reviewedAt && { createdAt: { gt: rejected.reviewedAt } }) };
+  }
+
   private toResponse(v: IdVerification, used: number, idStatus: IdVerificationResponse['idStatus']): IdVerificationResponse {
     return {
       id: v.id,
@@ -217,6 +228,7 @@ export class IdVerificationService {
       attemptsUsed: used,
       attemptsLeft: Math.max(0, ID_MAX_ATTEMPTS - used),
       idStatus,
+      reviewNote: v.approved === false ? v.reviewNote : null,
     };
   }
 }

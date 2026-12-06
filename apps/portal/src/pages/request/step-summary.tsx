@@ -2,21 +2,17 @@ import { AlertCircle, Clock } from 'lucide-react';
 import {
   FEES,
   REVIEW_WINDOW_WORK_DAYS,
+  biographicObjectRows,
   biographicRelations,
   deadlineText,
   formatLek,
   onlySchool,
-  personalDocLabels,
-  persecutionLabels,
   requestDocLabels,
-  schoolLevelLabels,
-  veteranLabels,
 } from '@arkiva/shared';
 import { Alert } from '../../components/form';
 import { ChoiceCards } from '../../components/choice';
 import { setter, type DocsProps } from './types';
 
-const names = <T extends string>(list: T[], labels: Record<T, string>) => list.map((k) => labels[k]).join(', ');
 
 function Block({ title, onEdit, rows }: { title: string; onEdit: () => void; rows: [string, string][] }) {
   return (
@@ -50,54 +46,43 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
   const subject =
     v.relation === 'VETE_PERSONI' ? applicant : `${v.subjectFirstName} ${v.subjectFatherName} ${v.subjectLastName}`;
 
-  const objects: [string, string][] = [];
-  if (v.personalDocs.length)
-    objects.push(['Dokumente personale', names(v.personalDocs, personalDocLabels) + (v.personalDocsPeriod ? ` (${v.personalDocsPeriod})` : '')]);
-  if (v.schoolLevels.length)
-    objects.push([
-      'Dokumente shkollore',
-      [names(v.schoolLevels, schoolLevelLabels), v.schoolName, v.schoolPeriod].filter(Boolean).join(' · ') +
-        (v.studyRightGrant ? ' · e drejtë studimi' : ''),
-    ]);
-  if (v.workPeriods.length)
-    objects.push([
-      'Vite pune',
-      v.workPeriods.map((w) => `${w.institution} (${w.fromYear ?? '?'}–${w.toYear ?? '…'})`).join('; '),
-    ]);
-  if (v.appointmentDismissal)
-    objects.push([
-      'Emërim / largim / pushim',
-      v.appointmentExactDate ? v.appointmentDate.split('-').reverse().join('.') : `${v.appointmentFromYear ?? '?'}–${v.appointmentToYear ?? '?'}`,
-    ]);
-  if (v.persecution.length)
-    objects.push(['Ish të përndjekur', names(v.persecution, persecutionLabels) + (v.persecutionPeriod ? ` (${v.persecutionPeriod})` : '')]);
-  if (v.veteran.length) objects.push(['Veteranë', names(v.veteran, veteranLabels)]);
-  if (v.notes) objects.push(['Shënime', v.notes.length > 140 ? `${v.notes.slice(0, 140)}…` : v.notes]);
+  const objects = biographicObjectRows(v);
 
   return (
     <>
-      <ChoiceCards
-        name="priority"
-        legend="Lloji i shërbimit"
-        columns={2}
-        value={v.priority}
-        error={err('priority')}
-        onChange={(p) => set('priority', p)}
-        options={[
-          {
-            value: 'NORMAL',
-            label: 'Normal',
-            desc: `Përgjigjja brenda ${deadlineText('BIOGRAFIKE', 'NORMAL')}`,
-            aside: formatLek(FEES.BIOGRAFIKE.NORMAL),
-          },
-          {
-            value: 'PERSHPEJTUAR',
-            label: 'I përshpejtuar',
-            desc: `Përgjigjja brenda ${deadlineText('BIOGRAFIKE', 'PERSHPEJTUAR', school)}${school ? ' për dokumentet shkollore' : ''}`,
-            aside: formatLek(FEES.BIOGRAFIKE.PERSHPEJTUAR),
-          },
-        ]}
-      />
+      {detail.status === 'PER_PLOTESIM' ? (
+        <dl className="facts facts--tight" style={{ marginTop: 0 }}>
+          <div className="facts__row">
+            <dt>Shërbimi</dt>
+            <dd>
+              {v.priority === 'PERSHPEJTUAR' ? 'I përshpejtuar' : 'Normal'} · {v.priority && formatLek(FEES.BIOGRAFIKE[v.priority])}
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <ChoiceCards
+          name="priority"
+          legend="Lloji i shërbimit"
+          columns={2}
+          value={v.priority}
+          error={err('priority')}
+          onChange={(p) => set('priority', p)}
+          options={[
+            {
+              value: 'NORMAL',
+              label: 'Normal',
+              desc: `Përgjigjja brenda ${deadlineText('BIOGRAFIKE', 'NORMAL')}`,
+              aside: formatLek(FEES.BIOGRAFIKE.NORMAL),
+            },
+            {
+              value: 'PERSHPEJTUAR',
+              label: 'I përshpejtuar',
+              desc: `Përgjigjja brenda ${deadlineText('BIOGRAFIKE', 'PERSHPEJTUAR', school)}${school ? ' për dokumentet shkollore' : ''}`,
+              aside: formatLek(FEES.BIOGRAFIKE.PERSHPEJTUAR),
+            },
+          ]}
+        />
+      )}
       <p className="note" style={{ marginTop: 12 }}>
         <Clock size={15} aria-hidden />
         Afati fillon kur konfirmohet pagesa. Nëse gjenden dokumente, fotokopjet paguhen më vete:{' '}
