@@ -59,8 +59,8 @@ export class StaffRequestsController {
   }
 
   @Get(':id')
-  get(@Param('id', uuid) id: string) {
-    return this.service.get(id);
+  get(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
+    return this.service.get(id, staff);
   }
 
   @Get(':id/dossier.pdf')

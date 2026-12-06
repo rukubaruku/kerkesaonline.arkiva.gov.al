@@ -1,3 +1,4 @@
+import { Loader } from '../../components/loading';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, Download, FileText, Paperclip, Stamp } from 'lucide-react';
@@ -184,10 +185,10 @@ export function RequestPage() {
   const { data: me, isLoading: meLoading } = useMe();
   const q = useQuery({ queryKey: ['request', id], queryFn: () => api.getRequest(id), enabled: !!me, staleTime: 0 });
 
-  if (meLoading) return null;
+  if (meLoading) return <Loader />;
   if (!me) return <Navigate to="/hyrje" replace />;
   // Drafti hapet vetëm me të dhënat më të fundit nga serveri, jo nga kopja në memorie
-  if (q.isLoading || (q.isFetching && !q.isFetchedAfterMount)) return <div className="page" aria-busy="true" />;
+  if (q.isLoading || (q.isFetching && !q.isFetchedAfterMount)) return <Loader label="Po hapet kërkesa…" />;
   if (q.error || !q.data)
     return (
       <div className="page">

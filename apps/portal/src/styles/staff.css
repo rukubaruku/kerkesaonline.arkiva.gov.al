@@ -8,8 +8,8 @@
 }
 
 .staff-header {
-  background: var(--head);
-  box-shadow: inset 0 -2px 0 var(--mark);
+  background: linear-gradient(90deg, var(--head) 0%, var(--head-2) 100%);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.1), 0 6px 20px -12px rgba(0, 0, 0, 0.45);
   color: var(--head-ink);
   position: sticky;
   top: 0;
@@ -192,9 +192,13 @@
 
 .tabs {
   display: flex;
-  gap: 2px;
-  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  padding: 5px;
   margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -203,11 +207,15 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  border-radius: var(--radius-sm);
   background: none;
+  white-space: nowrap;
+  transition:
+    background 0.18s var(--ease),
+    color 0.18s var(--ease),
+    box-shadow 0.18s var(--ease);
   color: var(--muted);
   font: inherit;
   font-size: 14px;
@@ -218,26 +226,30 @@
 
 .tab:hover {
   color: var(--ink);
+  background: var(--hover);
 }
 
 .tab[aria-selected='true'] {
-  color: var(--brand);
-  border-bottom-color: var(--brand);
+  color: var(--brand-ink);
+  background: var(--brand-grad);
+  box-shadow: 0 4px 12px -6px var(--brand-ring);
 }
 
 .tab__count {
   font-size: 12px;
+  min-width: 22px;
+  text-align: center;
   padding: 0 7px;
-  line-height: 19px;
-  border-radius: 2px;
+  line-height: 20px;
+  border-radius: 999px;
   background: var(--surface-2);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
 .tab[aria-selected='true'] .tab__count {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
 }
 
 /* ───────── Tabela ───────── */
@@ -246,8 +258,10 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   overflow-x: auto;
-  transition: opacity 0.15s;
+  transition: opacity 0.2s var(--ease);
+  animation: rise-in 0.35s var(--ease) both;
 }
 
 .table-wrap[aria-busy='true'] {
@@ -281,8 +295,16 @@
   border-bottom: 0;
 }
 
+.table tbody tr {
+  transition: background 0.15s;
+}
+
 .table tbody tr:hover {
-  background: var(--surface-sunken);
+  background: var(--hover);
+}
+
+.table__skeleton:hover {
+  background: none !important;
 }
 
 .table__code {
@@ -1394,4 +1416,57 @@ a.staff-user:hover {
   .role-tag {
     white-space: normal;
   }
+}
+
+/* ───────────── Dërgimi për miratim ───────────── */
+
+.response__submit {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.checklist {
+  list-style: none;
+  margin: 12px 0 0 26px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: color 0.2s;
+}
+
+.checklist li[data-ok] {
+  color: var(--ok);
+}
+
+.response__send {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 13.5px;
+}
+
+.response__waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--violet-soft);
+  color: var(--violet-ink);
+  font-size: 14px;
 }

@@ -1,3 +1,4 @@
+import { Loader } from '../components/loading';
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -26,7 +27,7 @@ export function AccountPage() {
     enabled: !!me,
     staleTime: 0,
   });
-  if (isLoading) return null;
+  if (isLoading) return <Loader />;
   if (!me) return <Navigate to="/hyrje" replace />;
   if (
     !me.emailVerified ||

@@ -19,6 +19,7 @@ import { Alert, Button, Field, Input, PasswordInput } from '../../components/for
 import { ApiError, queryClient } from '../../lib/api';
 import { Logo, ThemeToggle } from '../../components/brand';
 import { OtpInput } from '../../components/otp-input';
+import { Loader } from '../../components/loading';
 import { errorText, setStaffMe, staffApi, useStaffMe } from '../../lib/staff-api';
 import { QueuePage } from './queue-page';
 import { StaffRequestPage } from './request-detail';
@@ -111,7 +112,7 @@ function StaffLayout() {
   const { data: me, isLoading } = useStaffMe();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  if (isLoading) return null;
+  if (isLoading) return <Loader />;
   if (!me) return <Navigate to="/staf/hyrje" replace />;
   // Me fjalëkalim të përkohshëm, punonjësi sheh vetëm faqen e fjalëkalimit
   const pending = me.mustChangePassword;

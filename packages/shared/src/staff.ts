@@ -277,6 +277,8 @@ export interface StaffRequestDetail {
   assignee: { id: string; name: string } | null;
   response: StaffResponse | null;
   form: BiographicForm;
+  citizenIdVerified: boolean;
+  /** Vetëm për superadminin; për rolet e tjera null */
   citizen: {
     id: string;
     name: string;
@@ -288,7 +290,7 @@ export interface StaffRequestDetail {
     idVerifiedAt: string | null;
     idFrontId: string | null;
     idBackId: string | null;
-  };
+  } | null;
   documents: StaffDocument[];
   invoice: {
     id: string;
