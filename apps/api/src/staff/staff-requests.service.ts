@@ -26,7 +26,7 @@ import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { FORM_INCLUDE, REQUEST_DOCS_WHERE, requestToForm, sniffMime } from '../requests/requests.service';
-import { isAdmin, staffName } from './staff-http';
+import { isAdmin, staffName, staffRoles } from './staff-http';
 import { renderDossier, type DossierAttachment } from './dossier-pdf';
 import { deadlineFrom, holidaySet } from './work-days';
 
@@ -172,7 +172,7 @@ export class StaffRequestsService {
 
   /* ───────────── Kërkesa ───────────── */
 
-  async get(id: string): Promise<StaffRequestDetail> {
+  async get(id: string, staff?: Staff): Promise<StaffRequestDetail> {
     const r = await this.load(id);
     const inv = r.invoices[0];
     const idv = r.citizen.idVerifications[0];
@@ -190,7 +190,9 @@ export class StaffRequestsService {
       assignee: r.assignedTo ? { id: r.assignedTo.id, name: staffName(r.assignedTo) } : null,
       response: this.responseDto(r),
       form: requestToForm(r),
-      citizen: {
+      citizenIdVerified: c.idStatus === 'E_VERIFIKUAR',
+      // Të dhënat e llogarisë (email, nr. personal, karta) i sheh vetëm superadmini
+      citizen: staff && isAdmin(staff) ? {
         id: c.id,
         name: fullName(c.firstName, c.fatherName, c.lastName),
         email: c.email,
@@ -201,7 +203,7 @@ export class StaffRequestsService {
         idVerifiedAt: c.idVerifiedAt?.toISOString() ?? null,
         idFrontId: idv?.frontDocumentId ?? null,
         idBackId: idv?.backDocumentId ?? null,
-      },
+      } : null,
       documents: r.documents.map(docDto),
       invoice: inv
         ? {
@@ -237,6 +239,10 @@ export class StaffRequestsService {
   async readDocument(staff: Staff, docId: string, ip?: string) {
     const doc = await this.prisma.document.findUnique({ where: { id: docId } });
     if (!doc) throw new NotFoundException({ message: 'Dokumenti nuk u gjet' });
+    // Fotot e kartës: vetëm superadmini dhe Informacioni, që verifikon kartat
+    const roles = staffRoles(staff);
+    if ((doc.type === 'KARTE_ID_PARA' || doc.type === 'KARTE_ID_MBRAPA') && !roles.includes('ADMIN') && !roles.includes('INFORMACION'))
+      throw new ForbiddenException({ message: 'Nuk keni të drejtë të hapni këtë dokument' });
     await this.prisma.auditLog.create({
       data: {
         actorType: 'PUNONJES',
@@ -272,17 +278,26 @@ export class StaffRequestsService {
     const order = REQUEST_DOC_TYPE_KEYS as readonly string[];
     const requestDocs = [...r.documents].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
 
-    const sources: { label: string; doc: { storageKey: string; originalName: string; mimeType: string } }[] = [
-      ...(front ? [{ label: 'Karta e identitetit (para)', doc: front }] : []),
-      ...(back ? [{ label: 'Karta e identitetit (mbrapa)', doc: back }] : []),
+    // Karta e identitetit është e dhënë e llogarisë: vetëm superadmini dhe Informacioni (që e verifikon)
+    const roles = staffRoles(staff);
+    const seesAccount = roles.includes('ADMIN') || roles.includes('INFORMACION');
+    // Përgjegjësi (dhe superadmini) e printon kërkesën bashkë me përgjigjen e përgatitur
+    const response = roles.includes('ADMIN') || roles.includes('PERGJEGJES') ? r.responses[0] : undefined;
+    const cover = response?.files.find((f) => f.type === 'SHKRESE_PERCJELLESE');
+    const materials = response?.files.filter((f) => f.type === 'MATERIAL_PERGJIGJE') ?? [];
+    const sources: { label: string; doc: { storageKey: string; mimeType: string } }[] = [
+      ...(seesAccount && front ? [{ label: 'Karta e identitetit (para)', doc: front }] : []),
+      ...(seesAccount && back ? [{ label: 'Karta e identitetit (mbrapa)', doc: back }] : []),
       ...(inv.paymentSlip ? [{ label: 'Mandati i pagesës', doc: inv.paymentSlip }] : []),
       ...requestDocs.map((d) => ({ label: requestDocLabels[d.type as RequestDocType] ?? d.type, doc: d })),
+      ...(cover ? [{ label: 'Përgjigjja: shkresa përcjellëse', doc: cover }] : []),
+      ...materials.map((d, i) => ({ label: `Përgjigjja: materiali ${i + 1}${materials.length > 1 ? ` nga ${materials.length}` : ''}`, doc: d })),
     ];
     const attachments: DossierAttachment[] = [];
     for (const src of sources) {
       const data = await this.storage.get(src.doc.storageKey).catch(() => null);
       // Skedari që mungon shfaqet në listë si "nuk u bashkua"
-      attachments.push({ label: src.label, fileName: src.doc.originalName, mimeType: data ? src.doc.mimeType : 'missing', data: data ?? Buffer.alloc(0) });
+      attachments.push({ label: src.label, mimeType: data ? src.doc.mimeType : 'missing', data: data ?? Buffer.alloc(0) });
     }
 
     const form = requestToForm(r);
@@ -366,7 +381,7 @@ export class StaffRequestsService {
       `Pagesa për kërkesën ${r.code} u konfirmua dhe kërkesa juaj u pranua.`,
       'Kërkesa do të shqyrtohet nga punonjësit e Sektorit të Shërbimit ndaj Qytetarëve. Për materiale apo informacione të tjera do t’ju kthejnë përgjigje punonjësit e sektorit.',
     ]);
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /** Mandati nuk lexohet ose nuk përputhet: qytetari ngarkon një tjetër */
@@ -385,7 +400,7 @@ export class StaffRequestsService {
       `Arsyeja: ${message}`,
       'Ngarkoni një mandat tjetër nga llogaria juaj.',
     ]);
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /* ───────────── Sektori i shërbimit ndaj qytetarëve ───────────── */
@@ -401,7 +416,7 @@ export class StaffRequestsService {
       });
       await this.audit(tx, staff, 'REQUEST_TAKEN', r);
     });
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /** E kthen në radhën e sektorit, që ta marrë një punonjës tjetër */
@@ -416,7 +431,7 @@ export class StaffRequestsService {
       });
       await this.audit(tx, staff, 'REQUEST_RELEASED', r);
     });
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /** Mungojnë materiale: qytetari i plotëson dhe e ridërgon pa paguar sërish; kërkesa kthehet te i njëjti punonjës */
@@ -435,7 +450,7 @@ export class StaffRequestsService {
       message,
       'Hapni kërkesën në llogarinë tuaj, shtoni materialet ose bëni ndryshimet dhe dërgojeni përsëri. Nuk paguani sërish.',
     ]);
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /** Shkresa përcjellëse (PDF e vulosur jashtë sistemit) ose një material përgjigjeje */
@@ -480,7 +495,7 @@ export class StaffRequestsService {
       });
       await this.audit(tx, staff, 'RESPONSE_FILE_UPLOADED', r, { lloji: responseFileLabels[type], skedari: uploadName(file, 'pergjigje') });
     });
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   async removeResponseFile(staff: Staff, id: string, docId: string) {
@@ -492,7 +507,7 @@ export class StaffRequestsService {
       await tx.document.update({ where: { id: doc.id }, data: { deletedAt: new Date() } });
       await this.audit(tx, staff, 'RESPONSE_FILE_REMOVED', r, { lloji: responseFileLabels[doc.type as ResponseFileType], skedari: doc.originalName });
     });
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /** Përgjigjja gati: kalon te përgjegjësi i sektorit për miratim */
@@ -517,7 +532,7 @@ export class StaffRequestsService {
       });
       await this.audit(tx, staff, 'RESPONSE_SUBMITTED', r);
     });
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /* ───────────── Përgjegjësi i sektorit ───────────── */
@@ -544,7 +559,7 @@ export class StaffRequestsService {
       `Përgjigjja për kërkesën ${r.code} është gati.`,
       'Shkresën përcjellëse dhe materialet e gjeni në llogarinë tuaj në Arkiva Online.',
     ]);
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /** Kthimi te punonjësi me arsye; punonjësi e sheh si njoftim në panel */
@@ -565,7 +580,7 @@ export class StaffRequestsService {
         });
       await this.audit(tx, staff, 'RESPONSE_RETURNED', r, { arsyeja: message });
     });
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /** Vetëm superadmini: mbyll kërkesën pa përgjigje (p.sh. e dërguar gabim) */
@@ -579,7 +594,7 @@ export class StaffRequestsService {
       await this.audit(tx, staff, 'REQUEST_REJECTED', r, { arsyeja: message });
     });
     this.notify(r, `Kërkesa ${r.code} u refuzua`, [`Kërkesa ${r.code} u refuzua.`, `Arsyeja: ${message}`]);
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   async addNote(staff: Staff, id: string, text: string) {
@@ -588,7 +603,7 @@ export class StaffRequestsService {
       await tx.requestNote.create({ data: { requestId: id, staffId: staff.id, text } });
       await this.audit(tx, staff, 'NOTE_ADDED', r, { shënimi: text.slice(0, 300) });
     });
-    return this.get(id);
+    return this.get(id, staff);
   }
 
   /* ───────────── Ndihmëse ───────────── */

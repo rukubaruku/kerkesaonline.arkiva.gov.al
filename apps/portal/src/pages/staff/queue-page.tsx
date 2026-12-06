@@ -27,8 +27,8 @@ const TABS: { key: RequestStatus | typeof MINE | ''; label: string; groups?: Rol
 /** Radha që hapet e para, sipas rolit */
 function defaultTab(roles: StaffRole[]) {
   if (roles.includes('ADMIN') || roles.includes('INFORMACION')) return 'NE_VERIFIKIM';
-  if (roles.includes('SEKTORI')) return 'PRANUAR';
   if (roles.includes('PERGJEGJES')) return 'NE_MIRATIM';
+  if (roles.includes('SEKTORI')) return 'PRANUAR';
   return '';
 }
 
@@ -122,6 +122,16 @@ export function QueuePage() {
               </tr>
             </thead>
             <tbody>
+              {!query.data &&
+                [0, 1, 2, 3].map((i) => (
+                  <tr key={i} className="table__skeleton">
+                    {[90, 140, 120, 80, 100, 70, 80].map((w, j) => (
+                      <td key={j} className={j === 2 || j === 4 || j === 5 ? 'hide-md' : undefined}>
+                        <span className="skeleton" style={{ width: w }} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
               {query.data?.rows.map((r) => (
                 <tr key={r.id}>
                   <td>

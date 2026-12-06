@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-sans/700.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './styles/global.css';
@@ -19,10 +20,11 @@ import { LoginPage } from './pages/login-page';
 import { AccountPage } from './pages/account-page';
 import { RequestPage } from './pages/request/request-page';
 import { StaffApp } from './pages/staff/staff-app';
+import { Loader, TopProgress } from './components/loading';
 
 function Home() {
   const { data: me, isLoading } = useMe();
-  if (isLoading) return null;
+  if (isLoading) return <Loader />;
   if (!me) return <Navigate to="/regjistrim" replace />;
   return <Navigate to={me.emailVerified && me.idStatus !== 'E_PAVERIFIKUAR' && me.idStatus !== 'NE_PERPUNIM' ? '/llogaria' : '/regjistrim'} replace />;
 }
@@ -30,6 +32,7 @@ function Home() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <TopProgress />
       <BrowserRouter>
         <Routes>
           <Route path="/staf/*" element={<StaffApp />} />

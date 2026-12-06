@@ -27,7 +27,6 @@ import {
 
 export interface DossierAttachment {
   label: string;
-  fileName: string;
   mimeType: string;
   data: Buffer;
 }
@@ -530,14 +529,14 @@ function renderRules(s: Sheet, data: DossierData) {
 
 /* ───────────── Lista e shtojcave ───────────── */
 
-function renderIndex(s: Sheet, rows: { label: string; fileName: string; page: number | null; pages: number }[], data: DossierData) {
+function renderIndex(s: Sheet, rows: { label: string; page: number | null; pages: number }[], data: DossierData) {
   s.page();
   s.y += 6;
   s.doc.font('b').fontSize(11).fillColor(INK).text('Dokumentet bashkëlidhur kërkesës', L, s.y, { width: W, align: 'center' });
   s.y += 24;
-  const cols = [L, L + 34, L + 250, L + W - 60];
+  const cols = [L, L + 34, L + W - 60];
   s.doc.font('b').fontSize(8.5).fillColor(MUTED);
-  s.doc.text('Nr.', cols[0], s.y).text('Dokumenti', cols[1], s.y).text('Skedari', cols[2], s.y).text('Faqja', cols[3], s.y, { width: 60, align: 'right' });
+  s.doc.text('Nr.', cols[0], s.y).text('Dokumenti', cols[1], s.y).text('Faqja', cols[2], s.y, { width: 60, align: 'right' });
   s.y += 14;
   s.rule(0.6);
   s.y += 6;
@@ -545,16 +544,16 @@ function renderIndex(s: Sheet, rows: { label: string; fileName: string; page: nu
     s.ensure(22);
     s.doc.font('r').fontSize(9.5).fillColor(INK);
     s.doc.text(String(i + 1), cols[0], s.y);
-    s.doc.font('b').text(r.label, cols[1], s.y, { width: 206, height: 13, ellipsis: true });
-    s.doc.font('r').fillColor(MUTED).text(r.fileName, cols[2], s.y, { width: cols[3] - cols[2] - 8, height: 13, ellipsis: true });
+    s.doc.font('b').text(r.label, cols[1], s.y, { width: cols[2] - cols[1] - 30, height: 13, ellipsis: true });
     s.doc
+      .font('r')
       .fillColor(r.page ? INK : MARK)
-      .text(r.page ? (r.pages > 1 ? `${r.page}–${r.page + r.pages - 1}` : String(r.page)) : 'nuk u bashkua', cols[3] - 20, s.y, { width: 80, align: 'right' });
+      .text(r.page ? (r.pages > 1 ? `${r.page}–${r.page + r.pages - 1}` : String(r.page)) : 'nuk u bashkua', cols[2] - 20, s.y, { width: 80, align: 'right' });
     s.y += 20;
   });
   if (!rows.length) s.paragraph('Nuk ka dokumente bashkëlidhur.');
   s.y += 10;
-  s.note(`Dosja u krijua nga ${data.generatedBy} më ${dayTime(new Date())}. Dokumentet janë kopje të skedarëve të ngarkuar nga qytetari në Arkiva Online.`, L);
+  s.note(`Dosja u krijua nga ${data.generatedBy} më ${dayTime(new Date())}. Dokumentet janë kopje të skedarëve të ngarkuar në Arkiva Online.`, L);
 }
 
 /* ───────────── Shtojcat ───────────── */
@@ -603,7 +602,7 @@ export async function renderDossier(data: DossierData): Promise<Buffer> {
   // 3. Lista e shtojcave me numrat e faqeve
   let next = formPdf.getPageCount() + 2;
   const rows = parts.map((p) => {
-    const row = { label: p.a.label, fileName: p.a.fileName, page: p.pdf || p.image ? next : null, pages: p.pages };
+    const row = { label: p.a.label, page: p.pdf || p.image ? next : null, pages: p.pages };
     next += p.pages;
     return row;
   });
@@ -637,18 +636,17 @@ export async function renderDossier(data: DossierData): Promise<Buffer> {
       const img = await out.embedJpg(p.image);
       const pg = out.addPage([A4.w, A4.h]);
       pg.drawText(title.replace(/[^\u0000-ÿ–]/g, '?'), { x: L, y: A4.h - 52, size: 11, font: bold, color: rgb(0.1, 0.11, 0.13) });
-      pg.drawText(p.a.fileName.replace(/[^\u0000-ÿ]/g, '?').slice(0, 90), { x: L, y: A4.h - 66, size: 8, font, color: rgb(0.4, 0.42, 0.45) });
       const maxW = W;
-      const maxH = A4.h - 76 - 60;
+      const maxH = A4.h - 66 - 60;
       const scale = Math.min(maxW / img.width, maxH / img.height, 1.5);
       const w = img.width * scale;
       const h = img.height * scale;
-      pg.drawImage(img, { x: L + (maxW - w) / 2, y: A4.h - 76 - h, width: w, height: h });
+      pg.drawImage(img, { x: L + (maxW - w) / 2, y: A4.h - 66 - h, width: w, height: h });
     } else {
       const pg = out.addPage([A4.w, A4.h]);
       const t = (v: string) => v.replace(/[^\u0000-\u00ff–]/g, '?');
       pg.drawText(t(title), { x: L, y: A4.h - 52, size: 11, font: bold });
-      pg.drawText(t(`Skedari "${p.a.fileName.slice(0, 70)}" nuk mund të bashkohej në dosje (i dëmtuar ose i mbrojtur).`), { x: L, y: A4.h - 80, size: 9.5, font });
+      pg.drawText(t('Ky dokument nuk mund të bashkohej në dosje (i dëmtuar ose i mbrojtur).'), { x: L, y: A4.h - 80, size: 9.5, font });
       pg.drawText('Hapeni veçmas nga paneli i punonjësit.', { x: L, y: A4.h - 94, size: 9.5, font });
     }
   }

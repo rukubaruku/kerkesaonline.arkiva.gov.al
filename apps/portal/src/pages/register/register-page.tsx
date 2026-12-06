@@ -1,3 +1,4 @@
+import { Loader } from '../../components/loading';
 import { useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Check, IdCard, Lock, Mail, Smartphone } from 'lucide-react';
@@ -19,7 +20,7 @@ export function RegisterPage() {
   // Ridrejtojmë vetëm nëse qytetari erdhi këtu i verifikuar; ndryshe i tregojmë ekranin e suksesit
   const arrivedVerified = useRef<boolean | null>(null);
 
-  if (isLoading) return null;
+  if (isLoading) return <Loader />;
   arrivedVerified.current ??= !!me?.emailVerified && me.idStatus === 'E_VERIFIKUAR';
   if (arrivedVerified.current) return <Navigate to="/llogaria" replace />;
 

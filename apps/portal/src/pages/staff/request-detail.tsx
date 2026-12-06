@@ -1,12 +1,15 @@
+import { Loader } from '../../components/loading';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   CheckCircle2,
+  Circle,
   ExternalLink,
   FileDown,
   FileText,
+  Hourglass,
   IdCard,
   Inbox,
   Lock,
@@ -204,7 +207,7 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const [done, setDone] = useState<string | null>(null);
   const s = detail.status;
   const inv = detail.invoice;
-  const idOk = detail.citizen.idStatus === 'E_VERIFIKUAR';
+  const idOk = detail.citizenIdVerified;
   const admin = me.roles.includes('ADMIN');
   const mine = detail.assignee?.id === me.id || admin;
   const quick = useMutation({
@@ -490,11 +493,36 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
         </div>
 
         {editable && (
-          <div className="response__foot">
-            <p className="muted">Përgjegjësi i sektorit e shqyrton para se t’i dërgohet qytetarit.</p>
-            <Button loading={submit.isPending} disabled={!r?.coverLetter || busy} onClick={() => submit.mutate()}>
-              <Send size={16} aria-hidden /> Dërgo për miratim
-            </Button>
+          <div className="response__submit">
+            <div className="response__label">
+              <Send size={16} aria-hidden />
+              <div>
+                <strong>3. Dërgo për miratim</strong>
+                <small>Përgjigjja shkon te përgjegjësi i sektorit, i cili e miraton ose jua kthen. Qytetari nuk e sheh deri në miratim.</small>
+              </div>
+            </div>
+            <ul className="checklist">
+              <li data-ok={!!r?.coverLetter || undefined}>
+                {r?.coverLetter ? <CheckCircle2 size={16} aria-hidden /> : <Circle size={16} aria-hidden />}
+                Shkresa përcjellëse e vulosur {r?.coverLetter ? 'u ngarkua' : '(e detyrueshme)'}
+              </li>
+              <li data-ok={!!r?.materials.length || undefined}>
+                {r?.materials.length ? <CheckCircle2 size={16} aria-hidden /> : <Circle size={16} aria-hidden />}
+                {r?.materials.length ? (r.materials.length === 1 ? '1 material i ngarkuar' : `${r.materials.length} materiale të ngarkuara`) : 'Materialet e përgjigjes (nëse ka)'}
+              </li>
+            </ul>
+            <div className="response__send">
+              {!r?.coverLetter && <span className="muted">Ngarkoni shkresën përcjellëse që të aktivizohet dërgimi.</span>}
+              <Button loading={submit.isPending} disabled={!r?.coverLetter || busy} onClick={() => submit.mutate()}>
+                <Send size={16} aria-hidden /> Dërgo për miratim
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {s === 'NE_MIRATIM' && !reviewing && (
+          <div className="response__waiting">
+            <Hourglass size={16} aria-hidden /> Në pritje të miratimit nga përgjegjësi i sektorit.
           </div>
         )}
 
@@ -582,7 +610,7 @@ export function StaffRequestPage() {
   const { data: me } = useStaffMe();
   const q = useQuery({ queryKey: ['staff-request', id], queryFn: () => staffApi.get(id), staleTime: 0 });
 
-  if (q.isLoading) return <div className="staff-page" aria-busy="true" />;
+  if (q.isLoading) return <Loader label="Po hapet kërkesa…" />;
   if (q.error || !q.data)
     return (
       <div className="staff-page">
@@ -599,10 +627,13 @@ export function StaffRequestPage() {
   const property = d.serviceType === 'PRONESORE';
   const late = d.deadlineAt && new Date(d.deadlineAt) < new Date() && d.status !== 'PERFUNDUAR' && d.status !== 'REFUZUAR';
   const slip = inv?.slip;
-  const idDocs = [
-    d.citizen.idFrontId && { id: d.citizen.idFrontId, label: 'Para' },
-    d.citizen.idBackId && { id: d.citizen.idBackId, label: 'Mbrapa' },
-  ].filter(Boolean) as { id: string; label: string }[];
+  const c = d.citizen;
+  const idDocs = (c ? [c.idFrontId && { id: c.idFrontId, label: 'Para' }, c.idBackId && { id: c.idBackId, label: 'Mbrapa' }] : []).filter(Boolean) as {
+    id: string;
+    label: string;
+  }[];
+  // Përgjegjësi që shqyrton përgjigjen e sheh atë të parën; të tjerët nisin nga të dhënat e kërkesës
+  const responseFirst = !!me && d.status === 'NE_MIRATIM' && can(me.roles, 'head');
 
   return (
     <div className="staff-page">
@@ -642,7 +673,7 @@ export function StaffRequestPage() {
 
       <div className="staff-grid">
         <div className="staff-grid__main">
-          {me && <ResponsePanel detail={d} me={me} />}
+          {me && responseFirst && <ResponsePanel detail={d} me={me} />}
           {d.rejectionReason && (
             <Alert tone="error" icon={<XCircle size={18} />} title="Kërkesa u refuzua">
               {d.rejectionReason}
@@ -651,21 +682,23 @@ export function StaffRequestPage() {
 
           <section className="panel">
             <div className="panel__body">
+              {c && (
+                <>
               <h2 className="section-label" style={{ marginTop: 0 }}>
                 Llogaria e qytetarit
               </h2>
               <div className="citizen">
                 <Facts
                   rows={[
-                    ['Emri', d.citizen.name],
-                    ['Nr. personal', d.citizen.nid && <span className="mono">{d.citizen.nid}</span>],
-                    ['Nr. i kartës', d.citizen.idDocumentNumber && <span className="mono">{d.citizen.idDocumentNumber}</span>],
-                    ['Email', d.citizen.email],
-                    ['Telefoni', d.citizen.phone],
+                    ['Emri', c.name],
+                    ['Nr. personal', c.nid && <span className="mono">{c.nid}</span>],
+                    ['Nr. i kartës', c.idDocumentNumber && <span className="mono">{c.idDocumentNumber}</span>],
+                    ['Email', c.email],
+                    ['Telefoni', c.phone],
                     [
                       'Karta',
-                      d.citizen.idStatus === 'E_VERIFIKUAR' ? (
-                        <span className="text-ok">Verifikuar{d.citizen.idVerifiedAt && ` më ${formatDate(d.citizen.idVerifiedAt)}`}</span>
+                      c.idStatus === 'E_VERIFIKUAR' ? (
+                        <span className="text-ok">Verifikuar{c.idVerifiedAt && ` më ${formatDate(c.idVerifiedAt)}`}</span>
                       ) : (
                         <span className="text-warn">Pa verifikuar</span>
                       ),
@@ -683,8 +716,12 @@ export function StaffRequestPage() {
                   </div>
                 )}
               </div>
+                </>
+              )}
 
-              <h2 className="section-label">{property ? 'Kërkuesi dhe pronari' : 'Kërkuesi dhe personi'}</h2>
+              <h2 className="section-label" style={c ? undefined : { marginTop: 0 }}>
+                {property ? 'Kërkuesi dhe pronari' : 'Kërkuesi dhe personi'}
+              </h2>
               <Facts
                 rows={[
                   [
@@ -718,6 +755,8 @@ export function StaffRequestPage() {
               )}
             </div>
           </section>
+
+          {me && !responseFirst && <ResponsePanel detail={d} me={me} />}
 
           <section className="panel">
             <div className="panel__body">

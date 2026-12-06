@@ -742,14 +742,30 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
-  border-radius: 2px;
+  gap: 6px;
+  padding: 2px 10px 2px 8px;
+  border-radius: 999px;
   font-family: var(--font);
   font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   background: var(--info-soft);
   color: var(--info-ink);
+}
+
+.badge[data-status]::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.8;
+}
+
+.badge[data-status='PRANUAR'],
+.badge[data-status='NE_SHQYRTIM'] {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
 }
 
 .badge[data-status='DRAFT'] {
