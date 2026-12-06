@@ -1,10 +1,14 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type Priority, type RequestStatus, type Staff } from '@prisma/client';
+import type { z } from 'zod';
 import {
   formatLek,
   onlySchool,
+  REQUEST_DOC_TYPE_KEYS,
+  requestDocLabels,
+  type RequestDocType,
   requestStatusLabels,
-  type ConfirmPaymentInput,
+  confirmPaymentSchema,
   type StaffDocument,
   type StaffQueueResponse,
   type StaffRequestDetail,
@@ -17,6 +21,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { requestToForm } from '../requests/requests.service';
 import { staffName } from './staff-http';
+import { renderDossier, type DossierAttachment } from './dossier-pdf';
 import { deadlineFrom, holidaySet } from './work-days';
 
 const DETAIL_INCLUDE = {
@@ -212,16 +217,76 @@ export class StaffRequestsService {
     return { doc, data };
   }
 
+  /** Dosja PDF: formulari i plotësuar, rregullat, lista e pranimit dhe dokumentet e qytetarit */
+  async dossier(staff: Staff, id: string, ip?: string) {
+    const r = await this.load(id);
+    if (r.serviceType !== 'BIOGRAFIKE')
+      throw new ConflictException({ message: 'Dosja për kërkesat pronësore vjen bashkë me formularin pronësor' });
+    const inv = r.invoices[0];
+    if (!r.paymentConfirmedAt || !inv || inv.status !== 'E_KONFIRMUAR')
+      throw new ConflictException({ message: 'Dosja krijohet pasi të konfirmohet pagesa' });
+
+    const c = r.citizen;
+    const idv = c.idVerifications[0];
+    const idDocs = await this.prisma.document.findMany({
+      where: { id: { in: [idv?.frontDocumentId, idv?.backDocumentId].filter((x): x is string => !!x) } },
+    });
+    const front = idDocs.find((d) => d.id === idv?.frontDocumentId);
+    const back = idDocs.find((d) => d.id === idv?.backDocumentId);
+    const order = REQUEST_DOC_TYPE_KEYS as readonly string[];
+    const requestDocs = [...r.documents].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+
+    const sources: { label: string; doc: { storageKey: string; originalName: string; mimeType: string } }[] = [
+      ...(front ? [{ label: 'Karta e identitetit (para)', doc: front }] : []),
+      ...(back ? [{ label: 'Karta e identitetit (mbrapa)', doc: back }] : []),
+      ...(inv.paymentSlip ? [{ label: 'Mandati i pagesës', doc: inv.paymentSlip }] : []),
+      ...requestDocs.map((d) => ({ label: requestDocLabels[d.type as RequestDocType] ?? d.type, doc: d })),
+    ];
+    const attachments: DossierAttachment[] = [];
+    for (const src of sources) {
+      const data = await this.storage.get(src.doc.storageKey).catch(() => null);
+      // Skedari që mungon shfaqet në listë si "nuk u bashkua"
+      attachments.push({ label: src.label, fileName: src.doc.originalName, mimeType: data ? src.doc.mimeType : 'missing', data: data ?? Buffer.alloc(0) });
+    }
+
+    const form = requestToForm(r);
+    const pdf = await renderDossier({
+      code: r.code ?? r.id,
+      priority: r.priority as Priority,
+      submittedAt: r.submittedAt ?? r.createdAt,
+      form,
+      account: {
+        firstName: c.firstName,
+        fatherName: c.fatherName,
+        lastName: c.lastName,
+        phone: c.phone,
+        address: c.address ?? '',
+        nid: c.nid ?? '',
+      },
+      idVerified: c.idStatus === 'E_VERIFIKUAR',
+      hasSlip: !!inv.paymentSlip,
+      docTypes: r.documents.map((d) => d.type),
+      receivedBy: inv.confirmedBy ? staffName(inv.confirmedBy) : null,
+      receivedAt: inv.confirmedAt,
+      generatedBy: staffName(staff),
+      attachments,
+    });
+    await this.prisma.auditLog.create({
+      data: { actorType: 'PUNONJES', actorId: staff.id, action: 'DOSSIER_DOWNLOADED', entityType: 'Request', entityId: r.id, ip },
+    });
+    return { pdf, fileName: `Kerkesa-${r.code}.pdf` };
+  }
+
   /* ───────────── Veprimet ───────────── */
 
   /** Pagesa dhe dokumentet në rregull: kërkesa kalon në kërkim dhe fillon afati */
-  async confirmPayment(staff: Staff, id: string, input: ConfirmPaymentInput & { paidAmountLek: number }) {
+  async confirmPayment(staff: Staff, id: string, input: z.output<typeof confirmPaymentSchema>) {
     const r = await this.load(id);
     const inv = r.invoices[0];
     if (!inv || inv.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa është konfirmuar tashmë' });
     if (r.citizen.idStatus !== 'E_VERIFIKUAR')
       throw new ConflictException({ message: 'Karta e identitetit e qytetarit nuk është e verifikuar' });
-    if (input.paidAmountLek < inv.amountLek)
+    if (input.paidAmountLek !== undefined && input.paidAmountLek < inv.amountLek)
       throw fieldError('paidAmountLek', `Shuma e paguar është më e vogël se tarifa (${formatLek(inv.amountLek)})`);
 
     const now = new Date();
@@ -241,10 +306,10 @@ export class StaffRequestsService {
           where: { id: inv.id },
           data: {
             status: 'E_KONFIRMUAR',
-            bankName: input.bankName,
-            bankTransactionNr: input.bankTransactionNr,
-            payerName: input.payerName,
-            paidAmountLek: input.paidAmountLek,
+            bankName: input.bankName ?? null,
+            bankTransactionNr: input.bankTransactionNr ?? null,
+            payerName: input.payerName ?? null,
+            paidAmountLek: input.paidAmountLek ?? inv.amountLek,
             confirmedById: staff.id,
             confirmedAt: now,
             rejectionNote: null,

@@ -1,22 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, CheckCircle2, ExternalLink, FileText, IdCard, Undo2, XCircle, Zap } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, ExternalLink, FileDown, FileText, IdCard, Undo2, XCircle, Zap } from 'lucide-react';
 import {
   biographicObjectRows,
   biographicRelations,
-  confirmPaymentSchema,
   formatLek,
   invoiceStatusLabels,
   requestDocLabels,
   requestStatusLabels,
-  type ConfirmPaymentInput,
   type StaffDocument,
   type StaffRequestDetail,
 } from '@arkiva/shared';
-import { Alert, Button, Field, Input } from '../../components/form';
+import { Alert, Button, Field } from '../../components/form';
 import { Textarea } from '../../components/choice';
 import { ApiError, queryClient } from '../../lib/api';
 import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
@@ -134,60 +130,24 @@ function MessageForm({ mode, detail, onDone, onCancel }: { mode: Exclude<Mode, '
   );
 }
 
-function ConfirmPaymentForm({ detail, onDone, onCancel }: { detail: StaffRequestDetail; onDone: (d: StaffRequestDetail) => void; onCancel: () => void }) {
-  const inv = detail.invoice!;
-  const [error, setError] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    setError: setFieldError,
-    formState: { errors, isSubmitting },
-  } = useForm<ConfirmPaymentInput>({
-    resolver: zodResolver(confirmPaymentSchema),
-    defaultValues: { bankName: '', bankTransactionNr: '', payerName: detail.citizen.name, paidAmountLek: inv.amountLek },
-  });
-
-  const onSubmit = handleSubmit(async (data) => {
-    setError(null);
-    try {
-      onDone(await staffApi.confirmPayment(detail.id, data));
-    } catch (e) {
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length)
-        for (const [k, v] of Object.entries(e.fieldErrors)) setFieldError(k as keyof ConfirmPaymentInput, { message: v });
-      else setError(errorText(e));
-    }
-  });
-
+function ConfirmPayment({ detail, onDone, onCancel }: { detail: StaffRequestDetail; onDone: (d: StaffRequestDetail) => void; onCancel: () => void }) {
+  const m = useMutation({ mutationFn: () => staffApi.confirmPayment(detail.id, {}), onSuccess: onDone });
   return (
-    <form className="action-form" onSubmit={onSubmit} noValidate>
+    <div className="action-form">
       <h3 className="action-form__title">Konfirmo pagesën</h3>
       <p className="muted" style={{ fontSize: 13.5 }}>
-        Plotësoni të dhënat siç janë në mandat. Afati i përgjigjes fillon nga sot.
+        Mandati dhe dokumentet janë në rregull? Kërkesa kalon në kërkim dhe afati i përgjigjes fillon nga sot.
       </p>
-      {error && <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />}
-      <Field label="Banka" error={errors.bankName?.message}>
-        {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} autoFocus {...register('bankName')} />}
-      </Field>
-      <Field label="Nr. i transaksionit" error={errors.bankTransactionNr?.message}>
-        {({ id, describedBy, invalid }) => <Input id={id} mono aria-describedby={describedBy} invalid={invalid} {...register('bankTransactionNr')} />}
-      </Field>
-      <Field label="Paguesi" error={errors.payerName?.message}>
-        {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} {...register('payerName')} />}
-      </Field>
-      <Field label="Shuma e paguar" hint={`Tarifa: ${formatLek(inv.amountLek)}`} error={errors.paidAmountLek?.message}>
-        {({ id, describedBy, invalid }) => (
-          <Input id={id} inputMode="numeric" mono aria-describedby={describedBy} invalid={invalid} trailing={<span className="control__suffix">lekë</span>} {...register('paidAmountLek')} />
-        )}
-      </Field>
+      {m.error && <Alert tone="error" icon={<AlertCircle size={18} />} title={errorText(m.error)} />}
       <div className="action-form__buttons">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Anulo
         </Button>
-        <Button type="submit" size="sm" loading={isSubmitting}>
-          Konfirmo pagesën
+        <Button type="button" size="sm" loading={m.isPending} onClick={() => m.mutate()} autoFocus>
+          Po, konfirmo
         </Button>
       </div>
-    </form>
+    </div>
   );
 }
 
@@ -232,7 +192,7 @@ function Actions({ detail, canAct }: { detail: StaffRequestDetail; canAct: boole
           </div>
         )}
         {mode === 'confirm' ? (
-          <ConfirmPaymentForm detail={detail} onDone={finish('Pagesa u konfirmua. Kërkesa kaloi në kërkim.')} onCancel={() => setMode(null)} />
+          <ConfirmPayment detail={detail} onDone={finish('Pagesa u konfirmua. Kërkesa kaloi në kërkim.')} onCancel={() => setMode(null)} />
         ) : mode ? (
           <MessageForm
             mode={mode}
@@ -374,6 +334,11 @@ export function StaffRequestPage() {
             )}
           </p>
         </div>
+        {d.paymentConfirmedAt && d.serviceType === 'BIOGRAFIKE' && (
+          <a href={staffApi.dossierUrl(d.id)} target="_blank" rel="noreferrer" className="btn btn--secondary">
+            <FileDown size={16} aria-hidden /> Dosja e kërkesës (PDF)
+          </a>
+        )}
       </div>
 
       <div className="staff-grid">
@@ -492,14 +457,6 @@ export function StaffRequestPage() {
                   <dd>{invoiceStatusLabels[inv.status]}</dd>
                   {inv.status === 'E_KONFIRMUAR' && (
                     <>
-                      <dt>Banka</dt>
-                      <dd>{inv.bankName}</dd>
-                      <dt>Transaksioni</dt>
-                      <dd className="mono">{inv.bankTransactionNr}</dd>
-                      <dt>Paguesi</dt>
-                      <dd>{inv.payerName}</dd>
-                      <dt>Paguar</dt>
-                      <dd>{inv.paidAmountLek != null && formatLek(inv.paidAmountLek)}</dd>
                       <dt>Konfirmoi</dt>
                       <dd>
                         {inv.confirmedBy}

@@ -1,0 +1,564 @@
+import PDFDocument from 'pdfkit';
+import { PDFDocument as PdfLib, StandardFonts, rgb } from 'pdf-lib';
+import sharp from 'sharp';
+import {
+  COUNTIES,
+  FEES,
+  formatLek,
+  personalDocLabels,
+  persecutionLabels,
+  schoolLevelLabels,
+  schoolModeLabels,
+  veteranLabels,
+  type BiographicForm,
+  type Priority,
+} from '@arkiva/shared';
+
+/* ─────────────────────────────────────────────────────────────
+   Dosja e kërkesës: formulari zyrtar i plotësuar me të dhënat e
+   portalit, rregullat, lista e punonjësit pranues dhe pas tyre
+   të gjitha dokumentet e qytetarit, në një PDF të vetëm.
+   ───────────────────────────────────────────────────────────── */
+
+export interface DossierAttachment {
+  label: string;
+  fileName: string;
+  mimeType: string;
+  data: Buffer;
+}
+
+export interface DossierData {
+  code: string;
+  priority: Priority;
+  submittedAt: Date;
+  form: BiographicForm;
+  /** Mbajtësi i llogarisë: kërkuesi, ose i autorizuari kur aplikohet me prokurë */
+  account: { firstName: string; fatherName: string; lastName: string; phone: string; address: string; nid: string };
+  idVerified: boolean;
+  hasSlip: boolean;
+  docTypes: string[];
+  receivedBy: string | null;
+  receivedAt: Date | null;
+  generatedBy: string;
+  attachments: DossierAttachment[];
+}
+
+const font = (pkg: string, file: string) => require.resolve(`@ibm/${pkg}/fonts/complete/woff/${file}`);
+const FONTS = {
+  r: font('plex-sans', 'IBMPlexSans-Regular.woff'),
+  i: font('plex-sans', 'IBMPlexSans-Italic.woff'),
+  b: font('plex-sans', 'IBMPlexSans-SemiBold.woff'),
+};
+
+const INK = '#1b1d21';
+const MUTED = '#5b6069';
+const LINE = '#9a978f';
+const SOFT = '#efede8';
+const MARK = '#b71c1c';
+
+const A4 = { w: 595.28, h: 841.89 };
+const L = 46;
+const W = A4.w - 2 * L;
+const BOTTOM = A4.h - 52;
+
+const p2 = (n: number) => String(n).padStart(2, '0');
+const day = (d: Date) => `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}`;
+const dayTime = (d: Date) => `${day(d)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+
+function newDoc(title: string) {
+  const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false, info: { Title: title, Author: 'Drejtoria e Përgjithshme e Arkivave' } });
+  doc.registerFont('r', FONTS.r);
+  doc.registerFont('i', FONTS.i);
+  doc.registerFont('b', FONTS.b);
+  const chunks: Buffer[] = [];
+  doc.on('data', (c: Buffer) => chunks.push(c));
+  const done = new Promise<Buffer>((resolve, reject) => {
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+  return { doc, done };
+}
+
+/** Shkruesi me pozicion vertikal dhe kalim automatik në faqe të re */
+class Sheet {
+  y = 0;
+  constructor(
+    readonly doc: PDFKit.PDFDocument,
+    private readonly title: string,
+  ) {}
+
+  page() {
+    this.doc.addPage({ size: 'A4', margin: 0 });
+    this.doc.rect(0, 0, A4.w, 3).fill(MARK);
+    this.y = 40;
+    this.header();
+  }
+
+  private header() {
+    const d = this.doc;
+    d.lineWidth(0.8).strokeColor(INK).rect(L, this.y, 92, 46).stroke();
+    d.font('b').fontSize(15).fillColor(INK).text('DPA', L, this.y + 9, { width: 92, align: 'center' });
+    d.font('r').fontSize(6.5).fillColor(MUTED).text('ARKIVA ONLINE', L, this.y + 29, { width: 92, align: 'center', characterSpacing: 0.8 });
+    d.font('b').fontSize(13).fillColor(INK).text('DREJTORIA E PËRGJITHSHME E ARKIVAVE', L + 106, this.y + 6, { width: W - 106, align: 'center' });
+    d.font('b').fontSize(11).text(this.title, L + 106, this.y + 25, { width: W - 106, align: 'center' });
+    this.y += 56;
+    this.rule(1.2);
+  }
+
+  ensure(h: number) {
+    if (this.y + h > BOTTOM) this.page();
+  }
+
+  rule(width = 0.7) {
+    this.doc.moveTo(L, this.y).lineTo(L + W, this.y).lineWidth(width).strokeColor(INK).stroke();
+  }
+
+  section(title: string, sub?: string) {
+    this.ensure(sub ? 60 : 44);
+    this.y += 8;
+    this.doc.rect(L, this.y, W, 20).fill(SOFT);
+    this.doc.font('b').fontSize(10.5).fillColor(INK).text(title, L, this.y + 4.5, { width: W, align: 'center' });
+    this.y += 20;
+    if (sub) {
+      this.doc.font('i').fontSize(8.5).fillColor(MUTED).text(sub, L, this.y + 3, { width: W, align: 'center' });
+      this.y += 14;
+    }
+    this.y += 8;
+  }
+
+  /** Kuti zgjedhjeje me etiketë; kthen x-in e radhës */
+  check(x: number, y: number, on: boolean, label: string, size = 9.5) {
+    const d = this.doc;
+    d.lineWidth(0.8).strokeColor(INK).rect(x, y + 1.5, 9, 9).stroke();
+    if (on) {
+      d.lineWidth(1.4)
+        .moveTo(x + 1.8, y + 3.3)
+        .lineTo(x + 7.2, y + 8.7)
+        .moveTo(x + 7.2, y + 3.3)
+        .lineTo(x + 1.8, y + 8.7)
+        .stroke();
+    }
+    d.font(on ? 'b' : 'r').fontSize(size).fillColor(on ? INK : MUTED);
+    d.text(label, x + 14, y, { lineBreak: false });
+    return x + 14 + d.widthOfString(label) + 16;
+  }
+
+  /** Rresht kutish që kalon në rresht të ri kur nuk ka vend */
+  checks(items: [string, boolean][], x0 = L + 14) {
+    let x = x0;
+    this.doc.font('b').fontSize(9.5);
+    for (const [label, on] of items) {
+      const w = 14 + this.doc.widthOfString(label) + 16;
+      if (x + w > L + W && x > x0) {
+        x = x0;
+        this.y += 16;
+      }
+      x = this.check(x, this.y, on, label);
+    }
+    this.y += 18;
+  }
+
+  /** Fushë me etiketë dhe vijë, si në formularin e letrës */
+  field(label: string, value: string, x: number, w: number, y = this.y) {
+    const d = this.doc;
+    d.font('r').fontSize(8).fillColor(MUTED).text(label, x, y, { width: w, lineBreak: false });
+    d.font('b').fontSize(10).fillColor(INK).text(value || ' ', x, y + 10, { width: w, height: 13, ellipsis: true });
+    d.moveTo(x, y + 25).lineTo(x + w, y + 25).lineWidth(0.5).strokeColor(LINE).dash(1.5, { space: 1.5 }).stroke().undash();
+  }
+
+  fields(cols: [string, string, number][], gap = 12) {
+    this.ensure(34);
+    const total = cols.reduce((a, c) => a + c[2], 0);
+    const free = W - 14 - gap * (cols.length - 1);
+    let x = L + 14;
+    for (const [label, value, weight] of cols) {
+      const w = (free * weight) / total;
+      this.field(label, value, x, w);
+      x += w + gap;
+    }
+    this.y += 33;
+  }
+
+  label(n: string, text: string, note?: string) {
+    this.ensure(30);
+    this.doc.font('b').fontSize(10).fillColor(INK).text(`${n}  ${text}`, L, this.y, { continued: !!note });
+    if (note) this.doc.font('i').fontSize(8.5).fillColor(MUTED).text(`  ${note}`);
+    this.y = this.doc.y + 5;
+  }
+
+  note(text: string, x = L + 14) {
+    this.doc.font('i').fontSize(8).fillColor(MUTED).text(text, x, this.y, { width: L + W - x });
+    this.y = this.doc.y + 6;
+  }
+
+  paragraph(text: string, opts: { bold?: boolean; size?: number; indent?: number } = {}) {
+    const d = this.doc;
+    const x = L + (opts.indent ?? 0);
+    d.font(opts.bold ? 'b' : 'r').fontSize(opts.size ?? 9.5);
+    const h = d.heightOfString(text, { width: L + W - x, lineGap: 1.5 });
+    this.ensure(h + 6);
+    d.fillColor(INK).text(text, x, this.y, { width: L + W - x, lineGap: 1.5 });
+    this.y += h + 6;
+  }
+}
+
+const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' ');
+
+/* ───────────── Formulari ───────────── */
+
+function renderForm(s: Sheet, data: DossierData) {
+  const f = data.form;
+  const a = data.account;
+  const proxy = f.applicantRole === 'I_AUTORIZUAR';
+  const fee = FEES.BIOGRAFIKE;
+
+  s.page();
+  s.y += 8;
+  let x = L + 60;
+  x = s.check(x, s.y, data.priority === 'NORMAL', `APLIKIM NORMAL (${formatLek(fee.NORMAL)})`, 10.5);
+  s.check(Math.max(x, L + 290), s.y, data.priority === 'PERSHPEJTUAR', `APLIKIM I PËRSHPEJTUAR (${formatLek(fee.PERSHPEJTUAR)})`, 10.5);
+  s.y += 18;
+  s.doc.font('r').fontSize(8.5).fillColor(MUTED).text(`Nr. i kërkesës: ${data.code}   ·   Dërguar në Arkiva Online më ${dayTime(data.submittedAt)}`, L, s.y, { width: W, align: 'center' });
+  s.y += 14;
+
+  s.section('I. TË DHËNA TË PËRGJITHSHME');
+  s.label('1.', 'Kërkuesi:', 'vetë personi, trashëgimtari ose personi të cilit i kërkohet dokumentacioni');
+  s.fields([
+    ['Emri', f.applicantFirstName, 1],
+    ['Atësia', f.applicantFatherName, 1],
+    ['Mbiemri', f.applicantLastName, 1],
+  ]);
+  s.fields([
+    ['Nr. tel.', proxy ? f.applicantPhone : a.phone, 1],
+    ['Adresa', proxy ? f.applicantAddress : f.applicantAddress || a.address, 2.2],
+  ]);
+  if (!proxy) s.note(`Identifikuar me kartën e identitetit, nr. personal ${a.nid}.`);
+
+  s.ensure(70);
+  s.doc.font('b').fontSize(9.5).fillColor(INK).text('Nëse nuk jeni kërkuesi, por keni prokurë përfaqësimi të tij, plotësoni EDHE këto të dhëna:', L, s.y);
+  s.y += 16;
+  s.label('', 'I autorizuari:', 'personi i cili ka prokurën');
+  s.fields([
+    ['Emri', proxy ? a.firstName : '', 1],
+    ['Atësia', proxy ? a.fatherName : '', 1],
+    ['Mbiemri', proxy ? a.lastName : '', 1],
+  ]);
+  s.fields([
+    ['Nr. tel.', proxy ? a.phone : '', 1],
+    ['Adresa', proxy ? a.address : '', 2.2],
+  ]);
+  if (proxy) s.note(`Identifikuar me kartën e identitetit, nr. personal ${a.nid}. Prokura bashkëngjitur.`);
+
+  const self = f.relation === 'VETE_PERSONI';
+  s.label('2.', 'Personi për të cilin kërkohen të dhëna:');
+  s.fields([
+    ['Emri', self ? f.applicantFirstName : f.subjectFirstName, 1],
+    ['Atësia', self ? f.applicantFatherName : f.subjectFatherName, 1],
+    ['Mbiemri', self ? f.applicantLastName : f.subjectLastName, 1],
+  ]);
+  s.label('3.', 'A ka ndryshime gjeneraliteti (emër, atësi, mbiemër) të kërkuesit apo personit për të cilin kërkohen të dhëna?');
+  s.checks([
+    ['Po', f.hasNameChange],
+    ['Jo', !f.hasNameChange],
+  ]);
+
+  s.section('II. LIDHJA E KËRKUESIT ME PERSONIN PËR TË CILIN KËRKOHEN TË DHËNA', 'Lidhja direkte, konkretisht');
+  s.checks([
+    ['Vetë personi', f.relation === 'VETE_PERSONI'],
+    ['I ati / e ëma', f.relation === 'PRIND'],
+    ['Gjysh(e)', f.relation === 'GJYSH'],
+    ['Stërgjysh(e)', f.relation === 'STERGJYSH'],
+    ['Katragjysh(e)', f.relation === 'KATRAGJYSH'],
+  ]);
+
+  s.section('III. OBJEKTI I KËRKESËS');
+  const county = (COUNTIES as readonly string[]).includes(f.county) ? f.county : '';
+  s.fields([
+    ['Vendndodhja: Qarku', county, 1],
+    ['Qyteti / Fshati', f.cityOrVillage, 1.6],
+  ]);
+
+  s.label('1.', 'Dokumente personale:');
+  s.checks(Object.entries(personalDocLabels).map(([k, v]) => [v, f.personalDocs.includes(k as never)]));
+  s.fields([['Periudha kohore', f.personalDocsPeriod, 1]]);
+
+  s.label('2.', 'Dokumenta shkollore:');
+  s.checks([
+    ...Object.entries(schoolLevelLabels).map(([k, v]) => [v, f.schoolLevels.includes(k as never)] as [string, boolean]),
+    ...Object.entries(schoolModeLabels).map(([k, v]) => [v, f.schoolMode === k] as [string, boolean]),
+    ['Dhënie të drejte studimi', f.studyRightGrant],
+  ]);
+  s.fields([
+    ['Shkolla', f.schoolName, 2],
+    ['Dega', f.schoolBranch, 1.4],
+  ]);
+  s.fields([
+    ['Periudha', f.schoolPeriod, 1],
+    ['Amza nr.', f.registryNumber, 1],
+  ]);
+
+  s.label('3.', 'Vite pune:');
+  const periods = f.workPeriods.length ? f.workPeriods : [{ institution: '', fromYear: null, toYear: null }];
+  for (const w of periods)
+    s.fields([
+      ['Institucioni', w.institution, 3],
+      ['Nga', w.fromYear ? String(w.fromYear) : '', 0.6],
+      ['Deri', w.toYear ? String(w.toYear) : '', 0.6],
+    ]);
+  s.ensure(52);
+  s.checks([['Emërim / Largim / Pushim', f.appointmentDismissal]], L);
+  const exact = f.appointmentDismissal && f.appointmentExactDate;
+  s.fields([
+    ['Data / muaji / viti', exact ? f.appointmentDate.split('-').reverse().join('.') : '', 1.4],
+    ['ose, nga', f.appointmentDismissal && !exact && f.appointmentFromYear ? String(f.appointmentFromYear) : '', 0.7],
+    ['deri', f.appointmentDismissal && !exact && f.appointmentToYear ? String(f.appointmentToYear) : '', 0.7],
+  ]);
+
+  s.label('4.', 'Ish të përndjekur politikë:');
+  s.checks(Object.entries(persecutionLabels).map(([k, v]) => [v, f.persecution.includes(k as never)]));
+  s.fields([['Periudha kohore', f.persecutionPeriod, 1]]);
+
+  s.label('5.', 'Veteranë:');
+  s.checks(Object.entries(veteranLabels).map(([k, v]) => [v, f.veteran.includes(k as never)]));
+
+  s.label('6.', 'Shënime specifike për të dhënat që kërkoni:');
+  if (f.notes) s.paragraph(f.notes, { indent: 14 });
+  else s.fields([['', '', 1]]);
+
+  s.ensure(96);
+  s.y += 6;
+  s.doc.font('b').fontSize(9.5).fillColor(INK).text('Kam lexuar rregullat bashkëlidhur kësaj kërkese dhe vërtetoj që të dhënat e mësipërme janë të sakta.', L, s.y, {
+    width: W,
+    align: 'center',
+    underline: true,
+  });
+  s.y = s.doc.y + 10;
+  s.doc.font('r').fontSize(9.5).text('Kërkuesi, ose përfaqësuesi me prokurë', L, s.y, { width: W, align: 'center' });
+  s.y += 16;
+  s.doc.font('b').fontSize(10.5).text(join(a.firstName, a.lastName), L, s.y, { width: W, align: 'center' });
+  s.y += 15;
+  s.doc
+    .font('i')
+    .fontSize(8.5)
+    .fillColor(MUTED)
+    .text(
+      `Konfirmuar elektronikisht në Arkiva Online më ${dayTime(data.submittedAt)}, nga llogaria e verifikuar me kartë identiteti (nr. personal ${a.nid}).`,
+      L + 40,
+      s.y,
+      { width: W - 80, align: 'center' },
+    );
+  s.y = s.doc.y + 8;
+}
+
+/* ───────────── Rregullat dhe lista e punonjësit pranues ───────────── */
+
+const RULES: [string, boolean][] = [
+  ['Nuk mund të aplikojnë për të dhëna biografike të gjithë personat që, pavarësisht lidhjes së gjakut, nuk janë trashëgimtarë të vijës së parë, si p.sh.: nipi/mbesa për xhaxhain, dajën, tezen, hallën, etj.', false],
+  ['Tarifa e aplikimit normal për të dhëna biografike është 500 (pesëqind) lekë, dhe e aplikimit të përshpejtuar është 4,000 (katërmijë) lekë, e cila paguhet në momentin e dorëzimit të aplikimit.', false],
+  ['Çdo fletë fotokopje është 50 (pesëdhjetë) lekë. Fotokopjet e shërbyera nuk mund të kthehen mbrapsht, dhe do të paguhen përpara se të tërhiqen.', false],
+  ['Në rast se ka indicie të vërtetuara me shkresat përkatëse se DPA disponon dokumente të cilat janë pjesë e kërkesave specifike të formularit dhe nuk janë vendosur në dispozicion të kërkuesit, mund të kërkohet rishikimi i kërkesës pranë zyrave të DPA jo më vonë se 15 (pesëmbëdhjetë) ditë pune nga marrja e përgjigjes, e vërtetuar me mandatin e pagesës.', false],
+  ['DPA nuk mban përgjegjësi për plotësimin jo të saktë të formularit të aplikimit për të dhëna biografike. Nëse pas verifikimit, dokumentacioni bashkëlidhur kërkesës nuk është i plotë, ai do të kthehet për plotësim dhe kërkesa do të përpunohet vetëm pas dorëzimit të plotë të dokumentacionit të kërkuar.', true],
+  ['Afati për kthimin e përgjigjes normale është 23 ditë pune nga aplikimi. Afati për kthimin e përgjigjes së përshpejtuar është deri në 3 ditë pune për dokumenta joshkollore dhe brenda 24 orëve për dokumenta shkollore. Në rastin e kthimit të aplikimit për pasaktësi plotësimi ose dokumentacioni, ky afat rivendoset në momentin e plotësimit të saktë të kërkesës.', false],
+  ['Kërkimi i dokumentacionit bëhet në bazë të kërkesës specifike të kërkuesit; sa më saktësi të ketë kjo kërkesë, aq më i thelluar dhe i saktë bëhet kërkimi, gjithmonë në varësi të dokumentacionit që disponojmë.', true],
+];
+
+function renderRules(s: Sheet, data: DossierData) {
+  const f = data.form;
+  s.page();
+  s.y += 6;
+  s.doc.font('b').fontSize(11).fillColor(INK).text('Rregulla për aplikimin për të dhëna biografike', L, s.y, { width: W, align: 'center' });
+  s.y += 22;
+  for (const [text, bold] of RULES) {
+    s.doc.font('r').fontSize(9.5).fillColor(INK).text('–', L, s.y);
+    s.paragraph(text, { bold, indent: 14 });
+  }
+  s.y += 6;
+  s.rule(1);
+  s.y += 16;
+
+  s.doc.font('b').fontSize(10.5).fillColor(INK).text('PLOTËSOHET NGA PUNONJËSI PRANUES', L, s.y);
+  s.y += 18;
+  s.doc.font('r').fontSize(9.5).text('Bashkëlidhur kërkesës gjenden:', L, s.y, { width: W, align: 'center' });
+  s.y += 20;
+
+  const has = (t: string) => data.docTypes.includes(t);
+  const self = f.relation === 'VETE_PERSONI';
+  const proxy = f.applicantRole === 'I_AUTORIZUAR';
+  const colW = W / 2 - 10;
+  const left = L;
+  const right = L + W / 2 + 10;
+  const top = s.y;
+
+  const item = (x: number, y: number, n: string, text: string, on?: boolean) => {
+    s.doc.font('r').fontSize(9.5).fillColor(INK).text(`${n}  ${text}`, x, y, { width: colW - 20 });
+    const h = s.doc.heightOfString(`${n}  ${text}`, { width: colW - 20 });
+    if (on !== undefined) s.check(x + colW - 12, y, on, '');
+    return y + h + 6;
+  };
+  const sub = (x: number, y: number, text: string, on: boolean) => {
+    s.check(x + 16, y, on, '');
+    s.doc.font(on ? 'b' : 'r').fontSize(9).fillColor(on ? INK : MUTED).text(text, x + 30, y, { width: colW - 30 });
+    return s.doc.y + 4;
+  };
+
+  let y = top;
+  y = item(left, y, '1.', 'Dokument identifikimi i kërkuesit', data.idVerified);
+  y = item(left, y, '2.', 'Mandati i pagesës', data.hasSlip);
+  y = item(left, y, '3.', 'Dokument që vërteton se kërkuesi ka lidhje me personin për të cilin kërkon të dhëna, konkretisht:');
+  y = sub(left, y, 'Certifikatat e trungut familjar', !self && has('TRUNG_FAMILJAR'));
+  y = sub(left, y, 'Akt trashëgimie', !self && has('AKT_TRASHEGIMIE'));
+  if (self) y = sub(left, y, 'Nuk nevojitet: kërkuesi kërkon për veten', true);
+
+  let y2 = top;
+  y2 = item(right, y2, '4.', 'A ka ndryshime gjeneralitetesh:');
+  y2 = sub(right, y2, 'Emrat e kërkuesit dhe personit për të cilin kërkon të dhëna janë njësoj në formular dhe në dokumentin e pikës 3.', !f.hasNameChange);
+  y2 = sub(right, y2, 'Emrat e sipërpërmendur nuk janë njësoj dhe bashkëlidhur është dokumenti vërtetues.', f.hasNameChange && has('NDRYSHIM_GJENERALITETESH'));
+  y2 = item(right, y2 + 2, '5.', 'A ka prokurë përfaqësimi:');
+  y2 = sub(right, y2, 'Nuk ka, kërkuesi aplikon vetë me llogarinë e tij të verifikuar', !proxy);
+  y2 = sub(right, y2, 'Bashkëngjitur është prokura', proxy && has('PROKURE'));
+
+  s.y = Math.max(y, y2) + 22;
+  s.ensure(60);
+  s.field('Punonjësi pranues (emër, mbiemër)', data.receivedBy ?? '', L, W * 0.55);
+  s.field('Data', data.receivedAt ? day(data.receivedAt) : '', L + W * 0.7, W * 0.3);
+  s.y += 32;
+  s.note('Pagesa dhe dokumentet u verifikuan në Arkiva Online. Nënshkrimi dhe vula vendosen në dosjen fizike.', L);
+}
+
+/* ───────────── Lista e shtojcave ───────────── */
+
+function renderIndex(s: Sheet, rows: { label: string; fileName: string; page: number | null; pages: number }[], data: DossierData) {
+  s.page();
+  s.y += 6;
+  s.doc.font('b').fontSize(11).fillColor(INK).text('Dokumentet bashkëlidhur kërkesës', L, s.y, { width: W, align: 'center' });
+  s.y += 24;
+  const cols = [L, L + 34, L + 250, L + W - 60];
+  s.doc.font('b').fontSize(8.5).fillColor(MUTED);
+  s.doc.text('Nr.', cols[0], s.y).text('Dokumenti', cols[1], s.y).text('Skedari', cols[2], s.y).text('Faqja', cols[3], s.y, { width: 60, align: 'right' });
+  s.y += 14;
+  s.rule(0.6);
+  s.y += 6;
+  rows.forEach((r, i) => {
+    s.ensure(22);
+    s.doc.font('r').fontSize(9.5).fillColor(INK);
+    s.doc.text(String(i + 1), cols[0], s.y);
+    s.doc.font('b').text(r.label, cols[1], s.y, { width: 206, height: 13, ellipsis: true });
+    s.doc.font('r').fillColor(MUTED).text(r.fileName, cols[2], s.y, { width: cols[3] - cols[2] - 8, height: 13, ellipsis: true });
+    s.doc
+      .fillColor(r.page ? INK : MARK)
+      .text(r.page ? (r.pages > 1 ? `${r.page}–${r.page + r.pages - 1}` : String(r.page)) : 'nuk u bashkua', cols[3] - 20, s.y, { width: 80, align: 'right' });
+    s.y += 20;
+  });
+  if (!rows.length) s.paragraph('Nuk ka dokumente bashkëlidhur.');
+  s.y += 10;
+  s.note(`Dosja u krijua nga ${data.generatedBy} më ${dayTime(new Date())}. Dokumentet janë kopje të skedarëve të ngarkuar nga qytetari në Arkiva Online.`, L);
+}
+
+/* ───────────── Shtojcat ───────────── */
+
+/** Foto e rrotulluar sipas EXIF dhe e zvogëluar në madhësi të arsyeshme për printim */
+async function normalizeImage(data: Buffer) {
+  return sharp(data, { failOn: 'none' }).rotate().resize({ width: 2200, height: 2200, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 86 }).toBuffer();
+}
+
+function caption(page: import('pdf-lib').PDFPage, font: import('pdf-lib').PDFFont, text: string) {
+  const { width, height } = page.getSize();
+  const size = 7.5;
+  const safe = text.replace(/[^\u0000-ÿ–]/g, '?');
+  const w = font.widthOfTextAtSize(safe, size);
+  page.drawRectangle({ x: 18, y: height - 22, width: w + 12, height: 14, color: rgb(1, 1, 1), opacity: 0.85 });
+  page.drawText(safe, { x: 24, y: height - 18, size, font, color: rgb(0.12, 0.23, 0.37) });
+  void width;
+}
+
+export async function renderDossier(data: DossierData): Promise<Buffer> {
+  // 1. Shtojcat: PDF-të ngarkohen që të dihet numri i faqeve
+  type Part = { a: DossierAttachment; pdf?: PdfLib; image?: Buffer; pages: number };
+  const parts: Part[] = [];
+  for (const a of data.attachments) {
+    try {
+      if (a.mimeType === 'application/pdf') {
+        const pdf = await PdfLib.load(a.data, { ignoreEncryption: true });
+        parts.push({ a, pdf, pages: pdf.getPageCount() });
+      } else {
+        parts.push({ a, image: await normalizeImage(a.data), pages: 1 });
+      }
+    } catch {
+      // Skedar i dëmtuar ose që mungon: një faqe shënimi, që dosja e printuar të mos ketë boshllëk pa shpjegim
+      parts.push({ a, pages: 1 });
+    }
+  }
+
+  // 2. Formulari dhe rregullat
+  const form = newDoc(`Kërkesa ${data.code}`);
+  const s = new Sheet(form.doc, 'KËRKESË PËR TË DHËNA BIOGRAFIKE');
+  renderForm(s, data);
+  renderRules(s, data);
+  form.doc.end();
+  const formPdf = await PdfLib.load(await form.done);
+
+  // 3. Lista e shtojcave me numrat e faqeve
+  let next = formPdf.getPageCount() + 2;
+  const rows = parts.map((p) => {
+    const row = { label: p.a.label, fileName: p.a.fileName, page: p.pdf || p.image ? next : null, pages: p.pages };
+    next += p.pages;
+    return row;
+  });
+  const index = newDoc('Shtojcat');
+  const si = new Sheet(index.doc, 'DOKUMENTET BASHKËLIDHUR');
+  renderIndex(si, rows, data);
+  index.doc.end();
+  const indexPdf = await PdfLib.load(await index.done);
+
+  // 4. Bashkimi
+  const out = await PdfLib.create();
+  out.setTitle(`Kërkesa ${data.code}`);
+  out.setAuthor('Drejtoria e Përgjithshme e Arkivave');
+  out.setCreator('Arkiva Online');
+  const font = await out.embedFont(StandardFonts.Helvetica);
+  const bold = await out.embedFont(StandardFonts.HelveticaBold);
+
+  for (const src of [formPdf, indexPdf]) for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg);
+
+  let n = 0;
+  for (const p of parts) {
+    n++;
+    const title = `Shtojca ${n} – ${p.a.label}`;
+    if (p.pdf) {
+      const pages = await out.copyPages(p.pdf, p.pdf.getPageIndices());
+      pages.forEach((pg, i) => {
+        out.addPage(pg);
+        caption(pg, bold, p.pages > 1 ? `${title} (${i + 1}/${p.pages})` : title);
+      });
+    } else if (p.image) {
+      const img = await out.embedJpg(p.image);
+      const pg = out.addPage([A4.w, A4.h]);
+      pg.drawText(title.replace(/[^\u0000-ÿ–]/g, '?'), { x: L, y: A4.h - 52, size: 11, font: bold, color: rgb(0.1, 0.11, 0.13) });
+      pg.drawText(p.a.fileName.replace(/[^\u0000-ÿ]/g, '?').slice(0, 90), { x: L, y: A4.h - 66, size: 8, font, color: rgb(0.4, 0.42, 0.45) });
+      const maxW = W;
+      const maxH = A4.h - 76 - 60;
+      const scale = Math.min(maxW / img.width, maxH / img.height, 1.5);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      pg.drawImage(img, { x: L + (maxW - w) / 2, y: A4.h - 76 - h, width: w, height: h });
+    } else {
+      const pg = out.addPage([A4.w, A4.h]);
+      const t = (v: string) => v.replace(/[^\u0000-\u00ff–]/g, '?');
+      pg.drawText(t(title), { x: L, y: A4.h - 52, size: 11, font: bold });
+      pg.drawText(t(`Skedari "${p.a.fileName.slice(0, 70)}" nuk mund të bashkohej në dosje (i dëmtuar ose i mbrojtur).`), { x: L, y: A4.h - 80, size: 9.5, font });
+      pg.drawText('Hapeni veçmas nga paneli i punonjësit.', { x: L, y: A4.h - 94, size: 9.5, font });
+    }
+  }
+
+  // 5. Numri i kërkesës dhe faqja në fund të çdo faqeje
+  const total = out.getPageCount();
+  out.getPages().forEach((pg, i) => {
+    const { width } = pg.getSize();
+    const text = `${data.code}  ·  faqe ${i + 1} / ${total}`;
+    const tw = font.widthOfTextAtSize(text, 7.5);
+    pg.drawRectangle({ x: width - tw - 30, y: 10, width: tw + 12, height: 13, color: rgb(1, 1, 1), opacity: 0.85 });
+    pg.drawText(text, { x: width - tw - 24, y: 14, size: 7.5, font, color: rgb(0.36, 0.38, 0.41) });
+  });
+
+  return Buffer.from(await out.save());
+}

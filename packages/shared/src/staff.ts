@@ -33,12 +33,19 @@ export type StaffLoginInput = z.infer<typeof staffLoginSchema>;
 const message = (min: number, label: string) =>
   z.string().trim().min(min, `Shkruani ${label} (të paktën ${min} karaktere)`).max(2000, 'Maksimumi 2000 karaktere');
 
-/** Konfirmimi i pagesës sipas mandatit */
+/** Konfirmimi i pagesës: punonjësi e kontrollon mandatin me sy; të dhënat e bankës janë opsionale */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || undefined);
 export const confirmPaymentSchema = z.object({
-  bankName: z.string().trim().min(2, 'Shkruani bankën').max(120),
-  bankTransactionNr: z.string().trim().min(2, 'Shkruani numrin e transaksionit').max(80),
-  payerName: z.string().trim().min(2, 'Shkruani emrin e paguesit').max(120),
-  paidAmountLek: z.coerce.number({ invalid_type_error: 'Shkruani shumën' }).int('Shuma në lekë, pa presje').min(1, 'Shkruani shumën'),
+  bankName: optionalText(120),
+  bankTransactionNr: optionalText(80),
+  payerName: optionalText(120),
+  paidAmountLek: z.coerce.number().int('Shuma në lekë, pa presje').min(1).optional(),
 });
 export type ConfirmPaymentInput = z.input<typeof confirmPaymentSchema>;
 

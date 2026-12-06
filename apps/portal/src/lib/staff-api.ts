@@ -29,6 +29,7 @@ export const staffApi = {
   reject: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/reject`, json('POST', { message })),
   addNote: (id: string, text: string) => request<StaffRequestDetail>(`/staff/requests/${id}/notes`, json('POST', { text })),
   documentUrl: (docId: string) => `/api/staff/documents/${docId}`,
+  dossierUrl: (id: string) => `/api/staff/requests/${id}/dossier.pdf`,
 
   idReviews: () => request<IdReview[]>('/staff/id-reviews'),
   approveId: (verificationId: string, data: ApproveIdInput) =>
