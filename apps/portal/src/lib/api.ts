@@ -1,5 +1,13 @@
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import type { IdVerificationResponse, MeResponse } from '@arkiva/shared';
+import type {
+  BiographicForm,
+  BiographicRequestDetail,
+  IdVerificationResponse,
+  MeResponse,
+  RequestDocType,
+  RequestDocument,
+  RequestSummary,
+} from '@arkiva/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -47,6 +55,22 @@ export const api = {
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   submitId: (form: FormData) => request<IdVerificationResponse>('/id-verification', { method: 'POST', body: form }),
   latestId: () => request<IdVerificationResponse | null>('/id-verification/latest'),
+
+  requests: () => request<RequestSummary[]>('/requests'),
+  createRequest: (serviceType: 'BIOGRAFIKE' | 'PRONESORE') =>
+    request<BiographicRequestDetail>('/requests', json('POST', { serviceType })),
+  getRequest: (id: string) => request<BiographicRequestDetail>(`/requests/${id}`),
+  saveRequest: (id: string, form: BiographicForm) => request<{ updatedAt: string }>(`/requests/${id}`, json('PUT', form)),
+  deleteRequest: (id: string) => request<void>(`/requests/${id}`, { method: 'DELETE' }),
+  submitRequest: (id: string) => request<BiographicRequestDetail>(`/requests/${id}/submit`, json('POST')),
+  uploadDocument: (id: string, type: RequestDocType, file: File) => {
+    const form = new FormData();
+    form.append('type', type);
+    form.append('file', file);
+    return request<RequestDocument>(`/requests/${id}/documents`, { method: 'POST', body: form });
+  },
+  deleteDocument: (id: string, docId: string) => request<void>(`/requests/${id}/documents/${docId}`, { method: 'DELETE' }),
+  documentUrl: (id: string, docId: string) => `/api/requests/${id}/documents/${docId}`,
 };
 
 export const queryClient = new QueryClient({

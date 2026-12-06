@@ -1,0 +1,383 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, type Priority, type ServiceType } from '@prisma/client';
+import {
+  FEES,
+  MAX_DRAFTS,
+  REQUEST_DOCS_MAX,
+  REQUEST_DOC_MAX_BYTES,
+  biographicIssues,
+  emptyBiographicForm,
+  formatLek,
+  type BiographicForm,
+  type BiographicRequestDetail,
+  type RequestDocType,
+  type RequestSummary,
+} from '@arkiva/shared';
+import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
+
+const DETAIL_INCLUDE = {
+  biographic: { include: { workPeriods: { orderBy: { sortOrder: 'asc' } } } },
+  documents: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } },
+  invoices: { where: { type: 'TARIFE' }, orderBy: { issuedAt: 'desc' }, take: 1 },
+  citizen: true,
+} satisfies Prisma.RequestInclude;
+
+type RequestWithDetails = Prisma.RequestGetPayload<{ include: typeof DETAIL_INCLUDE }>;
+
+/** Sa skedarë lejohen për çdo lloj dokumenti */
+const PER_TYPE_MAX = 5;
+
+/** Kontrollon bajtet e para, jo vetëm emrin e skedarit */
+function sniffMime(buf: Buffer): string | null {
+  if (buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  return null;
+}
+
+const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
+const jsonList = <T>(v: Prisma.JsonValue | null | undefined): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+@Injectable()
+export class RequestsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
+
+  /* ───────────── Leximi ───────────── */
+
+  async list(citizenId: string): Promise<RequestSummary[]> {
+    const rows = await this.prisma.request.findMany({
+      where: { citizenId },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+    });
+    return rows.map((r) => this.summary(r));
+  }
+
+  async get(citizenId: string, id: string): Promise<BiographicRequestDetail> {
+    return this.detail(await this.load(citizenId, id));
+  }
+
+  /* ───────────── Drafti ───────────── */
+
+  async create(citizenId: string, serviceType: ServiceType): Promise<BiographicRequestDetail> {
+    if (serviceType !== 'BIOGRAFIKE') throw new BadRequestException({ message: 'Ky shërbim do të shtohet së shpejti' });
+    const citizen = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
+    if (!citizen.emailVerifiedAt) throw new ForbiddenException({ message: 'Konfirmoni fillimisht email-in' });
+
+    const drafts = await this.prisma.request.count({ where: { citizenId, status: 'DRAFT' } });
+    if (drafts >= MAX_DRAFTS)
+      throw new ConflictException({
+        message: `Keni ${drafts} kërkesa të padërguara. Përfundoni ose fshini njërën prej tyre para se të filloni një të re.`,
+      });
+
+    const created = await this.prisma.request.create({
+      data: {
+        citizenId,
+        serviceType,
+        applicantFirstName: citizen.firstName,
+        applicantFatherName: citizen.fatherName,
+        applicantLastName: citizen.lastName,
+        applicantPhone: citizen.phone,
+        biographic: { create: {} },
+      },
+    });
+    return this.get(citizenId, created.id);
+  }
+
+  /** Ruajtja automatike: pranon formularin edhe të paplotë */
+  async save(citizenId: string, id: string, form: BiographicForm): Promise<{ updatedAt: string }> {
+    const request = await this.load(citizenId, id);
+    this.assertEditable(request);
+    const c = request.citizen;
+    const self = form.applicantRole === 'KERKUES';
+    const exact = form.appointmentExactDate;
+
+    const details = {
+      county: form.county || null,
+      cityOrVillage: form.cityOrVillage || null,
+      personalDocs: form.personalDocs,
+      personalDocsPeriod: form.personalDocsPeriod || null,
+      schoolLevels: form.schoolLevels,
+      schoolMode: form.schoolMode,
+      schoolName: form.schoolName || null,
+      schoolBranch: form.schoolBranch || null,
+      schoolPeriod: form.schoolPeriod || null,
+      registryNumber: form.registryNumber || null,
+      studyRightGrant: form.studyRightGrant,
+      appointmentDismissal: form.appointmentDismissal,
+      appointmentExactDate: exact,
+      appointmentDate: exact && form.appointmentDate ? new Date(`${form.appointmentDate}T00:00:00Z`) : null,
+      appointmentFromYear: exact ? null : form.appointmentFromYear,
+      appointmentToYear: exact ? null : form.appointmentToYear,
+      persecution: form.persecution,
+      persecutionPeriod: form.persecutionPeriod || null,
+      veteran: form.veteran,
+      notes: form.notes || null,
+    };
+
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.request.update({
+        where: { id },
+        data: {
+          priority: form.priority,
+          applicantRole: form.applicantRole,
+          // Kur aplikon vetë, kërkuesi është gjithmonë mbajtësi i llogarisë së verifikuar
+          applicantFirstName: self ? c.firstName : form.applicantFirstName,
+          applicantFatherName: self ? c.fatherName : form.applicantFatherName,
+          applicantLastName: self ? c.lastName : form.applicantLastName,
+          applicantPhone: self ? c.phone : form.applicantPhone || null,
+          applicantAddress: form.applicantAddress || null,
+          relation: form.relation,
+          subjectFirstName: form.subjectFirstName || null,
+          subjectFatherName: form.subjectFatherName || null,
+          subjectLastName: form.subjectLastName || null,
+          hasNameChange: form.hasNameChange,
+          acceptedRules: form.acceptedRules,
+        },
+      }),
+      this.prisma.biographicDetails.upsert({
+        where: { requestId: id },
+        create: { requestId: id, ...details },
+        update: details,
+      }),
+      this.prisma.workPeriod.deleteMany({ where: { requestId: id } }),
+      this.prisma.workPeriod.createMany({
+        data: form.workPeriods.map((w, i) => ({
+          requestId: id,
+          institution: w.institution,
+          fromYear: w.fromYear,
+          toYear: w.toYear,
+          sortOrder: i,
+        })),
+      }),
+    ]);
+    return { updatedAt: updated.updatedAt.toISOString() };
+  }
+
+  async remove(citizenId: string, id: string): Promise<void> {
+    const request = await this.load(citizenId, id);
+    if (request.status !== 'DRAFT') throw new ConflictException({ message: 'Vetëm kërkesat e padërguara mund të fshihen' });
+    await this.prisma.$transaction([
+      this.prisma.document.deleteMany({ where: { requestId: id } }),
+      this.prisma.request.delete({ where: { id } }),
+    ]);
+    await Promise.all(request.documents.map((d) => this.storage.remove(d.storageKey)));
+  }
+
+  /* ───────────── Dokumentet ───────────── */
+
+  async addDocument(citizenId: string, id: string, type: RequestDocType, file?: Express.Multer.File) {
+    const request = await this.load(citizenId, id);
+    this.assertEditable(request);
+    if (!file) throw new BadRequestException({ message: 'Zgjidhni një skedar' });
+    if (file.size > REQUEST_DOC_MAX_BYTES)
+      throw new BadRequestException({ message: `Skedari është më i madh se ${REQUEST_DOC_MAX_BYTES / 1024 / 1024} MB` });
+    const mimeType = sniffMime(file.buffer);
+    if (!mimeType) throw new BadRequestException({ message: 'Pranohen vetëm skedarë PDF, JPG ose PNG' });
+    if (request.documents.length >= REQUEST_DOCS_MAX)
+      throw new BadRequestException({ message: `Një kërkesë mund të ketë deri në ${REQUEST_DOCS_MAX} skedarë` });
+    if (request.documents.filter((d) => d.type === type).length >= PER_TYPE_MAX)
+      throw new BadRequestException({ message: `Deri në ${PER_TYPE_MAX} skedarë për çdo dokument. Bashkojini faqet në një PDF.` });
+
+    const { storageKey, sha256 } = await this.storage.put('kerkesa', file.buffer);
+    const doc = await this.prisma.document.create({
+      data: {
+        type,
+        storageKey,
+        sha256,
+        mimeType,
+        sizeBytes: file.size,
+        originalName: file.originalname.slice(0, 180) || 'dokument',
+        citizenId,
+        requestId: id,
+      },
+    });
+    return this.docDto(doc);
+  }
+
+  async readDocument(citizenId: string, id: string, docId: string) {
+    const request = await this.load(citizenId, id);
+    const doc = request.documents.find((d) => d.id === docId);
+    if (!doc) throw new NotFoundException({ message: 'Dokumenti nuk u gjet' });
+    return { doc, data: await this.storage.get(doc.storageKey) };
+  }
+
+  async removeDocument(citizenId: string, id: string, docId: string): Promise<void> {
+    const request = await this.load(citizenId, id);
+    this.assertEditable(request);
+    const doc = request.documents.find((d) => d.id === docId);
+    if (!doc) throw new NotFoundException({ message: 'Dokumenti nuk u gjet' });
+    await this.prisma.document.delete({ where: { id: doc.id } });
+    await this.storage.remove(doc.storageKey);
+  }
+
+  /* ───────────── Dërgimi ───────────── */
+
+  async submit(citizenId: string, id: string): Promise<BiographicRequestDetail> {
+    const request = await this.load(citizenId, id);
+    this.assertEditable(request);
+    if (request.citizen.idStatus !== 'E_VERIFIKUAR')
+      throw new ForbiddenException({
+        message: 'Kërkesa mund të dërgohet pasi të verifikohet karta e identitetit. Drafti mbetet i ruajtur.',
+      });
+
+    const form = this.toForm(request);
+    const issues = biographicIssues(
+      form,
+      request.documents.map((d) => d.type as RequestDocType),
+    );
+    if (Object.keys(issues).length)
+      throw new BadRequestException({ message: 'Kërkesa nuk është e plotë. Kontrolloni fushat e shënuara.', fieldErrors: issues });
+
+    const priority = form.priority as Priority;
+    const amountLek = await this.fee(request.serviceType, priority);
+    const year = new Date().getFullYear();
+
+    await this.prisma.$transaction(async (tx) => {
+      const seq = await tx.codeSequence.upsert({
+        where: { prefix_year: { prefix: 'B', year } },
+        create: { prefix: 'B', year, last: 1 },
+        update: { last: { increment: 1 } },
+      });
+      const code = `B-${year}-${String(seq.last).padStart(6, '0')}`;
+      // Kalimi DRAFT → PRET_PAGESEN bëhet vetëm një herë, edhe nëse butoni shtypet dy herë
+      const moved = await tx.request.updateMany({
+        where: { id, status: 'DRAFT' },
+        data: { status: 'PRET_PAGESEN', code, submittedAt: new Date() },
+      });
+      if (moved.count !== 1) throw new ConflictException({ message: 'Kërkesa është dërguar tashmë' });
+      await tx.invoice.create({ data: { requestId: id, type: 'TARIFE', referenceCode: code, amountLek } });
+      await tx.statusHistory.create({
+        data: {
+          requestId: id,
+          fromStatus: 'DRAFT',
+          toStatus: 'PRET_PAGESEN',
+          changedByActor: 'QYTETAR',
+          messageToCitizen: `Kërkesa u dërgua. Paguani ${formatLek(amountLek)} me kodin ${code} dhe ngarkoni mandatin.`,
+        },
+      });
+      await tx.auditLog.create({
+        data: { actorType: 'QYTETAR', actorId: citizenId, action: 'REQUEST_SUBMITTED', entityType: 'Request', entityId: id },
+      });
+    });
+    return this.get(citizenId, id);
+  }
+
+  /* ───────────── Ndihmëse ───────────── */
+
+  /** Tarifa nga konfigurimi; nëse nuk ka, ajo e planit */
+  private async fee(serviceType: ServiceType, priority: Priority) {
+    const today = new Date();
+    const cfg = await this.prisma.feeConfig.findFirst({
+      where: { serviceType, priority, validFrom: { lte: today }, OR: [{ validTo: null }, { validTo: { gte: today } }] },
+      orderBy: { validFrom: 'desc' },
+    });
+    return cfg?.amountLek ?? FEES[serviceType][priority];
+  }
+
+  private async load(citizenId: string, id: string): Promise<RequestWithDetails> {
+    const request = await this.prisma.request.findFirst({ where: { id, citizenId }, include: DETAIL_INCLUDE });
+    if (!request) throw new NotFoundException({ message: 'Kërkesa nuk u gjet' });
+    return request;
+  }
+
+  private assertEditable(r: { status: string }) {
+    if (r.status !== 'DRAFT') throw new ConflictException({ message: 'Kërkesa është dërguar dhe nuk mund të ndryshohet më' });
+  }
+
+  private summary(r: Prisma.RequestGetPayload<object>): RequestSummary {
+    const subject =
+      r.relation === 'VETE_PERSONI'
+        ? `${r.applicantFirstName} ${r.applicantLastName}`
+        : `${r.subjectFirstName ?? ''} ${r.subjectLastName ?? ''}`;
+    return {
+      id: r.id,
+      code: r.code,
+      serviceType: r.serviceType,
+      status: r.status,
+      priority: r.priority,
+      subjectName: subject.trim(),
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+      submittedAt: r.submittedAt?.toISOString() ?? null,
+    };
+  }
+
+  private toForm(r: RequestWithDetails): BiographicForm {
+    const b = r.biographic;
+    const f = emptyBiographicForm();
+    return {
+      ...f,
+      priority: r.priority,
+      applicantRole: r.applicantRole,
+      applicantFirstName: r.applicantFirstName,
+      applicantFatherName: r.applicantFatherName,
+      applicantLastName: r.applicantLastName,
+      applicantPhone: r.applicantPhone ?? '',
+      applicantAddress: r.applicantAddress ?? '',
+      relation: r.relation === 'TRASHEGIMTAR_TJETER' || r.relation === 'INSTITUCION' ? null : r.relation,
+      subjectFirstName: r.subjectFirstName ?? '',
+      subjectFatherName: r.subjectFatherName ?? '',
+      subjectLastName: r.subjectLastName ?? '',
+      hasNameChange: r.hasNameChange,
+      acceptedRules: r.acceptedRules,
+      ...(b && {
+        county: (b.county ?? '') as BiographicForm['county'],
+        cityOrVillage: b.cityOrVillage ?? '',
+        personalDocs: jsonList(b.personalDocs),
+        personalDocsPeriod: b.personalDocsPeriod ?? '',
+        schoolLevels: jsonList(b.schoolLevels),
+        schoolMode: b.schoolMode,
+        schoolName: b.schoolName ?? '',
+        schoolBranch: b.schoolBranch ?? '',
+        schoolPeriod: b.schoolPeriod ?? '',
+        registryNumber: b.registryNumber ?? '',
+        studyRightGrant: b.studyRightGrant,
+        workPeriods: b.workPeriods.map((w) => ({ institution: w.institution, fromYear: w.fromYear, toYear: w.toYear })),
+        appointmentDismissal: b.appointmentDismissal,
+        appointmentExactDate: b.appointmentExactDate,
+        appointmentDate: isoDate(b.appointmentDate),
+        appointmentFromYear: b.appointmentFromYear,
+        appointmentToYear: b.appointmentToYear,
+        persecution: jsonList(b.persecution),
+        persecutionPeriod: b.persecutionPeriod ?? '',
+        veteran: jsonList(b.veteran),
+        notes: b.notes ?? '',
+      }),
+    };
+  }
+
+  private docDto(d: { id: string; type: string; originalName: string; mimeType: string; sizeBytes: number; createdAt: Date }) {
+    return {
+      id: d.id,
+      type: d.type as RequestDocType,
+      originalName: d.originalName,
+      mimeType: d.mimeType,
+      sizeBytes: d.sizeBytes,
+      createdAt: d.createdAt.toISOString(),
+    };
+  }
+
+  private detail(r: RequestWithDetails): BiographicRequestDetail {
+    const inv = r.invoices[0];
+    return {
+      ...this.summary(r),
+      form: this.toForm(r),
+      documents: r.documents.map((d) => this.docDto(d)),
+      invoice: inv
+        ? { referenceCode: inv.referenceCode, amountLek: inv.amountLek, status: inv.status, issuedAt: inv.issuedAt.toISOString() }
+        : null,
+      account: {
+        firstName: r.citizen.firstName,
+        fatherName: r.citizen.fatherName,
+        lastName: r.citizen.lastName,
+        phone: r.citizen.phone,
+        idVerified: r.citizen.idStatus === 'E_VERIFIKUAR',
+      },
+    };
+  }
+}
