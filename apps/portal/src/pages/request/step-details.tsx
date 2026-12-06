@@ -44,7 +44,7 @@ const hasData = (v: BiographicForm): Record<SectionKey, boolean> => ({
   notes: !!v.notes,
 });
 
-function YearInput({ reg, invalid, describedBy, id }: { reg: UseFormRegisterReturn; invalid?: boolean; describedBy?: string; id?: string }) {
+export function YearInput({ reg, invalid, describedBy, id }: { reg: UseFormRegisterReturn; invalid?: boolean; describedBy?: string; id?: string }) {
   return (
     <Input
       id={id}

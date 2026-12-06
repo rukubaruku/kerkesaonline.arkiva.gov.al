@@ -408,10 +408,10 @@ model PropertyDetails {
   requestId String  @id @db.Char(36)
   request   Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
-  county      String
-  cityQuarter String // Qyteti dhe/ose lagjja/fshati
+  county      String? // bosh vetëm te draftet
+  cityQuarter String? // Qyteti dhe/ose lagjja/fshati
 
-  period         PropertyPeriod
+  period         PropertyPeriod?
   periodFromYear Int? // vetëm PAS_1945, interval maksimal 5 vjet
   periodToYear   Int?
 
@@ -420,6 +420,7 @@ model PropertyDetails {
 
   // Kërkesë e mëparshme në AQSH
   hadPreviousRequest  Boolean              @default(false)
+  previousAnswered    Boolean              @default(false) // qytetari ka zgjedhur Po ose Jo
   previousProtNumber  String?
   previousDate        DateTime?            @db.Date
   previousIndications PreviousIndications?

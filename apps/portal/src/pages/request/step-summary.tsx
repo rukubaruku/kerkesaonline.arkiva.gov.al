@@ -2,8 +2,8 @@ import { AlertCircle, Clock } from 'lucide-react';
 import {
   FEES,
   REVIEW_WINDOW_WORK_DAYS,
-  biographicObjectRows,
-  biographicRelations,
+  objectRows,
+  relationLabel,
   deadlineText,
   formatLek,
   onlySchool,
@@ -46,7 +46,10 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
   const subject =
     v.relation === 'VETE_PERSONI' ? applicant : `${v.subjectFirstName} ${v.subjectFatherName} ${v.subjectLastName}`;
 
-  const objects = biographicObjectRows(v);
+  const service = detail.serviceType;
+  const property = service === 'PRONESORE';
+  const fees = FEES[service];
+  const objects = objectRows(service, v);
 
   return (
     <>
@@ -55,7 +58,7 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
           <div className="facts__row">
             <dt>Shërbimi</dt>
             <dd>
-              {v.priority === 'PERSHPEJTUAR' ? 'I përshpejtuar' : 'Normal'} · {v.priority && formatLek(FEES.BIOGRAFIKE[v.priority])}
+              {v.priority === 'PERSHPEJTUAR' ? 'I përshpejtuar' : 'Normal'} · {v.priority && formatLek(fees[v.priority])}
             </dd>
           </div>
         </dl>
@@ -71,14 +74,14 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
             {
               value: 'NORMAL',
               label: 'Normal',
-              desc: `Përgjigjja brenda ${deadlineText('BIOGRAFIKE', 'NORMAL')}`,
-              aside: formatLek(FEES.BIOGRAFIKE.NORMAL),
+              desc: `Përgjigjja brenda ${deadlineText(service, 'NORMAL')}`,
+              aside: formatLek(fees.NORMAL),
             },
             {
               value: 'PERSHPEJTUAR',
               label: 'I përshpejtuar',
-              desc: `Përgjigjja brenda ${deadlineText('BIOGRAFIKE', 'PERSHPEJTUAR', school)}${school ? ' për dokumentet shkollore' : ''}`,
-              aside: formatLek(FEES.BIOGRAFIKE.PERSHPEJTUAR),
+              desc: `Përgjigjja brenda ${deadlineText(service, 'PERSHPEJTUAR', school && !property)}${school && !property ? ' për dokumentet shkollore' : ''}`,
+              aside: formatLek(fees.PERSHPEJTUAR),
             },
           ]}
         />
@@ -86,7 +89,7 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
       <p className="note" style={{ marginTop: 12 }}>
         <Clock size={15} aria-hidden />
         Afati fillon kur konfirmohet pagesa. Nëse gjenden dokumente, fotokopjet paguhen më vete:{' '}
-        {formatLek(FEES.BIOGRAFIKE.copy)} për fletë.
+        {formatLek(fees.copy)} për fletë.
       </p>
 
       <h3 className="section-label">Kontrolloni kërkesën</h3>
@@ -97,13 +100,13 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
           rows={[
             ['Kërkuesi', applicant],
             ...(proxy ? ([['I autorizuari', `${a.firstName} ${a.lastName} (me prokurë)`]] as [string, string][]) : []),
-            ['Lidhja', biographicRelations.find((r) => r.value === v.relation)?.label ?? ''],
-            ['Personi', subject.replace(/\s+/g, ' ').trim()],
+            ['Lidhja', relationLabel(v.relation)],
+            [property ? 'Pronari' : 'Personi', subject.replace(/\s+/g, ' ').trim()],
             ['Ndryshime gjeneralitetesh', v.hasNameChange ? 'Po' : 'Jo'],
           ]}
         />
         <Block
-          title="Të dhënat që kërkoni"
+          title={property ? 'Prona dhe dokumentet' : 'Të dhënat që kërkoni'}
           onEdit={() => goTo(1)}
           rows={[['Vendi', [v.cityOrVillage, v.county].filter(Boolean).join(', ')], ...objects]}
         />
@@ -123,6 +126,18 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
         <li>Pas dërgimit, kërkesa merr një kod. Paguani tarifën në çdo bankë dhe shkruani kodin në përshkrimin e pagesës.</li>
         <li>Ngarkoni mandatin e pagesës në llogari. Afati i përgjigjes fillon kur punonjësi e konfirmon pagesën.</li>
         <li>Nëse mungon diçka, kërkesa ju kthehet për plotësim me shpjegim, pa humbur pagesën.</li>
+        {property && (
+          <>
+            <li>
+              Dokumentet e pronësisë u shërbehen trashëgimtarëve të pronës, përfaqësuesve të tyre ligjorë dhe institucioneve
+              shtetërore që kanë kompetenca vendimmarrëse për trashëgiminë e pronave (neni 64 i ligjit nr. 9154, „Për arkivat”).
+            </li>
+            <li>
+              Nuk lejohet të aplikojnë personat që janë në konflikt gjyqësor me trashëgimtarët e pronarëve. Në këtë rast të dhënat
+              merren nëpërmjet gjykatës ose institucionit përkatës. Nuk aplikohet për të dhëna pronësie për kufitarët.
+            </li>
+          </>
+        )}
         <li>Përgjigjja vjen me vulë elektronike në llogarinë tuaj. Brenda {REVIEW_WINDOW_WORK_DAYS} ditëve pune mund të kërkoni rishikim.</li>
       </ul>
       <label className="check" data-invalid={!!err('acceptedRules') || undefined} style={{ marginTop: 18 }}>

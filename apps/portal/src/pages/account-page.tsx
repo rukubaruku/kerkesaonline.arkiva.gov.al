@@ -19,7 +19,7 @@ import { StatusBadge, formatDate } from "./request/request-page";
 export function AccountPage() {
   const { data: me, isLoading } = useMe();
   const navigate = useNavigate();
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState<"BIOGRAFIKE" | "PRONESORE" | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const requests = useQuery({
     queryKey: ["requests"],
@@ -38,11 +38,11 @@ export function AccountPage() {
 
   const verified = me.idStatus === "E_VERIFIKUAR";
 
-  const start = async () => {
+  const start = async (service: "BIOGRAFIKE" | "PRONESORE") => {
     setStartError(null);
-    setStarting(true);
+    setStarting(service);
     try {
-      const created = await api.createRequest("BIOGRAFIKE");
+      const created = await api.createRequest(service);
       queryClient.setQueryData(["request", created.id], created);
       queryClient.invalidateQueries({ queryKey: ["requests"] });
       navigate(`/kerkesa/${created.id}`);
@@ -52,7 +52,7 @@ export function AccountPage() {
           ? e.message
           : "Ndodhi një gabim. Provoni përsëri.",
       );
-      setStarting(false);
+      setStarting(null);
     }
   };
 
@@ -131,7 +131,12 @@ export function AccountPage() {
                     <br />
                     4.000 lekë · i përshpejtuar <span>deri në 3 ditë pune</span>
                   </p>
-                  <Button size="sm" onClick={start} loading={starting}>
+                  <Button
+                    size="sm"
+                    onClick={() => start("BIOGRAFIKE")}
+                    loading={starting === "BIOGRAFIKE"}
+                    disabled={!!starting}
+                  >
                     Fillo kërkesën <ArrowRight size={15} aria-hidden />
                   </Button>
                 </article>
@@ -148,9 +153,14 @@ export function AccountPage() {
                     10.000 lekë · i përshpejtuar{" "}
                     <span>deri në 5 ditë pune</span>
                   </p>
-                  <button className="btn btn--secondary btn--sm" disabled>
-                    Së shpejti
-                  </button>
+                  <Button
+                    size="sm"
+                    onClick={() => start("PRONESORE")}
+                    loading={starting === "PRONESORE"}
+                    disabled={!!starting}
+                  >
+                    Fillo kërkesën <ArrowRight size={15} aria-hidden />
+                  </Button>
                 </article>
               </div>
             </div>

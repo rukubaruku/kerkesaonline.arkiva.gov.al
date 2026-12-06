@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, CheckCircle2, ExternalLink, FileDown, FileText, IdCard, Undo2, XCircle, Zap } from 'lucide-react';
 import {
-  biographicObjectRows,
-  biographicRelations,
+  objectRows,
+  relationLabel,
   formatLek,
   invoiceStatusLabels,
   requestDocLabels,
@@ -301,6 +301,7 @@ export function StaffRequestPage() {
   const inv = d.invoice;
   const canAct = !!me?.roles.some((r) => r === 'ADMIN' || r === 'PRANUES');
   const self = f.relation === 'VETE_PERSONI';
+  const property = d.serviceType === 'PRONESORE';
   const late = d.deadlineAt && new Date(d.deadlineAt) < new Date() && d.status !== 'PERFUNDUAR' && d.status !== 'REFUZUAR';
   const slip = inv?.slip;
   const idDocs = [
@@ -315,7 +316,7 @@ export function StaffRequestPage() {
       </Link>
       <div className="staff-page__head">
         <div>
-          <p className="eyebrow">Kërkesë për të dhëna biografike</p>
+          <p className="eyebrow">Kërkesë për të dhëna {d.serviceType === 'PRONESORE' ? 'pronësore' : 'biografike'}</p>
           <h1 className="page__title page__title--code">
             <span className="mono">{d.code}</span> <StatusBadge status={d.status} />
             {d.priority === 'PERSHPEJTUAR' && (
@@ -334,7 +335,7 @@ export function StaffRequestPage() {
             )}
           </p>
         </div>
-        {d.paymentConfirmedAt && d.serviceType === 'BIOGRAFIKE' && (
+        {d.paymentConfirmedAt && (
           <a href={staffApi.dossierUrl(d.id)} target="_blank" rel="noreferrer" className="btn btn--secondary">
             <FileDown size={16} aria-hidden /> Dosja e kërkesës (PDF)
           </a>
@@ -384,7 +385,7 @@ export function StaffRequestPage() {
                 )}
               </div>
 
-              <h2 className="section-label">Kërkuesi dhe personi</h2>
+              <h2 className="section-label">{property ? 'Kërkuesi dhe pronari' : 'Kërkuesi dhe personi'}</h2>
               <Facts
                 rows={[
                   [
@@ -393,15 +394,15 @@ export function StaffRequestPage() {
                   ],
                   ['Telefoni', f.applicantPhone],
                   ['Adresa', f.applicantAddress],
-                  ['Lidhja', biographicRelations.find((r) => r.value === f.relation)?.label ?? ''],
-                  ...(!self ? ([['Personi', `${f.subjectFirstName} ${f.subjectFatherName} ${f.subjectLastName}`]] as [string, string][]) : []),
+                  ['Lidhja', relationLabel(f.relation)],
+                  ...(!self ? ([[property ? 'Pronari' : 'Personi', `${f.subjectFirstName} ${f.subjectFatherName} ${f.subjectLastName}`]] as [string, string][]) : []),
                   ...(f.hasNameChange ? ([['Ndryshim emri', 'Po']] as [string, string][]) : []),
                   ['Vendi', [f.cityOrVillage, f.county].filter(Boolean).join(', ')],
                 ]}
               />
 
-              <h2 className="section-label">Të dhënat që kërkohen</h2>
-              <Facts rows={biographicObjectRows(f, true)} />
+              <h2 className="section-label">{property ? 'Prona dhe dokumentet që kërkohen' : 'Të dhënat që kërkohen'}</h2>
+              <Facts rows={objectRows(d.serviceType, f, true)} />
 
               <h2 className="section-label">Dokumentet</h2>
               {d.documents.length ? (

@@ -2,7 +2,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, CheckCircle2, Paperclip } from 'lucide-react';
 import {
-  biographicRelations,
+  relationLabel,
   formatLek,
   invoiceStatusLabels,
   requestDocLabels,
@@ -40,12 +40,12 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
         <ArrowLeft size={16} aria-hidden /> Llogaria ime
       </Link>
       <div className="page__head">
-        <p className="eyebrow">Kërkesë për të dhëna biografike</p>
+        <p className="eyebrow">Kërkesë për të dhëna {d.serviceType === 'PRONESORE' ? 'pronësore' : 'biografike'}</p>
         <h1 className="page__title page__title--code">
           {d.code} <StatusBadge status={d.status} />
         </h1>
         <p className="page__lead">
-          Për {subject}. Dërguar më {d.submittedAt && formatDate(d.submittedAt)}.
+          {d.serviceType === 'PRONESORE' ? 'Pronari' : 'Për'} {subject}. Dërguar më {d.submittedAt && formatDate(d.submittedAt)}.
         </p>
       </div>
 
@@ -94,7 +94,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
               </div>
               <div className="facts__row">
                 <dt>Lidhja</dt>
-                <dd>{biographicRelations.find((r) => r.value === f.relation)?.label}</dd>
+                <dd>{relationLabel(f.relation)}</dd>
               </div>
               <div className="facts__row">
                 <dt>Vendi</dt>
