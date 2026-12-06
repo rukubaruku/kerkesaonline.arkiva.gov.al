@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Menaxhimi i punonjësve të panelit. Shembuj:
-#   sudo /opt/kerkesaonline/deploy/staff.sh shto emri@arkiva.gov.al Emri Mbiemri ADMIN
-#   sudo /opt/kerkesaonline/deploy/staff.sh fjalekalim emri@arkiva.gov.al
+# Vetëm për emergjenca; punonjësit menaxhohen nga paneli (Punonjësit). Shembuj:
+#   sudo /opt/kerkesaonline/deploy/staff.sh superadmin emri@arkiva.gov.al Emri Mbiemri
+#   sudo /opt/kerkesaonline/deploy/staff.sh rikuperim emri@arkiva.gov.al
 #   sudo /opt/kerkesaonline/deploy/staff.sh lista
 set -euo pipefail
 ENV_FILE=/etc/kerkesaonline/api.env

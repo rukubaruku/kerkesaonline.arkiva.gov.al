@@ -281,6 +281,10 @@ model Staff {
   lastName     String
   roles        Json // StaffRole[]
   active       Boolean     @default(true)
+  // Fjalëkalimi i përkohshëm nga superadmini: ndryshohet në hyrjen e parë
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime?
+  createdById        String?   @db.Char(36)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
