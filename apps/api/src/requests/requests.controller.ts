@@ -20,7 +20,8 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import { z } from 'zod';
-import { REQUEST_DOC_MAX_BYTES, REQUEST_DOC_TYPE_KEYS, biographicFormSchema, type BiographicForm } from '@arkiva/shared';
+import { REQUEST_DOC_MAX_BYTES, REQUEST_DOC_TYPE_KEYS, biographicFormSchema, type BiographicForm, type CitizenNotificationItem } from '@arkiva/shared';
+import { PrismaService } from '../prisma/prisma.service';
 import { CitizenGuard, CitizenId, ZodPipe } from '../common/http';
 import { RequestsService } from './requests.service';
 
@@ -31,7 +32,10 @@ const uuid = new ParseUUIDPipe({ version: '4', exceptionFactory: () => new NotFo
 @Controller('requests')
 @UseGuards(CitizenGuard)
 export class RequestsController {
-  constructor(private readonly service: RequestsService) {}
+  constructor(
+    private readonly service: RequestsService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Get()
   list(@CitizenId() citizenId: string) {
@@ -45,8 +49,11 @@ export class RequestsController {
   }
 
   @Get(':id')
-  get(@CitizenId() citizenId: string, @Param('id', uuid) id: string) {
-    return this.service.get(citizenId, id);
+  async get(@CitizenId() citizenId: string, @Param('id', uuid) id: string) {
+    const detail = await this.service.get(citizenId, id);
+    // Qytetari e hapi kërkesën: njoftimet e saj quhen të lexuara
+    await this.prisma.citizenNotification.updateMany({ where: { citizenId, requestId: id, readAt: null }, data: { readAt: new Date() } });
+    return detail;
   }
 
   /** Ruajtja automatike e draftit */
@@ -132,5 +139,42 @@ export class RequestsController {
   }
 }
 
-@Module({ controllers: [RequestsController], providers: [RequestsService] })
+/** Njoftimet në llogarinë e qytetarit */
+@Controller('notifications')
+@UseGuards(CitizenGuard)
+export class CitizenNotificationsController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get()
+  async list(@CitizenId() citizenId: string): Promise<CitizenNotificationItem[]> {
+    const rows = await this.prisma.citizenNotification.findMany({
+      where: { citizenId },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+      include: { request: { select: { code: true } } },
+    });
+    return rows.map((n) => ({
+      id: n.id,
+      text: n.text,
+      requestId: n.requestId,
+      requestCode: n.request?.code ?? null,
+      readAt: n.readAt?.toISOString() ?? null,
+      createdAt: n.createdAt.toISOString(),
+    }));
+  }
+
+  @Post('read-all')
+  @HttpCode(204)
+  async readAll(@CitizenId() citizenId: string) {
+    await this.prisma.citizenNotification.updateMany({ where: { citizenId, readAt: null }, data: { readAt: new Date() } });
+  }
+
+  @Post(':id/read')
+  @HttpCode(204)
+  async read(@CitizenId() citizenId: string, @Param('id', uuid) id: string) {
+    await this.prisma.citizenNotification.updateMany({ where: { id, citizenId, readAt: null }, data: { readAt: new Date() } });
+  }
+}
+
+@Module({ controllers: [RequestsController, CitizenNotificationsController], providers: [RequestsService] })
 export class RequestsModule {}

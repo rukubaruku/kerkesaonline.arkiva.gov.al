@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlertCircle, Paperclip, Search, Undo2, Zap } from 'lucide-react';
-import { defaultQueueTab, queueTabsFor, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
+import { AlertCircle, Paperclip, Search, Undo2, UserPlus, Zap } from 'lucide-react';
+import { can, defaultQueueTab, queueTabLabel, queueTabsFor, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
 import { Alert } from '../../components/form';
 import { StatusBadge } from '../request/request-page';
 import { formatDate } from '../request/format';
@@ -10,10 +10,10 @@ import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
 
 /** Teksti kur menuja është bosh */
 const EMPTY: Record<QueueTab, string> = {
+  'te-gjitha': 'Nuk ka ende kërkesa.',
   'te-reja': 'Nuk ka kërkesa të reja.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
-  pranuara: 'Nuk ka kërkesa të pranuara pa punonjës.',
   'te-miat': 'Nuk keni kërkesa në punë. Kur përgjegjësi t’ju caktojë një kërkesë, do të merrni njoftim.',
   shqyrtim: 'Nuk ka kërkesa në shqyrtim.',
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
@@ -85,7 +85,7 @@ export function QueuePage() {
       <div className="tabs" role="tablist" aria-label="Statusi">
         {tabs.map((t) => (
           <button key={t.key} role="tab" aria-selected={!q && tab === t.key} className="tab" onClick={() => select(t.key)}>
-            {t.label}
+            {queueTabLabel(t, roles)}
             {switching && tab === t.key ? <span className="spinner spinner--xs" aria-hidden /> : <span className="tab__count">{counts[t.key] ?? 0}</span>}
           </button>
         ))}
@@ -148,7 +148,16 @@ export function QueuePage() {
                       </span>
                     )}
                   </td>
-                  <td className="hide-md muted">{r.assignee ?? '—'}</td>
+                  <td className="hide-md muted">
+                    {r.assignee ??
+                      (r.status === 'PRANUAR' && can(roles, 'head') ? (
+                        <Link to={`/staf/kerkesa/${r.id}?cakto=1`} className="assign-link">
+                          <UserPlus size={14} aria-hidden /> Cakto punonjësin
+                        </Link>
+                      ) : (
+                        '—'
+                      ))}
+                  </td>
                   <td className="hide-md muted">{r.submittedAt && formatDate(r.submittedAt)}</td>
                   <td>
                     <Deadline row={r} />

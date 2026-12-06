@@ -103,14 +103,14 @@ export class StaffRequestsService {
   private tabWhere(staff: Staff, tab: QueueTab): Prisma.RequestWhereInput {
     const own = seesOnlyOwn(staffRoles(staff));
     switch (tab) {
+      case 'te-gjitha':
+        return { status: { not: 'DRAFT' } };
       case 'te-reja':
         return { status: { in: ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PRANUAR'] }, assignedToId: null };
       case 'verifikim':
         return { status: 'NE_VERIFIKIM' };
       case 'pret-pagesen':
         return { status: 'PRET_PAGESEN' };
-      case 'pranuara':
-        return { status: 'PRANUAR' };
       case 'te-miat':
         return { assignedToId: staff.id, status: { in: WORKING_STATUSES } };
       case 'shqyrtim':
@@ -772,7 +772,11 @@ export class StaffRequestsService {
     });
   }
 
+  /** Qytetari njoftohet me email dhe në llogari (teksti: dy paragrafët e parë të email-it) */
   private notify(r: Detail, subject: string, paragraphs: string[]) {
+    this.prisma.citizenNotification
+      .create({ data: { citizenId: r.citizenId, requestId: r.id, text: paragraphs.slice(0, 2).join(' ') || subject } })
+      .catch(() => undefined);
     this.mail.notify(r.citizen.email, r.citizen.firstName, subject, paragraphs, {
       url: `${env.PORTAL_URL}/kerkesa/${r.id}`,
       label: 'Hapni kërkesën',

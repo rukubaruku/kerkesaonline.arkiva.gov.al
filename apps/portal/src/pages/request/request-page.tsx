@@ -1,4 +1,6 @@
 import { Loader } from '../../components/loading';
+import { useEffect } from 'react';
+import { refreshNotifications } from '../../components/citizen-bell';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, Download, FileText, Paperclip, Stamp } from 'lucide-react';
@@ -184,6 +186,12 @@ export function RequestPage() {
   const { id = '' } = useParams();
   const { data: me, isLoading: meLoading } = useMe();
   const q = useQuery({ queryKey: ['request', id], queryFn: () => api.getRequest(id), enabled: !!me, staleTime: 0 });
+  // Hapja e kërkesës i shënon njoftimet e saj si të lexuara: numri te zilja përditësohet
+  const loaded = !!q.data;
+  const unread = me?.unreadNotifications ?? 0;
+  useEffect(() => {
+    if (loaded && unread > 0) refreshNotifications();
+  }, [loaded, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (meLoading) return <Loader />;
   if (!me) return <Navigate to="/hyrje" replace />;

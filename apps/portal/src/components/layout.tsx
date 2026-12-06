@@ -5,6 +5,7 @@ import { api, setMe, useMe } from '../lib/api';
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config';
 import { Logo, ThemeToggle } from './brand';
 import { PrivacyDialog } from './privacy-dialog';
+import { CitizenBell } from './citizen-bell';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { data: me } = useMe();
@@ -33,6 +34,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <ThemeToggle />
             {me && (
               <>
+                {me.emailVerified && <CitizenBell unread={me.unreadNotifications} />}
                 <span className="header-user hide-sm">
                   {me.firstName} {me.lastName}
                 </span>
@@ -64,7 +66,9 @@ export function Layout({ children }: { children: ReactNode }) {
             <p>
               <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
             </p>
-            <p>{SUPPORT_PHONE}</p>
+            <p>
+              <a href={`tel:${SUPPORT_PHONE.replace(/\s/g, '')}`}>{SUPPORT_PHONE}</a>
+            </p>
           </div>
           <div>
             <h2>Informacion</h2>

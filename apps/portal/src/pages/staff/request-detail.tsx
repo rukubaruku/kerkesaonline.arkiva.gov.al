@@ -1,6 +1,6 @@
 import { Loader } from '../../components/loading';
 import { useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -256,7 +256,15 @@ const updateDetail = (d: StaffRequestDetail) => {
 };
 
 function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [params] = useSearchParams();
+  // Nga lidhja „Cakto punonjësin” te lista: forma e caktimit hapet menjëherë
+  const [mode, setMode] = useState<Mode | null>(() =>
+    params.get('cakto') === '1' &&
+    (me.roles.includes('ADMIN') || me.roles.includes('PERGJEGJES')) &&
+    (detail.status === 'PRANUAR' || detail.status === 'NE_SHQYRTIM')
+      ? 'assign'
+      : null,
+  );
   const [done, setDone] = useState<string | null>(null);
   const s = detail.status;
   const inv = detail.invoice;

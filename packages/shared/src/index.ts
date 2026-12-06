@@ -149,8 +149,20 @@ export interface MeResponse {
   idStatus: IdStatus;
   /** A kërkohet verifikimi i kartës së identitetit (mund të çaktivizohet nga konfigurimi) */
   idCheckRequired: boolean;
+  /** Njoftimet e palexuara në llogari */
+  unreadNotifications: number;
   /** Kur mund të kërkohet një kod i ri (vetëm kur email-i nuk është konfirmuar) */
   codeResendAvailableAt: string | null;
+}
+
+/** Njoftim në llogarinë e qytetarit (p.sh. përgjigjja është gati) */
+export interface CitizenNotificationItem {
+  id: string;
+  text: string;
+  requestId: string | null;
+  requestCode: string | null;
+  readAt: string | null;
+  createdAt: string;
 }
 
 export interface PublicConfig {

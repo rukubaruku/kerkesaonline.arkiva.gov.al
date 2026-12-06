@@ -1242,3 +1242,201 @@ a,
     bottom: 16px;
   }
 }
+
+
+/* ───────────── Zilja e njoftimeve (paneli i stafit dhe llogaria e qytetarit) ───────────── */
+
+.bell {
+  position: relative;
+}
+
+.bell__btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--head-muted);
+  cursor: pointer;
+}
+
+.bell__btn:hover,
+.bell__btn[aria-expanded='true'] {
+  background: var(--head-hover);
+  color: var(--head-ink);
+}
+
+.bell__count {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--mark);
+  color: var(--mark-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+}
+
+.bell__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: min(380px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  z-index: 20;
+}
+
+.bell__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.bell__head .linklike {
+  font-size: 13px;
+}
+
+.bell__empty {
+  margin: 0;
+  padding: 18px 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.bell__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bell__list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.bell__item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 11px 14px 11px 24px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+  position: relative;
+}
+
+.bell__item:hover {
+  background: var(--surface-sunken);
+}
+
+.bell__item[data-unread] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.bell__item[data-unread]::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 17px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+
+.bell__item small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+/* Te faqet e qytetarit zilja është në kokën e çelët */
+.site-header .bell__btn {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.site-header .bell__btn:hover,
+.site-header .bell__btn[aria-expanded='true'] {
+  background: var(--surface);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.bell__count {
+  animation: toast-in 0.3s var(--ease);
+}
+
+.bell__panel {
+  animation: enter 0.2s var(--ease);
+}
+
+/* Njoftimet në faqen e llogarisë */
+.inbox {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--ok-line);
+  border-left: 3px solid var(--brand);
+  border-radius: var(--radius-sm);
+  background: var(--ok-soft);
+  color: var(--ink);
+  animation: rise-in 0.35s var(--ease);
+}
+
+.inbox__item > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--brand);
+}
+
+.inbox__text {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  font-size: 14.5px;
+}
+
+.inbox__text small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.inbox__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

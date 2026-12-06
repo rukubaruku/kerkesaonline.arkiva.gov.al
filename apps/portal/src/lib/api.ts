@@ -3,6 +3,7 @@ import type {
   BiographicForm,
   BiographicRequestDetail,
   IdVerificationResponse,
+  CitizenNotificationItem,
   MeResponse,
   PublicConfig,
   RequestDocType,
@@ -50,6 +51,9 @@ export const json = (method: string, data?: unknown): RequestInit => ({
 export const api = {
   me: () => request<MeResponse>('/auth/me'),
   config: () => request<PublicConfig>('/config'),
+  notifications: () => request<CitizenNotificationItem[]>('/notifications'),
+  readNotification: (id: string) => request<void>(`/notifications/${id}/read`, json('POST')),
+  readAllNotifications: () => request<void>('/notifications/read-all', json('POST')),
   register: (data: unknown) => request<MeResponse>('/auth/register', json('POST', data)),
   verifyEmail: (code: string) => request<MeResponse>('/auth/verify-email', json('POST', { code })),
   resendCode: () => request<MeResponse>('/auth/resend-code', json('POST')),
@@ -122,6 +126,9 @@ export function useMe() {
         throw e;
       }
     },
+    // Njoftimet e reja (p.sh. përgjigjja është gati) shfaqen pa rifreskuar faqen
+    refetchInterval: (q) => (q.state.data ? 45_000 : false),
+    refetchOnWindowFocus: true,
   });
 }
 

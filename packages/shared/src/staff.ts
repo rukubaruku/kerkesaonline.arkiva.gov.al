@@ -163,10 +163,10 @@ export interface StaffAssignee {
 /* ───────────── Radhët e kërkesave ───────────── */
 
 export type QueueTab =
+  | 'te-gjitha'
   | 'te-reja'
   | 'verifikim'
   | 'pret-pagesen'
-  | 'pranuara'
   | 'te-miat'
   | 'shqyrtim'
   | 'plotesim'
@@ -175,12 +175,12 @@ export type QueueTab =
 
 /** Menutë e faqes së kërkesave; superadmini i sheh të gjitha përveç "Të miat" */
 export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] = [
+  { key: 'te-gjitha', label: 'Të gjitha', roles: ['PERGJEGJES'] },
   { key: 'te-reja', label: 'Të reja', roles: ['INFORMACION', 'PERGJEGJES'] },
-  { key: 'verifikim', label: 'Verifikim pagese', roles: ['INFORMACION', 'PERGJEGJES'] },
+  { key: 'verifikim', label: 'Mandat i ngarkuar', roles: ['INFORMACION', 'PERGJEGJES'] },
   { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['PERGJEGJES'] },
-  { key: 'pranuara', label: 'Të pranuara', roles: ['PERGJEGJES'] },
   { key: 'te-miat', label: 'Të miat', roles: ['SEKTORI'] },
-  { key: 'shqyrtim', label: 'Për shqyrtim', roles: ['PERGJEGJES'] },
+  { key: 'shqyrtim', label: 'Në shqyrtim', roles: ['PERGJEGJES'] },
   { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['SEKTORI', 'PERGJEGJES'] },
   { key: 'perfunduar', label: 'Përfunduar', roles: ['SEKTORI', 'PERGJEGJES'] },
   { key: 'refuzuar', label: 'Refuzuar', roles: ['SEKTORI', 'PERGJEGJES'] },
@@ -189,10 +189,13 @@ export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] 
 export const queueTabsFor = (roles: StaffRole[]) =>
   QUEUE_TABS.filter((t) => (t.key === 'te-miat' ? roles.includes('SEKTORI') : roles.includes('ADMIN') || t.roles.some((r) => roles.includes(r))));
 
+/** Informacioni e sheh mandatin si punë për verifikim; të tjerët si gjendje të kërkesës */
+export const queueTabLabel = (t: { key: QueueTab; label: string }, roles: StaffRole[]) =>
+  t.key === 'verifikim' && roles.includes('INFORMACION') ? 'Verifikim pagese' : t.label;
+
 /** Menuja që hapet e para, sipas rolit */
 export function defaultQueueTab(roles: StaffRole[]): QueueTab {
-  if (roles.includes('ADMIN')) return 'te-reja';
-  if (roles.includes('PERGJEGJES')) return 'shqyrtim';
+  if (roles.includes('ADMIN') || roles.includes('PERGJEGJES')) return 'te-gjitha';
   if (roles.includes('INFORMACION')) return 'verifikim';
   return 'te-miat';
 }

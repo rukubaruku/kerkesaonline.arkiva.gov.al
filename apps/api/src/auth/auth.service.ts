@@ -119,6 +119,7 @@ export class AuthService {
       phone: c.phone,
       idStatus: c.idStatus,
       idCheckRequired: env.CITIZEN_ID_CHECK === 'on',
+      unreadNotifications: await this.prisma.citizenNotification.count({ where: { citizenId: c.id, readAt: null } }),
       codeResendAvailableAt: resendAt ? resendAt.toISOString() : null,
     };
   }

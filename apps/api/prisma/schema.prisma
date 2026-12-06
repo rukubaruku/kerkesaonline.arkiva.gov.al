@@ -213,6 +213,7 @@ model Citizen {
   requests        Request[]
   documents       Document[]
   notifications   Notification[]
+  inbox           CitizenNotification[]
 }
 
 model EmailCode {
@@ -263,7 +264,7 @@ model IdVerification {
   reviewedBy   Staff?    @relation(fields: [reviewedById], references: [id])
   reviewedAt   DateTime?
   approved     Boolean?
-  reviewNote   String? @db.Text
+  reviewNote   String?   @db.Text
 
   createdAt DateTime @default(now())
 
@@ -274,26 +275,26 @@ model IdVerification {
 // ─────────────────────────────── Punonjësit ───────────────────────────────
 
 model Staff {
-  id           String      @id @default(uuid()) @db.Char(36)
-  email        String      @unique
-  passwordHash String
-  totpSecret   String? // i enkriptuar
-  firstName    String
-  lastName     String
-  roles        Json // StaffRole[]
-  active       Boolean     @default(true)
+  id                 String    @id @default(uuid()) @db.Char(36)
+  email              String    @unique
+  passwordHash       String
+  totpSecret         String? // i enkriptuar
+  firstName          String
+  lastName           String
+  roles              Json // StaffRole[]
+  active             Boolean   @default(true)
   // Fjalëkalimi i përkohshëm nga superadmini: ndryshohet në hyrjen e parë
   mustChangePassword Boolean   @default(false)
   lastLoginAt        DateTime?
   createdById        String?   @db.Char(36)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   idReviews         IdVerification[]
-  assignedRequests  Request[]        @relation("AssignedSearcher")
+  assignedRequests  Request[]           @relation("AssignedSearcher")
   confirmedInvoices Invoice[]
-  preparedResponses Response[]       @relation("ResponsePreparer")
-  approvedResponses Response[]       @relation("ResponseApprover")
+  preparedResponses Response[]          @relation("ResponsePreparer")
+  approvedResponses Response[]          @relation("ResponseApprover")
   statusChanges     StatusHistory[]
   notes             RequestNote[]
   uploadedDocuments Document[]
@@ -334,8 +335,8 @@ model Request {
   deadlineAt         DateTime?
   completedAt        DateTime?
   reviewRequestedAt  DateTime?
-  reviewReason       String? @db.Text
-  rejectionReason    String? @db.Text
+  reviewReason       String?   @db.Text
+  rejectionReason    String?   @db.Text
 
   // Punonjësi i sektorit që e ka marrë në shqyrtim
   assignedToId String? @map("assignedSearcherId") @db.Char(36)
@@ -346,15 +347,16 @@ model Request {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  biographic    BiographicDetails?
-  property      PropertyDetails?
-  documents     Document[]
-  invoices      Invoice[]
-  responses     Response[]
-  statusHistory StatusHistory[]
-  notes         RequestNote[]
-  notifications Notification[]
-  staffNotifications StaffNotification[]
+  biographic           BiographicDetails?
+  property             PropertyDetails?
+  documents            Document[]
+  invoices             Invoice[]
+  responses            Response[]
+  statusHistory        StatusHistory[]
+  notes                RequestNote[]
+  notifications        Notification[]
+  staffNotifications   StaffNotification[]
+  citizenNotifications CitizenNotification[]
 
   @@index([status, deadlineAt])
   @@index([citizenId])
@@ -380,7 +382,7 @@ model BiographicDetails {
   schoolBranch    String?
   schoolPeriod    String?
   registryNumber  String? // Amza Nr.
-  studyRightGrant Boolean       @default(false)
+  studyRightGrant Boolean     @default(false)
 
   // 3. Emërim / Largim / Pushim (maksimum 5 vjet kur data nuk dihet)
   appointmentDismissal Boolean   @default(false)
@@ -474,10 +476,10 @@ model Document {
   deleteAfter DateTime? // sipas afatit të ruajtjes
   deletedAt   DateTime?
 
-  idFrontOf        IdVerification? @relation("IdFront")
-  idBackOf         IdVerification? @relation("IdBack")
-  paymentSlipOf    Invoice?        @relation("PaymentSlip")
-  invoicePdfOf     Invoice?        @relation("InvoicePdf")
+  idFrontOf     IdVerification? @relation("IdFront")
+  idBackOf      IdVerification? @relation("IdBack")
+  paymentSlipOf Invoice?        @relation("PaymentSlip")
+  invoicePdfOf  Invoice?        @relation("InvoicePdf")
 
   // Skedarët e përgjigjes: shkresa përcjellëse dhe materialet
   responseId String?   @db.Char(36)
@@ -516,7 +518,7 @@ model Invoice {
   confirmedById     String?   @db.Char(36)
   confirmedBy       Staff?    @relation(fields: [confirmedById], references: [id])
   confirmedAt       DateTime?
-  rejectionNote     String? @db.Text
+  rejectionNote     String?   @db.Text
 
   // Kontrolli periodik me ekstraktin bankar
   reconciledAt DateTime?
@@ -560,8 +562,8 @@ model StatusHistory {
   request          Request        @relation(fields: [requestId], references: [id], onDelete: Cascade)
   fromStatus       RequestStatus?
   toStatus         RequestStatus
-  messageToCitizen String? @db.Text // p.sh. çfarë mungon kur kthehet për plotësim
-  internalNote     String? @db.Text // vetëm për punonjësit, p.sh. arsyeja e kthimit nga përgjegjësi
+  messageToCitizen String?        @db.Text // p.sh. çfarë mungon kur kthehet për plotësim
+  internalNote     String?        @db.Text // vetëm për punonjësit, p.sh. arsyeja e kthimit nga përgjegjësi
   changedById      String?        @db.Char(36)
   changedBy        Staff?         @relation(fields: [changedById], references: [id])
   changedByActor   ActorType
@@ -576,7 +578,7 @@ model RequestNote {
   request   Request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
   staffId   String   @db.Char(36)
   staff     Staff    @relation(fields: [staffId], references: [id])
-  text      String @db.Text
+  text      String   @db.Text
   createdAt DateTime @default(now())
 }
 
@@ -592,10 +594,24 @@ model Notification {
   status    NotificationStatus  @default(NE_PRITJE)
   attempts  Int                 @default(0)
   sentAt    DateTime?
-  error     String? @db.Text
+  error     String?             @db.Text
   createdAt DateTime            @default(now())
 
   @@index([status])
+}
+
+// Njoftimet në llogarinë e qytetarit (krahas email-it)
+model CitizenNotification {
+  id        String    @id @default(uuid()) @db.Char(36)
+  citizenId String    @db.Char(36)
+  citizen   Citizen   @relation(fields: [citizenId], references: [id])
+  requestId String?   @db.Char(36)
+  request   Request?  @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  text      String    @db.Text
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([citizenId, readAt])
 }
 
 // Njoftimet në panelin e punonjësit
