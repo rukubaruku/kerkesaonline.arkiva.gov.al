@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma, type Priority, type ServiceType } from '@prisma/client';
 import {
   FEES,
@@ -13,13 +13,15 @@ import {
   type RequestDocType,
   type RequestSummary,
 } from '@arkiva/shared';
+import { env } from '../common/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { invoiceAccounts, renderInvoice } from './invoice-pdf';
 
 const DETAIL_INCLUDE = {
   biographic: { include: { workPeriods: { orderBy: { sortOrder: 'asc' } } } },
-  documents: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } },
-  invoices: { where: { type: 'TARIFE' }, orderBy: { issuedAt: 'desc' }, take: 1 },
+  documents: { where: { deletedAt: null, type: { not: 'MANDAT_PAGESE' } }, orderBy: { createdAt: 'asc' } },
+  invoices: { where: { type: 'TARIFE' }, orderBy: { issuedAt: 'desc' }, take: 1, include: { paymentSlip: true } },
   citizen: true,
 } satisfies Prisma.RequestInclude;
 
@@ -34,6 +36,16 @@ function sniffMime(buf: Buffer): string | null {
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
   if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
   return null;
+}
+
+/** Kontrolli i skedarit të ngarkuar: madhësia dhe lloji sipas bajteve të para */
+function checkUpload(file?: Express.Multer.File): { mimeType: string; file: Express.Multer.File } {
+  if (!file) throw new BadRequestException({ message: 'Zgjidhni një skedar' });
+  if (file.size > REQUEST_DOC_MAX_BYTES)
+    throw new BadRequestException({ message: `Skedari është më i madh se ${REQUEST_DOC_MAX_BYTES / 1024 / 1024} MB` });
+  const mimeType = sniffMime(file.buffer);
+  if (!mimeType) throw new BadRequestException({ message: 'Pranohen vetëm skedarë PDF, JPG ose PNG' });
+  return { mimeType, file };
 }
 
 const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
@@ -173,25 +185,21 @@ export class RequestsService {
   async addDocument(citizenId: string, id: string, type: RequestDocType, file?: Express.Multer.File) {
     const request = await this.load(citizenId, id);
     this.assertEditable(request);
-    if (!file) throw new BadRequestException({ message: 'Zgjidhni një skedar' });
-    if (file.size > REQUEST_DOC_MAX_BYTES)
-      throw new BadRequestException({ message: `Skedari është më i madh se ${REQUEST_DOC_MAX_BYTES / 1024 / 1024} MB` });
-    const mimeType = sniffMime(file.buffer);
-    if (!mimeType) throw new BadRequestException({ message: 'Pranohen vetëm skedarë PDF, JPG ose PNG' });
+    const { mimeType, file: f } = checkUpload(file);
     if (request.documents.length >= REQUEST_DOCS_MAX)
       throw new BadRequestException({ message: `Një kërkesë mund të ketë deri në ${REQUEST_DOCS_MAX} skedarë` });
     if (request.documents.filter((d) => d.type === type).length >= PER_TYPE_MAX)
       throw new BadRequestException({ message: `Deri në ${PER_TYPE_MAX} skedarë për çdo dokument. Bashkojini faqet në një PDF.` });
 
-    const { storageKey, sha256 } = await this.storage.put('kerkesa', file.buffer);
+    const { storageKey, sha256 } = await this.storage.put('kerkesa', f.buffer);
     const doc = await this.prisma.document.create({
       data: {
         type,
         storageKey,
         sha256,
         mimeType,
-        sizeBytes: file.size,
-        originalName: file.originalname.slice(0, 180) || 'dokument',
+        sizeBytes: f.size,
+        originalName: f.originalname.slice(0, 180) || 'dokument',
         citizenId,
         requestId: id,
       },
@@ -201,7 +209,8 @@ export class RequestsService {
 
   async readDocument(citizenId: string, id: string, docId: string) {
     const request = await this.load(citizenId, id);
-    const doc = request.documents.find((d) => d.id === docId);
+    const slip = request.invoices[0]?.paymentSlip;
+    const doc = request.documents.find((d) => d.id === docId) ?? (slip?.id === docId ? slip : undefined);
     if (!doc) throw new NotFoundException({ message: 'Dokumenti nuk u gjet' });
     return { doc, data: await this.storage.get(doc.storageKey) };
   }
@@ -262,6 +271,80 @@ export class RequestsService {
       });
       await tx.auditLog.create({
         data: { actorType: 'QYTETAR', actorId: citizenId, action: 'REQUEST_SUBMITTED', entityType: 'Request', entityId: id },
+      });
+    });
+    return this.get(citizenId, id);
+  }
+
+  /* ───────────── Pagesa ───────────── */
+
+  /** Fatura PDF, e gjeneruar nga të dhënat e ruajtura (shuma nuk ndryshon më pas dërgimit) */
+  async invoicePdf(citizenId: string, id: string) {
+    const request = await this.load(citizenId, id);
+    const inv = request.invoices[0];
+    if (!inv) throw new NotFoundException({ message: 'Kërkesa nuk ka faturë. Dërgojeni fillimisht kërkesën.' });
+    if (!invoiceAccounts().length)
+      throw new ServiceUnavailableException({
+        message: 'Fatura nuk është ende e disponueshme: llogaria bankare e arkivit po konfigurohet. Provoni më vonë.',
+      });
+    const c = request.citizen;
+    const pdf = await renderInvoice({
+      referenceCode: inv.referenceCode,
+      issuedAt: inv.issuedAt,
+      amountLek: inv.amountLek,
+      description: `Tarifë shërbimi: të dhëna biografike, ${
+        request.priority === 'PERSHPEJTUAR' ? 'shërbim i përshpejtuar' : 'shërbim normal'
+      }. Kërkesa ${request.code}.`,
+      payer: `${c.firstName} ${c.fatherName} ${c.lastName}`,
+      payerEmail: c.email,
+      portalUrl: env.PORTAL_URL,
+    });
+    return { pdf, filename: `fatura-${inv.referenceCode}.pdf` };
+  }
+
+  /** Mandati i pagesës: kalon kërkesën në verifikim; mund të zëvendësohet derisa të konfirmohet */
+  async uploadSlip(citizenId: string, id: string, file?: Express.Multer.File): Promise<BiographicRequestDetail> {
+    const request = await this.load(citizenId, id);
+    const inv = request.invoices[0];
+    if (!inv || !['PRET_PAGESEN', 'NE_VERIFIKIM'].includes(request.status) || inv.status === 'E_KONFIRMUAR')
+      throw new ConflictException({ message: 'Për këtë kërkesë nuk pritet mandat pagese' });
+    const { mimeType, file: f } = checkUpload(file);
+
+    const { storageKey, sha256 } = await this.storage.put('mandat', f.buffer);
+    await this.prisma.$transaction(async (tx) => {
+      const doc = await tx.document.create({
+        data: {
+          type: 'MANDAT_PAGESE',
+          storageKey,
+          sha256,
+          mimeType,
+          sizeBytes: f.size,
+          originalName: f.originalname.slice(0, 180) || 'mandat',
+          citizenId,
+          requestId: id,
+        },
+      });
+      // Mandati i mëparshëm ruhet për historik, por nuk është më ai aktiv
+      if (inv.paymentSlipId)
+        await tx.document.update({ where: { id: inv.paymentSlipId }, data: { deletedAt: new Date() } });
+      await tx.invoice.update({
+        where: { id: inv.id },
+        data: { paymentSlipId: doc.id, slipUploadedAt: new Date(), status: 'MANDAT_I_NGARKUAR', rejectionNote: null },
+      });
+      if (request.status === 'PRET_PAGESEN') {
+        await tx.request.update({ where: { id }, data: { status: 'NE_VERIFIKIM' } });
+        await tx.statusHistory.create({
+          data: {
+            requestId: id,
+            fromStatus: 'PRET_PAGESEN',
+            toStatus: 'NE_VERIFIKIM',
+            changedByActor: 'QYTETAR',
+            messageToCitizen: 'Mandati u ngarkua. Punonjësi do të verifikojë pagesën dhe dokumentet.',
+          },
+        });
+      }
+      await tx.auditLog.create({
+        data: { actorType: 'QYTETAR', actorId: citizenId, action: 'PAYMENT_SLIP_UPLOADED', entityType: 'Invoice', entityId: inv.id },
       });
     });
     return this.get(citizenId, id);
@@ -369,7 +452,17 @@ export class RequestsService {
       form: this.toForm(r),
       documents: r.documents.map((d) => this.docDto(d)),
       invoice: inv
-        ? { referenceCode: inv.referenceCode, amountLek: inv.amountLek, status: inv.status, issuedAt: inv.issuedAt.toISOString() }
+        ? {
+            referenceCode: inv.referenceCode,
+            amountLek: inv.amountLek,
+            status: inv.status,
+            issuedAt: inv.issuedAt.toISOString(),
+            slip:
+              inv.paymentSlip && inv.slipUploadedAt
+                ? { id: inv.paymentSlip.id, originalName: inv.paymentSlip.originalName, uploadedAt: inv.slipUploadedAt.toISOString() }
+                : null,
+            rejectionNote: inv.rejectionNote,
+          }
         : null,
       account: {
         firstName: r.citizen.firstName,

@@ -1,11 +1,10 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Banknote, CheckCircle2, FileUp, Paperclip, ReceiptText } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Paperclip } from 'lucide-react';
 import {
   biographicRelations,
-  deadlineText,
   formatLek,
-  onlySchool,
+  invoiceStatusLabels,
   requestDocLabels,
   requestStatusLabels,
   type BiographicRequestDetail,
@@ -14,12 +13,9 @@ import { Alert } from '../../components/form';
 import { ApiError, api, useMe } from '../../lib/api';
 import { Wizard } from './wizard';
 
-/** 06.12.2026: shfletuesit nuk e njohin njësoj formatin shqip, ndaj e ndërtojmë vetë */
-export const formatDate = (iso: string) => {
-  const d = new Date(iso);
-  const p2 = (n: number) => String(n).padStart(2, '0');
-  return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}`;
-};
+export { formatDate } from './format';
+import { formatDate } from './format';
+import { InvoiceButton, PaymentSteps } from './payment';
 
 export function StatusBadge({ status }: { status: BiographicRequestDetail['status'] }) {
   return (
@@ -64,40 +60,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
               </div>
             )}
 
-            {d.status === 'PRET_PAGESEN' && d.invoice && (
-              <>
-                <h2 className="panel__title">Hapi tjetër: pagesa</h2>
-                <ol className="next-steps">
-                  <li>
-                    <ReceiptText size={18} aria-hidden />
-                    <div>
-                      <p className="next-steps__title">Paguani {formatLek(d.invoice.amountLek)} në çdo bankë</p>
-                      <p className="next-steps__desc">
-                        Në përshkrimin e pagesës shkruani kodin <strong className="mono">{d.invoice.referenceCode}</strong>.
-                        Fatura me llogarinë bankare të arkivit do të jetë e shkarkueshme këtu.
-                      </p>
-                    </div>
-                  </li>
-                  <li>
-                    <FileUp size={18} aria-hidden />
-                    <div>
-                      <p className="next-steps__title">Ngarkoni mandatin e pagesës</p>
-                      <p className="next-steps__desc">Foto ose skanim i mandatit që ju jep banka.</p>
-                    </div>
-                  </li>
-                  <li>
-                    <Banknote size={18} aria-hidden />
-                    <div>
-                      <p className="next-steps__title">Punonjësi konfirmon pagesën</p>
-                      <p className="next-steps__desc">
-                        Nga ky moment fillon afati i përgjigjes:{' '}
-                        {f.priority && deadlineText('BIOGRAFIKE', f.priority, onlySchool(f))}.
-                      </p>
-                    </div>
-                  </li>
-                </ol>
-              </>
-            )}
+            <PaymentSteps detail={d} />
 
             <h3 className="section-label">Përmbledhja</h3>
             <dl className="facts facts--tight">
@@ -153,9 +116,12 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                 <dt>Kodi</dt>
                 <dd className="mono">{d.invoice.referenceCode}</dd>
                 <dt>Statusi</dt>
-                <dd>{d.invoice.status === 'E_KONFIRMUAR' ? 'E konfirmuar' : 'E papaguar'}</dd>
+                <dd>{invoiceStatusLabels[d.invoice.status]}</dd>
               </dl>
             )}
+            <div style={{ marginTop: 18 }}>
+              <InvoiceButton detail={d} variant="ghost" />
+            </div>
           </div>
         </aside>
       </div>

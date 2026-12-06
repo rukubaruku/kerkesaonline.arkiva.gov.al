@@ -86,6 +86,27 @@ export class RequestsController {
     return this.service.addDocument(citizenId, id, body.type, file);
   }
 
+  @Get(':id/invoice.pdf')
+  async invoice(@CitizenId() citizenId: string, @Param('id', uuid) id: string, @Res() res: Response) {
+    const { pdf, filename } = await this.service.invoicePdf(citizenId, id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Length': String(pdf.length),
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'private, no-store',
+    });
+    res.end(pdf);
+  }
+
+  @Post(':id/payment-slip')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(
+    FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: REQUEST_DOC_MAX_BYTES + 1, files: 1, fields: 1 } }),
+  )
+  uploadSlip(@CitizenId() citizenId: string, @Param('id', uuid) id: string, @UploadedFile() file?: Express.Multer.File) {
+    return this.service.uploadSlip(citizenId, id, file);
+  }
+
   @Get(':id/documents/:docId')
   async readDocument(
     @CitizenId() citizenId: string,
