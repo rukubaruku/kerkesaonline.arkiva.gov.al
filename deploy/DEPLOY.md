@@ -188,30 +188,39 @@ Pranoni ridrejtimin HTTP → HTTPS. Pasi `https://kerkesaonline.arkiva.gov.al` h
 
 ## Punonjësit e arkivit
 
-Paneli i punonjësit hapet te `https://kerkesaonline.arkiva.gov.al/staf`. Llogaritë krijohen vetëm nga serveri, jo nga interneti:
+Paneli i punonjësit hapet te `https://kerkesaonline.arkiva.gov.al/staf`.
 
-```bash
-sudo /opt/kerkesaonline/deploy/staff.sh shto emri.mbiemri@arkiva.gov.al Emri Mbiemri ADMIN
-```
+Punonjësit dhe rolet menaxhohen nga superadmini te **Punonjësit** në panel:
 
-Komanda pyet për fjalëkalimin (të paktën 12 karaktere) pa e shfaqur në ekran.
+- shton punonjës (emri, email-i, rolet); sistemi jep një fjalëkalim të përkohshëm që shfaqet vetëm një herë dhe punonjësi e ndryshon në hyrjen e parë;
+- ndryshon emrin, email-in ose rolet;
+- çaktivizon punonjësin (del menjëherë nga paneli; kërkesat që kishte në shqyrtim kthehen në radhën e sektorit) ose e riaktivizon;
+- rivendos fjalëkalimin kur punonjësi e harron.
+
+Çdo veprim regjistrohet te **Regjistri**.
 
 Rolet:
 
-- `ADMIN`: superadmin, çdo veprim në sistem dhe regjistri i veprimeve të punonjësve;
-- `INFORMACION`: Informacioni, konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit;
-- `SEKTORI`: punonjës i Sektorit të Shërbimit ndaj Qytetarëve, merr kërkesën në shqyrtim, e kthen te qytetari për materiale shtesë, ngarkon shkresën përcjellëse të vulosur dhe materialet e përgjigjes;
-- `PERGJEGJES`: përgjegjësi i sektorit, miraton përgjigjen (qytetari njoftohet) ose ia kthen punonjësit me arsye.
+- Superadmin: çdo veprim në sistem, punonjësit dhe regjistri i veprimeve;
+- Informacioni: konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit;
+- Sektori i shërbimit ndaj qytetarëve: merr kërkesën në shqyrtim, e kthen te qytetari për materiale shtesë, ngarkon shkresën përcjellëse të vulosur dhe materialet e përgjigjes;
+- Përgjegjësi i sektorit: miraton përgjigjen (qytetari njoftohet) ose ia kthen punonjësit me arsye.
 
-Disa role ndahen me presje: `SEKTORI,PERGJEGJES`.
+### Vetëm për emergjenca, nga serveri
 
-Komanda të tjera:
+Superadmini i parë, kur sistemi nuk ka asnjë superadmin aktiv:
 
 ```bash
-sudo /opt/kerkesaonline/deploy/staff.sh lista
-sudo /opt/kerkesaonline/deploy/staff.sh fjalekalim emri.mbiemri@arkiva.gov.al
-sudo /opt/kerkesaonline/deploy/staff.sh caktivizo emri.mbiemri@arkiva.gov.al
+sudo /opt/kerkesaonline/deploy/staff.sh superadmin emri.mbiemri@arkiva.gov.al Emri Mbiemri
 ```
+
+Fjalëkalim i ri për një superadmin që nuk hyn dot:
+
+```bash
+sudo /opt/kerkesaonline/deploy/staff.sh rikuperim emri.mbiemri@arkiva.gov.al
+```
+
+Komandat pyesin për fjalëkalimin pa e shfaqur në ekran.
 
 ## Përditësimet
 

@@ -1093,3 +1093,249 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* ───────────── Punonjësit ───────────── */
+
+a.staff-user {
+  color: #fff;
+  text-decoration: none;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+a.staff-user:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.staff-page--narrow {
+  max-width: 560px;
+}
+
+.members td {
+  vertical-align: middle;
+}
+
+.members tr[data-inactive] td {
+  color: var(--faint);
+}
+
+.members__name {
+  display: block;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+
+.members__email {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.members__actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.tag {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tag--off {
+  background: #eeece6;
+  color: var(--ink-2);
+}
+
+.tag--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.role-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.role-tag {
+  padding: 2px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 500;
+  background: var(--brand-soft);
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+.role-tag[data-role='ADMIN'] {
+  background: var(--brand);
+  color: #fff;
+}
+
+.role-tag[data-role='INFORMACION'] {
+  background: #e8f1f1;
+  color: #22595a;
+}
+
+.role-tag[data-role='PERGJEGJES'] {
+  background: #efeaf6;
+  color: #4b3a75;
+}
+
+.member-dialog {
+  max-width: 600px;
+}
+
+.member-dialog .dialog__body {
+  max-height: 70vh;
+}
+
+.role-picker {
+  border: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.role-picker legend {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.role-option {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.role-option:hover {
+  border-color: var(--line-strong);
+}
+
+.role-option[data-checked] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.role-option input {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand);
+  flex: none;
+}
+
+.role-option strong {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.role-option small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.role-picker[aria-invalid] .role-option {
+  border-color: var(--err);
+}
+
+.temp-pass {
+  border: 1px solid var(--ok);
+  background: var(--ok-soft);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.temp-pass__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ok);
+}
+
+.temp-pass__head strong {
+  flex: 1;
+  color: var(--ink);
+}
+
+.temp-pass__value {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.temp-pass__value code {
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  user-select: all;
+}
+
+.temp-pass p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 720px) {
+  .members thead {
+    display: none;
+  }
+  .members,
+  .members tbody {
+    display: block;
+  }
+  .members tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .members td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .members td.hide-md {
+    display: none;
+  }
+  .members td:nth-child(2) {
+    grid-column: 1;
+  }
+  .members td:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .members .members__actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .role-tag {
+    white-space: normal;
+  }
+}

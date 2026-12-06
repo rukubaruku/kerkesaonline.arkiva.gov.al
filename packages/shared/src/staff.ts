@@ -44,6 +44,66 @@ export const can = (roles: StaffRole[], group: RoleGroup) =>
 export const RESPONSE_FILE_MAX_BYTES = 20 * 1024 * 1024;
 export const RESPONSE_MATERIALS_MAX = 30;
 
+/** Çfarë bën secili rol, siç shfaqet te faqja e punonjësve */
+export const staffRoleDescriptions: Record<StaffRole, string> = {
+  ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe regjistri i veprimeve.',
+  INFORMACION: 'Konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit.',
+  SEKTORI: 'Merr kërkesat në shqyrtim, kërkon materiale shtesë, përgatit përgjigjen.',
+  PERGJEGJES: 'Miraton përgjigjen e punonjësit ose ia kthen me arsye.',
+};
+
+export const STAFF_PASSWORD_MIN = 12;
+
+const personName = (label: string) =>
+  z.string().trim().min(2, `Shkruani ${label}`).max(60, 'Maksimumi 60 karaktere');
+
+/** Superadmini krijon ose ndryshon një punonjës */
+export const staffMemberSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Adresa e email-it nuk është e saktë').max(120),
+  firstName: personName('emrin'),
+  lastName: personName('mbiemrin'),
+  roles: z
+    .array(z.enum(['ADMIN', 'INFORMACION', 'SEKTORI', 'PERGJEGJES']))
+    .min(1, 'Zgjidhni të paktën një rol')
+    .transform((r) => [...new Set(r)]),
+});
+export type StaffMemberInput = z.input<typeof staffMemberSchema>;
+
+/** Punonjësi ndryshon fjalëkalimin e vet (edhe të përkohshmin, në hyrjen e parë) */
+export const changePasswordSchema = z
+  .object({
+    current: z.string().min(1, 'Shkruani fjalëkalimin aktual'),
+    next: z
+      .string()
+      .min(STAFF_PASSWORD_MIN, `Të paktën ${STAFF_PASSWORD_MIN} karaktere`)
+      .max(200)
+      .refine((v) => /[a-zA-Z]/.test(v) && /\d/.test(v), 'Përdorni shkronja dhe shifra'),
+    repeat: z.string(),
+  })
+  .refine((v) => v.next === v.repeat, { path: ['repeat'], message: 'Fjalëkalimet nuk përputhen' })
+  .refine((v) => v.next !== v.current, { path: ['next'], message: 'Zgjidhni një fjalëkalim të ri, jo të njëjtin' });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export interface StaffMember {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  roles: StaffRole[];
+  active: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  /** Kërkesat që ka aktualisht në shqyrtim */
+  openRequests: number;
+}
+
+/** Fjalëkalimi i përkohshëm shfaqet vetëm një herë, te superadmini */
+export interface StaffMemberSaved {
+  member: StaffMember;
+  tempPassword?: string;
+}
+
 export const staffLoginSchema = z.object({
   email: z.string().trim().toLowerCase().email('Adresa e email-it nuk është e saktë'),
   password: z.string().min(1, 'Shkruani fjalëkalimin'),
@@ -105,6 +165,8 @@ export interface StaffMe {
   roles: StaffRole[];
   pendingIdReviews: number;
   unreadNotifications: number;
+  /** Duhet të vendosë fjalëkalimin e vet para se të punojë */
+  mustChangePassword: boolean;
 }
 
 export interface StaffNotificationItem {
@@ -262,6 +324,12 @@ export const auditActionLabels: Record<string, string> = {
   STAFF_LOGIN: 'Hyrje në panel',
   STAFF_LOGIN_FAILED: 'Hyrje e dështuar',
   STAFF_LOGOUT: 'Dalje nga paneli',
+  STAFF_CREATED: 'Krijoi punonjës',
+  STAFF_UPDATED: 'Ndryshoi punonjës',
+  STAFF_ACTIVATED: 'Aktivizoi punonjës',
+  STAFF_DEACTIVATED: 'Çaktivizoi punonjës',
+  STAFF_PASSWORD_RESET: 'Rivendosi fjalëkalimin e punonjësit',
+  STAFF_PASSWORD_CHANGED: 'Ndryshoi fjalëkalimin e vet',
   DOCUMENT_VIEWED: 'Hapi një dokument',
   DOSSIER_DOWNLOADED: 'Printoi / shkarkoi dosjen',
   PAYMENT_CONFIRMED: 'Konfirmoi pagesën',

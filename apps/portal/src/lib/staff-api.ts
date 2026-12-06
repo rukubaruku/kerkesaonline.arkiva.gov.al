@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import type {
   AuditPage,
+  ChangePasswordInput,
+  StaffMember,
+  StaffMemberInput,
+  StaffMemberSaved,
   ResponseFileType,
   StaffNotificationItem,
   ApproveIdInput,
@@ -17,6 +21,13 @@ export const staffApi = {
   me: () => request<StaffMe>('/staff/auth/me'),
   login: (data: StaffLoginInput) => request<StaffMe>('/staff/auth/login', json('POST', data)),
   logout: () => request<void>('/staff/auth/logout', { method: 'POST' }),
+  changePassword: (data: ChangePasswordInput) => request<StaffMe>('/staff/auth/password', json('POST', data)),
+
+  members: () => request<StaffMember[]>('/staff/members'),
+  createMember: (data: StaffMemberInput) => request<StaffMemberSaved>('/staff/members', json('POST', data)),
+  updateMember: (id: string, data: StaffMemberInput) => request<StaffMemberSaved>(`/staff/members/${id}`, json('POST', data)),
+  setMemberActive: (id: string, active: boolean) => request<StaffMemberSaved>(`/staff/members/${id}/active`, json('POST', { active })),
+  resetMemberPassword: (id: string) => request<StaffMemberSaved>(`/staff/members/${id}/reset-password`, json('POST')),
 
   queue: (status: string, q: string, mine = false) => {
     const params = new URLSearchParams();

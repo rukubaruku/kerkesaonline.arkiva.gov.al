@@ -14,6 +14,9 @@ import type { StaffRole } from '@arkiva/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 const ROLES_KEY = 'staffRoles';
+const PENDING_PASSWORD_KEY = 'allowPendingPassword';
+/** Lejohet edhe kur punonjësi ende nuk ka ndryshuar fjalëkalimin e përkohshëm */
+export const AllowPendingPassword = () => SetMetadata(PENDING_PASSWORD_KEY, true);
 /** Kufizon një veprim te rolet e dhëna; pa të, lejohet çdo punonjës aktiv */
 export const Roles = (...roles: StaffRole[]) => SetMetadata(ROLES_KEY, roles);
 
@@ -39,6 +42,8 @@ export class StaffGuard implements CanActivate {
       throw new UnauthorizedException({ message: 'Llogaria nuk është aktive' });
     }
     const needed = this.reflector.getAllAndOverride<StaffRole[] | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
+    if (staff.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(PENDING_PASSWORD_KEY, [ctx.getHandler(), ctx.getClass()]))
+      throw new ForbiddenException({ message: 'Vendosni fjalëkalimin tuaj para se të vazhdoni', code: 'MUST_CHANGE_PASSWORD' });
     // Superadmini lejohet në çdo veprim
     const roles = staffRoles(staff);
     if (needed?.length && !roles.includes('ADMIN') && !roles.some((r) => needed.includes(r)))

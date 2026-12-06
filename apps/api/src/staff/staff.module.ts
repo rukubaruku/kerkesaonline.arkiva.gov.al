@@ -30,10 +30,12 @@ import {
   staffMessageSchema,
   staffNoteSchema,
   staffReturnSchema,
+  staffMemberSchema,
   type StaffMessageInput,
 } from '@arkiva/shared';
 import { AuditService } from './audit.service';
 import { StaffNotificationsService } from './notifications.service';
+import { StaffMembersService } from './staff-members.service';
 import { ZodPipe } from '../common/http';
 import { IdReviewsService } from './id-reviews.service';
 import { StaffAuthController } from './staff-auth.controller';
@@ -41,6 +43,8 @@ import { CurrentStaff, Roles, StaffGuard } from './staff-http';
 import { StaffRequestsService } from './staff-requests.service';
 
 const responseFileSchema = zod.object({ type: zod.enum(['SHKRESE_PERCJELLESE', 'MATERIAL_PERGJIGJE']) });
+
+const activeSchema = zod.object({ active: zod.boolean() });
 
 const uuid = new ParseUUIDPipe({ version: '4', exceptionFactory: () => new NotFoundException({ message: 'Nuk u gjet' }) });
 
@@ -251,6 +255,42 @@ export class AuditController {
   }
 }
 
+@Controller('staff/members')
+@UseGuards(StaffGuard)
+@Roles('ADMIN')
+export class StaffMembersController {
+  constructor(private readonly service: StaffMembersService) {}
+
+  @Get()
+  list() {
+    return this.service.list();
+  }
+
+  @Post()
+  @HttpCode(201)
+  create(@CurrentStaff() staff: Staff, @Body(new ZodPipe(staffMemberSchema)) body: z.output<typeof staffMemberSchema>) {
+    return this.service.create(staff, body);
+  }
+
+  @Post(':id')
+  @HttpCode(200)
+  update(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMemberSchema)) body: z.output<typeof staffMemberSchema>) {
+    return this.service.update(staff, id, body);
+  }
+
+  @Post(':id/active')
+  @HttpCode(200)
+  setActive(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(activeSchema)) body: { active: boolean }) {
+    return this.service.setActive(staff, id, body.active);
+  }
+
+  @Post(':id/reset-password')
+  @HttpCode(200)
+  resetPassword(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
+    return this.service.resetPassword(staff, id);
+  }
+}
+
 @Module({
   controllers: [
     StaffAuthController,
@@ -259,7 +299,8 @@ export class AuditController {
     IdReviewsController,
     StaffNotificationsController,
     AuditController,
+    StaffMembersController,
   ],
-  providers: [StaffGuard, StaffRequestsService, IdReviewsService, StaffNotificationsService, AuditService],
+  providers: [StaffGuard, StaffRequestsService, IdReviewsService, StaffNotificationsService, AuditService, StaffMembersService],
 })
 export class StaffModule {}

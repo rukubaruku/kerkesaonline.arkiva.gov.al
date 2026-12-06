@@ -1,12 +1,11 @@
 /**
- * Menaxhimi i punonjësve nga terminali i serverit.
+ * Vetëm për raste emergjence, nga terminali i serverit.
+ * Punonjësit dhe rolet menaxhohen nga paneli: Punonjësit (superadmini).
  *
- *   staff.js shto   <email> <emri> <mbiemri> <ROLI[,ROLI]>   krijon punonjës (pyet për fjalëkalimin)
- *   staff.js fjalekalim <email>                               vendos fjalëkalim të ri
- *   staff.js caktivizo <email> | aktivizo <email>
+ *   staff.js superadmin <email> <emri> <mbiemri>   superadmini i parë, kur nuk ka asnjë aktiv
+ *   staff.js rikuperim <email>                     fjalëkalim i ri për një superadmin që nuk hyn dot
  *   staff.js lista
  *
- * Rolet: ADMIN (superadmin), INFORMACION, SEKTORI, PERGJEGJES
  * Lexon vetëm DATABASE_URL nga mjedisi (shih deploy/staff.sh).
  */
 import { PrismaClient } from '@prisma/client';
@@ -14,7 +13,6 @@ import argon2 from 'argon2';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
-const ROLES = ['ADMIN', 'INFORMACION', 'SEKTORI', 'PERGJEGJES'];
 const prisma = new PrismaClient();
 
 function fail(msg: string): never {
@@ -52,35 +50,30 @@ async function askPassword(): Promise<string> {
 
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
+  const isAdmin = (roles: unknown) => Array.isArray(roles) && roles.includes('ADMIN');
   switch (cmd) {
-    case 'shto': {
-      const [email, firstName, lastName, rolesArg] = args;
-      if (!email || !firstName || !lastName || !rolesArg) fail('Përdorimi: shto <email> <emri> <mbiemri> <ROLI[,ROLI]>');
-      const roles = rolesArg.toUpperCase().split(',');
-      const bad = roles.filter((r) => !ROLES.includes(r));
-      if (bad.length) fail(`Rol i panjohur: ${bad.join(', ')}. Rolet: ${ROLES.join(', ')}`);
+    case 'superadmin': {
+      const [email, firstName, lastName] = args;
+      if (!email || !firstName || !lastName) fail('Përdorimi: superadmin <email> <emri> <mbiemri>');
+      const admins = await prisma.staff.findMany({ where: { active: true } });
+      if (admins.some((a) => isAdmin(a.roles)))
+        fail('Ka tashmë superadmin aktiv. Punonjësit e tjerë krijohen nga paneli: Punonjësit.');
       const normalized = email.trim().toLowerCase();
-      if (await prisma.staff.findUnique({ where: { email: normalized } })) fail('Ky email ekziston. Përdorni "fjalekalim" për ta ndryshuar.');
+      if (await prisma.staff.findUnique({ where: { email: normalized } })) fail('Ky email ekziston.');
       const passwordHash = await askPassword();
-      await prisma.staff.create({ data: { email: normalized, firstName, lastName, roles, passwordHash } });
-      console.log(`✓ U krijua ${firstName} ${lastName} (${roles.join(', ')})`);
+      await prisma.staff.create({ data: { email: normalized, firstName, lastName, roles: ['ADMIN'], passwordHash } });
+      await prisma.auditLog.create({ data: { actorType: 'SISTEM', action: 'STAFF_CREATED', entityType: 'Staff', entityId: normalized, metadata: { burimi: 'terminali i serverit', rolet: 'ADMIN' } } });
+      console.log(`✓ U krijua superadmini ${firstName} ${lastName}. Hyni në panel dhe shtoni punonjësit te „Punonjësit”.`);
       break;
     }
-    case 'fjalekalim': {
-      const staff = await prisma.staff.findUnique({ where: { email: (args[0] ?? '').toLowerCase() } });
+    case 'rikuperim': {
+      const staff = await prisma.staff.findUnique({ where: { email: (args[0] ?? '').trim().toLowerCase() } });
       if (!staff) fail('Punonjësi nuk u gjet');
-      await prisma.staff.update({ where: { id: staff.id }, data: { passwordHash: await askPassword() } });
+      if (!isAdmin(staff.roles)) fail('Vetëm për superadminin. Fjalëkalimet e punonjësve të tjerë rivendosen nga paneli.');
+      await prisma.staff.update({ where: { id: staff.id }, data: { passwordHash: await askPassword(), active: true, mustChangePassword: false } });
+      await prisma.session.deleteMany({ where: { data: { contains: `"staffId":"${staff.id}"` } } });
+      await prisma.auditLog.create({ data: { actorType: 'SISTEM', action: 'STAFF_PASSWORD_RESET', entityType: 'Staff', entityId: staff.id, metadata: { burimi: 'terminali i serverit' } } });
       console.log('✓ Fjalëkalimi u ndryshua');
-      break;
-    }
-    case 'caktivizo':
-    case 'aktivizo': {
-      const res = await prisma.staff.updateMany({
-        where: { email: (args[0] ?? '').toLowerCase() },
-        data: { active: cmd === 'aktivizo' },
-      });
-      if (!res.count) fail('Punonjësi nuk u gjet');
-      console.log(cmd === 'aktivizo' ? '✓ U aktivizua' : '✓ U çaktivizua: nuk hyn më në panel');
       break;
     }
     case 'lista': {
@@ -91,8 +84,8 @@ async function main() {
       break;
     }
     default:
-      console.log('Komandat: shto <email> <emri> <mbiemri> <ROLI[,ROLI]> | fjalekalim <email> | caktivizo <email> | aktivizo <email> | lista');
-      console.log(`Rolet: ${ROLES.join(', ')}`);
+      console.log('Vetëm për emergjenca: superadmin <email> <emri> <mbiemri> | rikuperim <email> | lista');
+      console.log('Punonjësit dhe rolet menaxhohen nga paneli: Punonjësit.');
   }
 }
 

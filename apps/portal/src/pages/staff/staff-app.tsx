@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Archive, Bell, LogOut } from 'lucide-react';
 import { can, staffLoginSchema, staffRoleLabels, type StaffLoginInput } from '@arkiva/shared';
 import { Alert, Button, Field, Input, PasswordInput } from '../../components/form';
@@ -12,6 +12,8 @@ import { QueuePage } from './queue-page';
 import { StaffRequestPage } from './request-detail';
 import { IdReviewsPage } from './id-reviews';
 import { AuditPage } from './audit-page';
+import { MembersPage } from './members-page';
+import { PasswordPage } from './password-page';
 import { formatDateTime } from '../request/format';
 
 /** Njoftimet e punonjësit: p.sh. përgjegjësi e ktheu përgjigjen, qytetari ridërgoi kërkesën */
@@ -96,8 +98,12 @@ function NotificationBell({ unread }: { unread: number }) {
 function StaffLayout() {
   const { data: me, isLoading } = useStaffMe();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   if (isLoading) return null;
   if (!me) return <Navigate to="/staf/hyrje" replace />;
+  // Me fjalëkalim të përkohshëm, punonjësi sheh vetëm faqen e fjalëkalimit
+  const pending = me.mustChangePassword;
+  if (pending && pathname !== '/staf/fjalekalimi') return <Navigate to="/staf/fjalekalimi" replace />;
 
   const logout = async () => {
     await staffApi.logout().catch(() => undefined);
@@ -121,24 +127,33 @@ function StaffLayout() {
               </span>
             </span>
           </Link>
-          <nav className="staff-nav" aria-label="Paneli">
-            <NavLink to="/staf" end>
-              Kërkesat
-            </NavLink>
-            {can(me.roles, 'payment') && (
-              <NavLink to="/staf/karta">
-                Kartat e identitetit
-                {me.pendingIdReviews > 0 && <span className="count">{me.pendingIdReviews}</span>}
+          {pending ? (
+            <span className="staff-nav" />
+          ) : (
+            <nav className="staff-nav" aria-label="Paneli">
+              <NavLink to="/staf" end>
+                Kërkesat
               </NavLink>
-            )}
-            {me.roles.includes('ADMIN') && <NavLink to="/staf/regjistri">Regjistri</NavLink>}
-          </nav>
+              {can(me.roles, 'payment') && (
+                <NavLink to="/staf/karta">
+                  Kartat e identitetit
+                  {me.pendingIdReviews > 0 && <span className="count">{me.pendingIdReviews}</span>}
+                </NavLink>
+              )}
+              {me.roles.includes('ADMIN') && (
+                <>
+                  <NavLink to="/staf/punonjesit">Punonjësit</NavLink>
+                  <NavLink to="/staf/regjistri">Regjistri</NavLink>
+                </>
+              )}
+            </nav>
+          )}
           <div className="header-actions">
-            <NotificationBell unread={me.unreadNotifications} />
-            <span className="staff-user hide-sm">
+            {!pending && <NotificationBell unread={me.unreadNotifications} />}
+            <Link to="/staf/fjalekalimi" className="staff-user hide-sm" title="Fjalëkalimi im">
               {me.firstName} {me.lastName}
               <small>{me.roles.map((r) => staffRoleLabels[r]).join(', ')}</small>
-            </span>
+            </Link>
             <button className="btn btn--ghost btn--sm" onClick={logout}>
               <LogOut size={16} aria-hidden />
               Dilni
@@ -168,8 +183,9 @@ function StaffLogin() {
   const onSubmit = handleSubmit(async (data) => {
     setError(null);
     try {
-      setStaffMe(await staffApi.login(data));
-      navigate('/staf');
+      const me = await staffApi.login(data);
+      setStaffMe(me);
+      navigate(me.mustChangePassword ? '/staf/fjalekalimi' : '/staf');
     } catch (e) {
       setError(errorText(e));
     }
@@ -219,6 +235,8 @@ export function StaffApp() {
         <Route path="kerkesa/:id" element={<StaffRequestPage />} />
         <Route path="karta" element={<IdReviewsPage />} />
         <Route path="regjistri" element={<AuditPage />} />
+        <Route path="punonjesit" element={<MembersPage />} />
+        <Route path="fjalekalimi" element={<PasswordPage />} />
         <Route path="*" element={<Navigate to="/staf" replace />} />
       </Route>
     </Routes>
