@@ -71,6 +71,30 @@ export const api = {
   },
   deleteDocument: (id: string, docId: string) => request<void>(`/requests/${id}/documents/${docId}`, { method: 'DELETE' }),
   documentUrl: (id: string, docId: string) => `/api/requests/${id}/documents/${docId}`,
+  uploadSlip: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<BiographicRequestDetail>(`/requests/${id}/payment-slip`, { method: 'POST', body: form });
+  },
+  /** Shkarkon faturën; gabimet e serverit kthehen si mesazh, jo si faqe JSON */
+  downloadInvoice: async (id: string, filename: string) => {
+    let res: Response;
+    try {
+      res = await fetch(`/api/requests/${id}/invoice.pdf`, { credentials: 'include' });
+    } catch {
+      throw new ApiError(0, 'Nuk u lidhëm dot me serverin. Provoni përsëri.');
+    }
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, typeof body?.message === 'string' ? body.message : 'Fatura nuk u shkarkua. Provoni përsëri.');
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
 };
 
 export const queryClient = new QueryClient({

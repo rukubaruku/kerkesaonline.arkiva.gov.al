@@ -366,11 +366,24 @@ export interface RequestDocument {
   createdAt: string;
 }
 
+export type InvoiceStatus = 'E_PAPAGUAR' | 'MANDAT_I_NGARKUAR' | 'E_KONFIRMUAR' | 'E_REFUZUAR';
+
+export const invoiceStatusLabels: Record<InvoiceStatus, string> = {
+  E_PAPAGUAR: 'E papaguar',
+  MANDAT_I_NGARKUAR: 'Mandati në verifikim',
+  E_KONFIRMUAR: 'E konfirmuar',
+  E_REFUZUAR: 'Mandati u refuzua',
+};
+
 export interface RequestInvoice {
   referenceCode: string;
   amountLek: number;
-  status: 'E_PAPAGUAR' | 'MANDAT_I_NGARKUAR' | 'E_KONFIRMUAR' | 'E_REFUZUAR';
+  status: InvoiceStatus;
   issuedAt: string;
+  /** Mandati i ngarkuar nga qytetari */
+  slip: { id: string; originalName: string; uploadedAt: string } | null;
+  /** Arsyeja kur punonjësi e refuzon mandatin */
+  rejectionNote: string | null;
 }
 
 export interface RequestSummary {

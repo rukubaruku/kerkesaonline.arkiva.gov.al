@@ -773,13 +773,13 @@
   gap: 16px;
 }
 
-.next-steps li {
+.next-steps > li {
   display: grid;
   grid-template-columns: 36px 1fr;
   gap: 12px;
 }
 
-.next-steps li > svg {
+.next-steps > li > svg {
   box-sizing: content-box;
   padding: 8px;
   border-radius: 8px;
@@ -890,4 +890,18 @@
   .file__meta {
     display: none;
   }
+}
+
+/* Hapat e pagesës */
+.next-steps > li[data-done] > svg {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.next-steps > li[data-done] .next-steps__title {
+  color: var(--muted);
+}
+
+.invoice-btn {
+  margin-top: 12px;
 }
