@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, Banknote, CheckCircle2, Download, FileUp, Info, Paperclip, ReceiptText, Upload } from 'lucide-react';
+import { AlertCircle, Banknote, CheckCircle2, Download, FileUp, Info, Languages, Paperclip, ReceiptText, Upload } from 'lucide-react';
 import {
   REQUEST_DOC_MAX_BYTES,
   REQUEST_DOC_TYPES,
@@ -14,25 +14,39 @@ import { formatDate } from './format';
 
 /** Butoni i faturës PDF, i përdorur në hapat e pagesës dhe në kolonën anësore */
 export function InvoiceButton({ detail, variant = 'secondary' }: { detail: BiographicRequestDetail; variant?: 'secondary' | 'ghost' }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'sq' | 'en' | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!detail.invoice) return null;
-  const download = async () => {
+  const code = detail.invoice.referenceCode;
+  const download = async (lang: 'sq' | 'en') => {
     setError(null);
-    setBusy(true);
+    setBusy(lang);
     try {
-      await api.downloadInvoice(detail.id, `fatura-${detail.invoice!.referenceCode}.pdf`);
+      await api.downloadInvoice(detail.id, lang === 'en' ? `invoice-${code}.pdf` : `fatura-${code}.pdf`, lang);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Fatura nuk u shkarkua. Provoni përsëri.');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
     <div className="invoice-btn">
-      <Button type="button" variant={variant} size="sm" onClick={download} loading={busy}>
-        {!busy && <Download size={15} aria-hidden />} Shkarko faturën (PDF)
-      </Button>
+      <div className="invoice-btn__row">
+        <Button type="button" variant={variant} size="sm" onClick={() => download('sq')} loading={busy === 'sq'} disabled={!!busy}>
+          {busy !== 'sq' && <Download size={15} aria-hidden />} Shkarko faturën (PDF)
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => download('en')}
+          loading={busy === 'en'}
+          disabled={!!busy}
+          title="Fatura në anglisht, për pagesat nga jashtë Shqipërisë"
+        >
+          {busy !== 'en' && <Languages size={15} aria-hidden />} In English
+        </Button>
+      </div>
       {error && (
         <p className="field__error" role="alert">
           <AlertCircle size={14} aria-hidden />

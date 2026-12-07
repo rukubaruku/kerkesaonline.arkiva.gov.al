@@ -14,6 +14,7 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  Query,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
@@ -94,8 +95,8 @@ export class RequestsController {
   }
 
   @Get(':id/invoice.pdf')
-  async invoice(@CitizenId() citizenId: string, @Param('id', uuid) id: string, @Res() res: Response) {
-    const { pdf, filename } = await this.service.invoicePdf(citizenId, id);
+  async invoice(@CitizenId() citizenId: string, @Param('id', uuid) id: string, @Query('lang') lang: string | undefined, @Res() res: Response) {
+    const { pdf, filename } = await this.service.invoicePdf(citizenId, id, lang === 'en' ? 'en' : 'sq');
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Length': String(pdf.length),

@@ -22,7 +22,7 @@ import { notifyStaff, staffIdsWithRoles } from '../staff/staff-notify';
 import { uploadName } from '../common/http';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { invoiceAccounts, renderInvoice } from './invoice-pdf';
+import { invoiceAccounts, renderInvoice, type InvoiceLang } from './invoice-pdf';
 import { deadlineFrom, holidaySet } from '../staff/work-days';
 
 /** Pjesa e formularit në databazë, e njëjtë për qytetarin dhe punonjësin */
@@ -409,11 +409,11 @@ export class RequestsService {
   /* ───────────── Pagesa ───────────── */
 
   /** Fatura PDF, e gjeneruar nga të dhënat e ruajtura (shuma nuk ndryshon më pas dërgimit) */
-  async invoicePdf(citizenId: string, id: string) {
+  async invoicePdf(citizenId: string, id: string, lang: InvoiceLang = 'sq') {
     const request = await this.load(citizenId, id);
     const inv = request.invoices[0];
     if (!inv) throw new NotFoundException({ message: 'Kërkesa nuk ka faturë. Dërgojeni fillimisht kërkesën.' });
-    if (!invoiceAccounts().length)
+    if (!invoiceAccounts().any)
       throw new ServiceUnavailableException({
         message: 'Fatura nuk është ende e disponueshme: llogaria bankare e arkivit po konfigurohet. Provoni më vonë.',
       });
@@ -422,14 +422,20 @@ export class RequestsService {
       referenceCode: inv.referenceCode,
       issuedAt: inv.issuedAt,
       amountLek: inv.amountLek,
-      description: `Tarifë shërbimi: ${request.serviceType === 'PRONESORE' ? 'të dhëna pronësore' : 'të dhëna biografike'}, ${
-        request.priority === 'PERSHPEJTUAR' ? 'shërbim i përshpejtuar' : 'shërbim normal'
-      }. Kërkesa ${request.code}.`,
+      description:
+        lang === 'en'
+          ? `Service fee: ${request.serviceType === 'PRONESORE' ? 'property records' : 'biographical records'}, ${
+              request.priority === 'PERSHPEJTUAR' ? 'expedited service' : 'standard service'
+            }. Request ${request.code}.`
+          : `Tarifë shërbimi: ${request.serviceType === 'PRONESORE' ? 'të dhëna pronësore' : 'të dhëna biografike'}, ${
+              request.priority === 'PERSHPEJTUAR' ? 'shërbim i përshpejtuar' : 'shërbim normal'
+            }. Kërkesa ${request.code}.`,
       payer: `${c.firstName} ${c.fatherName} ${c.lastName}`,
       payerEmail: c.email,
       portalUrl: env.PORTAL_URL,
+      lang,
     });
-    return { pdf, filename: `fatura-${inv.referenceCode}.pdf` };
+    return { pdf, filename: `${lang === 'en' ? 'invoice' : 'fatura'}-${inv.referenceCode}.pdf` };
   }
 
   /** Mandati i pagesës: kalon kërkesën në verifikim; mund të zëvendësohet derisa të konfirmohet */

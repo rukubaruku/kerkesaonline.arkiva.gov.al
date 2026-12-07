@@ -29,11 +29,16 @@ const schema = z.object({
   // Përkohësisht i çaktivizuar: qytetari verifikon vetëm email-in. "on" e rikthen.
   CITIZEN_ID_CHECK: z.enum(['on', 'off']).default('off'),
   MAIL_FROM: z.string().default('Arkiva Online <no-reply@example.al>'),
-  // Fatura: përfituesi dhe llogaritë ku paguan qytetari ("Banka|IBAN;Banka tjetër|IBAN")
+  // Fatura: përfituesi dhe llogaritë ku paguan qytetari.
+  // Brenda Shqipërisë: "Banka|IBAN;Banka tjetër|IBAN"; nga jashtë: "Banka|IBAN|SWIFT;..."
   INVOICE_BENEFICIARY: z.string().default('Drejtoria e Përgjithshme e Arkivave'),
+  INVOICE_BENEFICIARY_EN: z.string().default('General Directorate of Archives'),
+  INVOICE_ADDRESS: z.string().optional().default(''),
   INVOICE_NIPT: z.string().optional().default(''),
   INVOICE_ACCOUNTS: z.string().optional().default(''),
+  INVOICE_ACCOUNTS_FOREIGN: z.string().optional().default(''),
   INVOICE_NOTE: z.string().optional().default(''),
+  INVOICE_NOTE_EN: z.string().optional().default(''),
   TESSDATA_DIR: z.string().default(resolve(__dirname, '../../assets/tessdata')),
 });
 

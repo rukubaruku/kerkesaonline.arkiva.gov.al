@@ -83,10 +83,10 @@ export const api = {
     return request<BiographicRequestDetail>(`/requests/${id}/payment-slip`, { method: 'POST', body: form });
   },
   /** Shkarkon faturën; gabimet e serverit kthehen si mesazh, jo si faqe JSON */
-  downloadInvoice: async (id: string, filename: string) => {
+  downloadInvoice: async (id: string, filename: string, lang: 'sq' | 'en' = 'sq') => {
     let res: Response;
     try {
-      res = await fetch(`/api/requests/${id}/invoice.pdf`, { credentials: 'include' });
+      res = await fetch(`/api/requests/${id}/invoice.pdf${lang === 'en' ? '?lang=en' : ''}`, { credentials: 'include' });
     } catch {
       throw new ApiError(0, 'Nuk u lidhëm dot me serverin. Provoni përsëri.');
     }

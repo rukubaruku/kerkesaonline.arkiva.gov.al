@@ -944,6 +944,13 @@
   margin-top: 12px;
 }
 
+.invoice-btn__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Përgjigjja e arkivit, te faqja e kërkesës së qytetarit */
 .answer {
   border: 1px solid var(--line);
