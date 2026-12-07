@@ -38,7 +38,6 @@ const schema = z.object({
   INVOICE_BANK_DOMESTIC_FILE: orDefault(z.string().default('/etc/kerkesaonline/banka-shqiperi.txt')),
   INVOICE_BANK_FOREIGN_FILE: orDefault(z.string().default('/etc/kerkesaonline/banka-jashte.txt')),
   // Mënyra e vjetër (nëse skedarët mungojnë): "Banka|IBAN;..." dhe "Banka|IBAN|SWIFT;..."
-  INVOICE_NIPT: z.string().optional().default(''),
   INVOICE_ACCOUNTS: z.string().optional().default(''),
   INVOICE_ACCOUNTS_FOREIGN: z.string().optional().default(''),
   INVOICE_NOTE: z.string().optional().default(''),

@@ -137,7 +137,6 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
   doc.rect(0, 0, doc.page.width, 4).fill(MARK);
   doc.image(LOGO_PNG, L, 52, { fit: [74, 52] });
   doc.fillColor(INK).font('b').fontSize(12.5).text(beneficiary.toUpperCase(), L + 86, 56, { width: W * 0.62 - 86 });
-  if (env.INVOICE_NIPT) doc.font('r').fontSize(9.5).fillColor(MUTED).text(`${lang === 'en' ? 'Tax ID (NIPT)' : 'NIPT'} ${env.INVOICE_NIPT}`);
   doc.font('r').fontSize(9.5).fillColor(MUTED).text('Arkiva Online · ' + data.portalUrl.replace(/^https?:\/\//, ''));
 
   doc.font('b').fontSize(20).fillColor(BRAND).text(t.title, L, 56, { width: W, align: 'right' });
