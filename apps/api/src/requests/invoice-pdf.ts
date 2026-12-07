@@ -1,26 +1,40 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { formatLek } from '@arkiva/shared';
 import { env } from '../common/env';
 
-export interface BankAccount {
-  bank: string;
-  iban: string;
-  swift?: string;
-}
-
-const parseAccounts = (raw: string): BankAccount[] =>
+const parseAccounts = (raw: string) =>
   raw
     .split(';')
     .map((part) => part.split('|').map((x) => x.trim()))
     .filter(([bank, iban]) => bank && iban)
-    .map(([bank, iban, swift]) => ({ bank, iban, ...(swift ? { swift } : {}) }));
+    .map(([bank, iban, swift]) => [bank, `IBAN ${iban}`, ...(swift ? [`SWIFT/BIC ${swift}`] : [])].join('\n'))
+    .join('\n\n');
 
-/** Llogaritë: brenda Shqipërisë (INVOICE_ACCOUNTS) dhe nga jashtë (INVOICE_ACCOUNTS_FOREIGN, me SWIFT) */
+/** Teksti i skedarit, pa rreshtat-koment (#) dhe pa rreshtat bosh në fillim/fund */
+function bankText(file: string) {
+  try {
+    return readFileSync(file, 'utf8')
+      .replace(/\r/g, '')
+      .split('\n')
+      .filter((l) => !l.trimStart().startsWith('#'))
+      .join('\n')
+      .replace(/^\s*\n|\n\s*$/g, '')
+      .trim();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Të dhënat bankare, si tekst i lirë që e shkruan arkivi (banka, dega, kodi i degës, IBAN, SWIFT...).
+ * Lexohen në çdo faturë, ndaj një ndryshim në skedar vlen menjëherë.
+ */
 export function invoiceAccounts() {
-  const domestic = parseAccounts(env.INVOICE_ACCOUNTS);
-  const foreign = parseAccounts(env.INVOICE_ACCOUNTS_FOREIGN);
-  return { domestic, foreign, any: domestic.length + foreign.length > 0 };
+  const domestic = bankText(env.INVOICE_BANK_DOMESTIC_FILE) || parseAccounts(env.INVOICE_ACCOUNTS);
+  const foreign = bankText(env.INVOICE_BANK_FOREIGN_FILE) || parseAccounts(env.INVOICE_ACCOUNTS_FOREIGN);
+  return { domestic, foreign, any: !!(domestic || foreign) };
 }
 
 export type InvoiceLang = 'sq' | 'en';
@@ -157,13 +171,17 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
   y += 46;
   const { domestic, foreign } = invoiceAccounts();
   const groups = [
-    { title: t.domestic, accounts: domestic },
-    { title: t.foreign, accounts: foreign },
-  ].filter((g) => g.accounts.length);
-  const rowH = (a: BankAccount) => (a.swift ? 48 : 32);
-  const colH = Math.max(...groups.map((g) => 22 + g.accounts.reduce((h, a) => h + rowH(a), 0)));
-  const addressH = env.INVOICE_ADDRESS ? 13 : 0;
-  const boxH = 104 + addressH + colH + 12;
+    { title: t.domestic, text: domestic },
+    { title: t.foreign, text: foreign },
+  ].filter((g) => g.text);
+  const colW = (W - 32) / groups.length;
+  const bankOpts = { width: colW - 14, lineGap: 2 };
+  doc.font('r').fontSize(9.5);
+  const colH = Math.max(...groups.map((g) => 20 + doc.heightOfString(g.text, bankOpts)));
+  const address = lang === 'en' ? env.INVOICE_ADDRESS_EN : env.INVOICE_ADDRESS;
+  doc.font('r').fontSize(9);
+  const addressH = address ? doc.heightOfString(address, { width: W / 2 - 16 }) + 1 : 0;
+  const boxH = 104 + addressH + colH + 14;
   doc.roundedRect(L, y, W, boxH, 6).lineWidth(1).strokeColor(BRAND).stroke();
   let by = y + 16;
   doc.font('b').fontSize(11).fillColor(BRAND).text(t.how, L + 16, by);
@@ -172,29 +190,14 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
   doc.font('m').fontSize(16).fillColor(INK).text(data.referenceCode, L + 16, by + 12);
   doc.font('r').fontSize(9).fillColor(MUTED).text(t.beneficiary, L + W / 2, by, { characterSpacing: 0.5 });
   doc.font('b').fontSize(10.5).fillColor(INK).text(beneficiary, L + W / 2, by + 12, { width: W / 2 - 16 });
-  if (env.INVOICE_ADDRESS) doc.font('r').fontSize(9).fillColor(MUTED).text(env.INVOICE_ADDRESS, L + W / 2, doc.y + 1, { width: W / 2 - 16 });
+  if (address) doc.font('r').fontSize(9).fillColor(MUTED).text(address, L + W / 2, doc.y + 1, { width: W / 2 - 16 });
   by += 46 + addressH;
   doc.moveTo(L + 16, by).lineTo(L + W - 16, by).lineWidth(0.6).strokeColor(LINE).stroke();
   by += 12;
-  const colW = (W - 32) / groups.length;
   groups.forEach((g, i) => {
     const x = L + 16 + i * colW;
-    let gy = by;
-    doc.font('b').fontSize(9.5).fillColor(BRAND).text(g.title, x, gy, { width: colW - 12 });
-    gy += 22;
-    for (const a of g.accounts) {
-      // IBAN-i në një rresht: madhësia ulet vetëm nëse kolona është e ngushtë
-      doc.font('m');
-      let size = 10;
-      while (size > 7.5 && doc.fontSize(size).widthOfString(a.iban) > colW - 12) size -= 0.5;
-      doc.font('r').fontSize(8.5).fillColor(MUTED).text(`${a.bank.toUpperCase()} · IBAN`, x, gy, { width: colW - 12, characterSpacing: 0.4, lineBreak: false });
-      doc.font('m').fontSize(size).fillColor(INK).text(a.iban, x, gy + 11, { width: colW - 12, lineBreak: false });
-      if (a.swift) {
-        doc.font('r').fontSize(8.5).fillColor(MUTED).text('SWIFT/BIC', x, gy + 27, { lineBreak: false });
-        doc.font('m').fontSize(10).fillColor(INK).text(a.swift, x + 52, gy + 26, { lineBreak: false });
-      }
-      gy += rowH(a);
-    }
+    doc.font('b').fontSize(9.5).fillColor(BRAND).text(g.title, x, by, { width: colW - 14 });
+    doc.font('r').fontSize(9.5).fillColor(INK).text(g.text, x, by + 20, bankOpts);
   });
 
   // Udhëzimet
@@ -204,7 +207,7 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
   const steps =
     lang === 'en'
       ? [
-          foreign.length && domestic.length
+          foreign && domestic
             ? `Pay ${amount}: from Albania to the domestic account, from abroad by international bank transfer to the account for payments from abroad.`
             : `Pay ${amount} to one of the accounts above, at the bank counter or via e-banking.`,
           `In the payment description write only the code ${data.referenceCode}. Without it the payment cannot be matched to your request.`,
@@ -213,7 +216,7 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
           ...(env.INVOICE_NOTE_EN ? [env.INVOICE_NOTE_EN] : []),
         ]
       : [
-          foreign.length && domestic.length
+          foreign && domestic
             ? `Paguani ${amount}: nga Shqipëria në llogarinë vendase, nga jashtë Shqipërisë me transfertë bankare në llogarinë për pagesat nga jashtë.`
             : `Paguani ${amount} në cilëndo nga llogaritë e mësipërme, në sportel ose në e-banking.`,
           `Në përshkrimin e pagesës shkruani vetëm kodin ${data.referenceCode}. Pa këtë kod pagesa nuk lidhet dot me kërkesën.`,
@@ -234,7 +237,7 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
     .text(
       t.footer(date(new Date())),
       L,
-      doc.page.height - 80,
+      Math.max(doc.page.height - 80, doc.y + 16),
       { width: W, align: 'center' },
     );
 

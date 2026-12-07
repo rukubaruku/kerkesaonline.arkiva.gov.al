@@ -294,6 +294,19 @@ sudo /opt/kerkesaonline/deploy/db-reset.sh                      # mban të gjith
 sudo /opt/kerkesaonline/deploy/db-reset.sh emri@arkiva.gov.al   # mban vetëm këtë superadmin
 ```
 
+## Të dhënat bankare në faturë
+
+Fatura shtyp dy blloqe me të dhëna bankare, të shkruara si tekst i lirë (banka, dega, kodi i degës, llogaria, IBAN, SWIFT…):
+
+```bash
+sudo nano /etc/kerkesaonline/banka-shqiperi.txt   # pagesat brenda Shqipërisë
+sudo nano /etc/kerkesaonline/banka-jashte.txt     # pagesat nga jashtë Shqipërisë
+```
+
+`deploy.sh` i krijon bosh herën e parë. Rreshtat që nisin me `#` nuk shtypen. Ndryshimet vlejnë menjëherë, pa rinisje.
+Nëse njëri skedar është bosh, fatura shfaq vetëm tjetrin. Përfituesi dhe adresa (shqip dhe anglisht) kanë vlera të paracaktuara
+dhe ndryshohen te `api.env` me `INVOICE_BENEFICIARY`, `INVOICE_ADDRESS`, `INVOICE_BENEFICIARY_EN`, `INVOICE_ADDRESS_EN`.
+
 ## Përditësimet
 
 ```bash

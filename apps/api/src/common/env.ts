@@ -29,11 +29,15 @@ const schema = z.object({
   // Përkohësisht i çaktivizuar: qytetari verifikon vetëm email-in. "on" e rikthen.
   CITIZEN_ID_CHECK: z.enum(['on', 'off']).default('off'),
   MAIL_FROM: z.string().default('Arkiva Online <no-reply@example.al>'),
-  // Fatura: përfituesi dhe llogaritë ku paguan qytetari.
-  // Brenda Shqipërisë: "Banka|IBAN;Banka tjetër|IBAN"; nga jashtë: "Banka|IBAN|SWIFT;..."
-  INVOICE_BENEFICIARY: z.string().default('Drejtoria e Përgjithshme e Arkivave'),
-  INVOICE_BENEFICIARY_EN: z.string().default('General Directorate of Archives'),
-  INVOICE_ADDRESS: z.string().optional().default(''),
+  // Fatura: përfituesi dhe të dhënat bankare ku paguan qytetari.
+  // Të dhënat bankare shkruhen si tekst i lirë në dy skedarë (lexohen në çdo faturë, pa rinisje).
+  INVOICE_BENEFICIARY: orDefault(z.string().default('Drejtoria e Përgjithshme e Arkivave')),
+  INVOICE_BENEFICIARY_EN: orDefault(z.string().default('General Directorate of Archives')),
+  INVOICE_ADDRESS: orDefault(z.string().default('Rruga "Jordan Misja" 8303, Tiranë, Shqipëri')),
+  INVOICE_ADDRESS_EN: orDefault(z.string().default('"Jordan Misja" Street 8303, Tirana, Albania')),
+  INVOICE_BANK_DOMESTIC_FILE: orDefault(z.string().default('/etc/kerkesaonline/banka-shqiperi.txt')),
+  INVOICE_BANK_FOREIGN_FILE: orDefault(z.string().default('/etc/kerkesaonline/banka-jashte.txt')),
+  // Mënyra e vjetër (nëse skedarët mungojnë): "Banka|IBAN;..." dhe "Banka|IBAN|SWIFT;..."
   INVOICE_NIPT: z.string().optional().default(''),
   INVOICE_ACCOUNTS: z.string().optional().default(''),
   INVOICE_ACCOUNTS_FOREIGN: z.string().optional().default(''),
@@ -41,6 +45,11 @@ const schema = z.object({
   INVOICE_NOTE_EN: z.string().optional().default(''),
   TESSDATA_DIR: z.string().default(resolve(__dirname, '../../assets/tessdata')),
 });
+
+// Një rresht bosh në api.env (p.sh. INVOICE_ADDRESS=) merr vlerën e paracaktuar
+function orDefault(schema: z.ZodDefault<z.ZodString>) {
+  return z.preprocess((v) => (v === '' ? undefined : v), schema);
+}
 
 // Databaza në një server tjetër: lidhja duhet të jetë e enkriptuar (TLS),
 // përndryshe fjalëkalimi dhe të dhënat e qytetarëve kalojnë të hapura në rrjet.

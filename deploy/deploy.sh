@@ -33,6 +33,23 @@ chmod -R a+rX "$WEB_DIR.new"
 [ -d "$WEB_DIR" ] && mv "$WEB_DIR" "$WEB_DIR.old"
 mv "$WEB_DIR.new" "$WEB_DIR" && rm -rf "$WEB_DIR.old"
 
+# Skedarët e të dhënave bankare të faturës: krijohen bosh vetëm herën e parë, pastaj i plotëson arkivi
+bank_template() {
+  [ -e "$1" ] && return 0
+  {
+    echo "# Të dhënat bankare për pagesat $2, siç do të shtypen në faturë."
+    echo "# Shkruajini poshtë këtyre rreshtave, një të dhënë për rresht"
+    echo "# (p.sh. banka, dega, kodi i degës, nr. i llogarisë, IBAN$3)."
+    echo "# Për disa banka, lini një rresht bosh mes tyre."
+    echo "# Rreshtat që nisin me # nuk shtypen. Ndryshimet vlejnë menjëherë, pa rinisje."
+    echo
+  } > "$1"
+  chown root:kerkesaonline "$1" && chmod 640 "$1"
+  echo "  u krijua $1 (plotësojeni me të dhënat bankare)"
+}
+bank_template /etc/kerkesaonline/banka-shqiperi.txt "brenda Shqipërisë" ""
+bank_template /etc/kerkesaonline/banka-jashte.txt "nga jashtë Shqipërisë" ", SWIFT/BIC"
+
 echo "→ Rinisja e API-t"
 systemctl restart kerkesaonline-api
 
