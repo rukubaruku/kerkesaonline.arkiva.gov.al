@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlertCircle, Paperclip, Search, Undo2, UserPlus, Zap } from 'lucide-react';
-import { can, defaultQueueTab, queueTabLabel, queueTabsFor, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, Paperclip, Search, Undo2, UserCheck, UserPlus, Zap } from 'lucide-react';
+import { can, defaultQueueTab, queueTabLabel, queueTabsFor, seesOnlyOwn, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
 import { Alert } from '../../components/form';
 import { StatusBadge } from '../request/request-page';
 import { formatDate } from '../request/format';
@@ -14,7 +14,7 @@ const EMPTY: Record<QueueTab, string> = {
   'te-reja': 'Nuk ka kërkesa të reja.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
-  'te-miat': 'Nuk keni kërkesa në punë. Kur përgjegjësi t’ju caktojë një kërkesë, do të merrni njoftim.',
+  'te-miat': 'Nuk keni kërkesa në punë. Merrni një kërkesë nga „Të reja”, ose prisni që përgjegjësi t’ju caktojë një.',
   shqyrtim: 'Nuk ka kërkesa në shqyrtim.',
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
   perfunduar: 'Nuk ka kërkesa të përfunduara.',
@@ -32,6 +32,26 @@ function Deadline({ row }: { row: StaffRequestRow }) {
       {formatDate(row.deadlineAt)}
       {open && <small>{days < 0 ? `${-days} ditë vonesë` : days === 0 ? 'sot' : `${days} ditë`}</small>}
     </span>
+  );
+}
+
+/** Punonjësi i sektorit e merr kërkesën direkt nga lista dhe hap faqen e saj */
+function TakeButton({ row }: { row: StaffRequestRow }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const take = useMutation({
+    mutationFn: () => staffApi.take(row.id),
+    onSuccess: (d) => {
+      qc.setQueryData(['staff-request', row.id], d);
+      void qc.invalidateQueries({ queryKey: ['staff-queue'] });
+      navigate(`/staf/kerkesa/${row.id}`);
+    },
+    onError: (e) => window.alert(errorText(e)),
+  });
+  return (
+    <button type="button" className="assign-link" disabled={take.isPending} onClick={() => take.mutate()}>
+      {take.isPending ? <span className="spinner spinner--xs" aria-hidden /> : <UserCheck size={14} aria-hidden />} Merre në shqyrtim
+    </button>
   );
 }
 
@@ -154,6 +174,8 @@ export function QueuePage() {
                         <Link to={`/staf/kerkesa/${r.id}?cakto=1`} className="assign-link">
                           <UserPlus size={14} aria-hidden /> Cakto punonjësin
                         </Link>
+                      ) : r.status === 'PRANUAR' && seesOnlyOwn(roles) ? (
+                        <TakeButton row={r} />
                       ) : (
                         '—'
                       ))}
@@ -168,7 +190,11 @@ export function QueuePage() {
           </table>
           {query.data && query.data.rows.length === 0 && (
             <p className="table__empty">
-              {q ? 'Asnjë kërkesë nuk përputhet me kërkimin.' : EMPTY[tab]}
+              {q
+                ? 'Asnjë kërkesë nuk përputhet me kërkimin.'
+                : tab === 'te-reja' && seesOnlyOwn(roles)
+                  ? 'Nuk ka kërkesa të reja me pagesë të verifikuar.'
+                  : EMPTY[tab]}
             </p>
           )}
         </div>

@@ -298,6 +298,8 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
       ? `Në shqyrtim te ${detail.assignee.name}.`
       : s === 'PRANUAR' && head
         ? 'Pagesa u konfirmua. Caktoni punonjësin e sektorit që do ta shqyrtojë.'
+        : s === 'PRANUAR' && worker
+          ? 'Pagesa u verifikua. Mund ta merrni në shqyrtim, ose ta caktojë përgjegjësi.'
         : s === 'PRANUAR' && !can(me.roles, 'sector')
           ? 'Pagesa u konfirmua. Kërkesa pret që përgjegjësi i sektorit të caktojë punonjësin.'
           : null;

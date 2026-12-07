@@ -176,7 +176,7 @@ export type QueueTab =
 /** Menutë e faqes së kërkesave; superadmini i sheh të gjitha përveç "Të miat" */
 export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] = [
   { key: 'te-gjitha', label: 'Të gjitha', roles: ['PERGJEGJES'] },
-  { key: 'te-reja', label: 'Të reja', roles: ['INFORMACION', 'PERGJEGJES'] },
+  { key: 'te-reja', label: 'Të reja', roles: ['INFORMACION', 'SEKTORI', 'PERGJEGJES'] },
   { key: 'verifikim', label: 'Mandat i ngarkuar', roles: ['INFORMACION', 'PERGJEGJES'] },
   { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['PERGJEGJES'] },
   { key: 'te-miat', label: 'Të miat', roles: ['SEKTORI'] },

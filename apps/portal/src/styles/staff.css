@@ -1497,6 +1497,17 @@ a.staff-user:hover {
   transition: background 0.15s var(--ease), transform 0.12s var(--ease);
 }
 
+button.assign-link {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.assign-link:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
+
 .assign-link:hover {
   background: color-mix(in srgb, var(--brand) 18%, transparent);
   transform: translateY(-1px);

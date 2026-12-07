@@ -106,7 +106,10 @@ export class StaffRequestsService {
       case 'te-gjitha':
         return { status: { not: 'DRAFT' } };
       case 'te-reja':
-        return { status: { in: ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PRANUAR'] }, assignedToId: null };
+        // Punonjësi i sektorit sheh vetëm ato me pagesë të verifikuar, që mund t'i marrë në shqyrtim
+        return own
+          ? { status: 'PRANUAR', assignedToId: null }
+          : { status: { in: ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PRANUAR'] }, assignedToId: null };
       case 'verifikim':
         return { status: 'NE_VERIFIKIM' };
       case 'pret-pagesen':
@@ -399,6 +402,7 @@ export class StaffRequestsService {
         });
         await this.audit(tx, staff, 'PAYMENT_CONFIRMED', r, { faturë: inv.referenceCode, afati: this.dateText(deadlineAt) });
         await notifyStaff(tx, await staffIdsWithRoles(tx, ['PERGJEGJES']), r.id, `Kërkesa ${r.code} u pranua (pagesa u konfirmua). Caktoni punonjësin që do ta shqyrtojë.`, staff.id);
+        await notifyStaff(tx, await this.sectorWorkerIds(tx), r.id, `Kërkesë e re me pagesë të verifikuar: ${r.code}. Mund ta merrni në shqyrtim.`, staff.id);
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
@@ -461,6 +465,7 @@ export class StaffRequestsService {
       });
       await this.audit(tx, staff, 'REQUEST_RELEASED', r);
       await notifyStaff(tx, await staffIdsWithRoles(tx, ['PERGJEGJES']), r.id, `Kërkesa ${r.code} u kthye në radhë nga ${staffName(staff)}. Caktoni një punonjës tjetër.`, staff.id);
+      await notifyStaff(tx, await this.sectorWorkerIds(tx), r.id, `Kërkesa ${r.code} u kthye në radhën e sektorit. Mund ta merrni në shqyrtim.`, staff.id);
     });
     return this.get(id, staff);
   }
@@ -670,6 +675,13 @@ export class StaffRequestsService {
   }
 
   /* ───────────── Ndihmëse ───────────── */
+
+  /** Punonjësit e sektorit pa rol drejtues (përgjegjësi njoftohet më vete) */
+  private async sectorWorkerIds(tx: Prisma.TransactionClient) {
+    const ids = await staffIdsWithRoles(tx, ['SEKTORI']);
+    const heads = new Set(await staffIdsWithRoles(tx, ['PERGJEGJES', 'ADMIN']));
+    return ids.filter((id) => !heads.has(id));
+  }
 
   private async load(id: string): Promise<Detail> {
     const r = await this.prisma.request.findFirst({ where: { id, status: { not: 'DRAFT' } }, include: DETAIL_INCLUDE });
