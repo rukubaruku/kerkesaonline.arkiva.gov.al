@@ -91,7 +91,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                   <Stamp size={20} aria-hidden />
                   <div>
                     <h2>Përgjigjja e arkivit</h2>
-                    <p>Publikuar më {formatDate(d.response.publishedAt)}. Shkresa përcjellëse është e vulosur elektronikisht.</p>
+                    <p>Publikuar më {formatDate(d.response.publishedAt)}. Shkresa është e vulosur elektronikisht.</p>
                   </div>
                 </div>
                 <ul className="answer__files">

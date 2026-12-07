@@ -321,7 +321,7 @@ export class StaffRequestsService {
       ...(seesAccount && back ? [{ label: 'Karta e identitetit (mbrapa)', doc: back }] : []),
       ...(inv.paymentSlip ? [{ label: 'Mandati i pagesës', doc: inv.paymentSlip }] : []),
       ...requestDocs.map((d) => ({ label: requestDocLabels[d.type as RequestDocType] ?? d.type, doc: d })),
-      ...(cover ? [{ label: 'Përgjigjja: shkresa përcjellëse', doc: cover }] : []),
+      ...(cover ? [{ label: 'Përgjigjja: shkresa', doc: cover }] : []),
       ...materials.map((d, i) => ({ label: `Përgjigjja: materiali ${i + 1}${materials.length > 1 ? ` nga ${materials.length}` : ''}`, doc: d })),
     ];
     const attachments: DossierAttachment[] = [];
@@ -530,7 +530,7 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /** Shkresa përcjellëse (PDF e vulosur jashtë sistemit) ose një material përgjigjeje */
+  /** Shkresa (PDF e vulosur jashtë sistemit) ose një material përgjigjeje */
   async addResponseFile(staff: Staff, id: string, type: ResponseFileType, file?: Express.Multer.File) {
     const r = await this.load(id);
     this.assertWorking(staff, r);
@@ -539,7 +539,7 @@ export class StaffRequestsService {
       throw new BadRequestException({ message: `Skedari është më i madh se ${RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB` });
     const mimeType = sniffMime(file.buffer);
     if (type === 'SHKRESE_PERCJELLESE' && mimeType !== 'application/pdf')
-      throw new BadRequestException({ message: 'Shkresa përcjellëse ngarkohet si PDF, e vulosur elektronikisht' });
+      throw new BadRequestException({ message: 'Shkresa ngarkohet si PDF, e vulosur elektronikisht' });
     if (!mimeType) throw new BadRequestException({ message: 'Pranohen vetëm skedarë PDF, JPG ose PNG' });
 
     const current = r.responses[0];
@@ -554,7 +554,7 @@ export class StaffRequestsService {
     const { storageKey, sha256 } = await this.storage.put('pergjigje', file.buffer);
     const replaced = type === 'SHKRESE_PERCJELLESE' ? existing.filter((f) => f.type === type) : [];
     await this.prisma.$transaction(async (tx) => {
-      // Një shkresë përcjellëse për përgjigje: e reja zëvendëson të vjetrën
+      // Një shkresë për përgjigje: e reja zëvendëson të vjetrën
       if (replaced.length)
         await tx.document.updateMany({ where: { id: { in: replaced.map((f) => f.id) } }, data: { deletedAt: new Date() } });
       await tx.document.create({
@@ -593,7 +593,7 @@ export class StaffRequestsService {
     this.assertWorking(staff, r);
     const response = r.responses[0];
     if (!response || response.publishedAt || !response.files.some((f) => f.type === 'SHKRESE_PERCJELLESE'))
-      throw new BadRequestException({ message: 'Ngarkoni shkresën përcjellëse të vulosur para se ta dërgoni për miratim' });
+      throw new BadRequestException({ message: 'Ngarkoni shkresën e vulosur para se ta dërgoni për miratim' });
 
     const heads = await this.staffWithRole('PERGJEGJES');
     await this.prisma.$transaction(async (tx) => {
@@ -627,7 +627,7 @@ export class StaffRequestsService {
     });
     this.notify(r, `Kërkesa ${r.code}: përgjigjja është gati`, [
       `Përgjigjja për kërkesën ${r.code} është gati.`,
-      'Shkresën përcjellëse dhe materialet e gjeni në llogarinë tuaj në Arkiva Online.',
+      'Shkresën dhe materialet e gjeni në llogarinë tuaj në Arkiva Online.',
     ]);
     return this.get(id, staff);
   }

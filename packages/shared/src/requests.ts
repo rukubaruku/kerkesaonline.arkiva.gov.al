@@ -551,7 +551,7 @@ export interface RequestSummary {
 /** Skedarët e përgjigjes, siç i sheh qytetari pasi miratohet */
 export type ResponseFileType = 'SHKRESE_PERCJELLESE' | 'MATERIAL_PERGJIGJE';
 export const responseFileLabels: Record<ResponseFileType, string> = {
-  SHKRESE_PERCJELLESE: 'Shkresa përcjellëse',
+  SHKRESE_PERCJELLESE: 'Shkresa',
   MATERIAL_PERGJIGJE: 'Material',
 };
 export interface ResponseFile {

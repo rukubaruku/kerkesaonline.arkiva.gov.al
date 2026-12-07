@@ -111,7 +111,7 @@ const messageCopy: Record<Exclude<Mode, 'confirm' | 'assign'>, { title: string; 
     label: 'Arsyeja për punonjësin',
     hint: 'Punonjësi e sheh si njoftim në panel. Qytetari nuk e sheh.',
     button: 'Ktheje te punonjësi',
-    placeholder: 'P.sh. Shkresa përcjellëse nuk përmend fletët e fondit 490. Shtoni edhe kopjen e aktit të vitit 1947.',
+    placeholder: 'P.sh. Shkresa nuk përmend fletët e fondit 490. Shtoni edhe kopjen e aktit të vitit 1947.',
     min: 5,
   },
 };
@@ -522,7 +522,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
           <div className="response__label">
             <Stamp size={16} aria-hidden />
             <div>
-              <strong>1. Shkresa përcjellëse</strong>
+              <strong>1. Shkresa</strong>
               <small>PDF e vulosur elektronikisht. Një skedar; i riu zëvendëson të vjetrin.</small>
             </div>
           </div>
@@ -586,7 +586,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
             <ul className="checklist">
               <li data-ok={!!r?.coverLetter || undefined}>
                 {r?.coverLetter ? <CheckCircle2 size={16} aria-hidden /> : <Circle size={16} aria-hidden />}
-                Shkresa përcjellëse e vulosur {r?.coverLetter ? 'u ngarkua' : '(e detyrueshme)'}
+                Shkresa e vulosur {r?.coverLetter ? 'u ngarkua' : '(e detyrueshme)'}
               </li>
               <li data-ok={!!r?.materials.length || undefined}>
                 {r?.materials.length ? <CheckCircle2 size={16} aria-hidden /> : <Circle size={16} aria-hidden />}
@@ -594,7 +594,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
               </li>
             </ul>
             <div className="response__send">
-              {!r?.coverLetter && <span className="muted">Ngarkoni shkresën përcjellëse që të aktivizohet dërgimi.</span>}
+              {!r?.coverLetter && <span className="muted">Ngarkoni shkresën që të aktivizohet dërgimi.</span>}
               <Button loading={submit.isPending} disabled={!r?.coverLetter || busy} onClick={() => submit.mutate()}>
                 <Send size={16} aria-hidden /> Dërgo për miratim
               </Button>

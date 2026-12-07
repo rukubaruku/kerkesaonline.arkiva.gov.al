@@ -205,7 +205,7 @@ Rolet:
 
 - Superadmin: çdo veprim në sistem, punonjësit dhe auditimi i veprimeve;
 - Informacioni: konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit;
-- Sektori i shërbimit ndaj qytetarëve: merr kërkesën në shqyrtim, e kthen te qytetari për materiale shtesë, ngarkon shkresën përcjellëse të vulosur dhe materialet e përgjigjes;
+- Sektori i shërbimit ndaj qytetarëve: merr kërkesën në shqyrtim, e kthen te qytetari për materiale shtesë, ngarkon shkresën e vulosur dhe materialet e përgjigjes;
 - Përgjegjësi i sektorit: miraton përgjigjen (qytetari njoftohet) ose ia kthen punonjësit me arsye.
 
 ### Vetëm për emergjenca, nga serveri
