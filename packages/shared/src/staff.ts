@@ -196,8 +196,7 @@ export const queueTabLabel = (t: { key: QueueTab; label: string }, roles: StaffR
 /** Menuja që hapet e para, sipas rolit */
 export function defaultQueueTab(roles: StaffRole[]): QueueTab {
   if (roles.includes('ADMIN') || roles.includes('PERGJEGJES')) return 'te-gjitha';
-  if (roles.includes('INFORMACION')) return 'te-reja';
-  return 'te-miat';
+  return 'te-reja';
 }
 
 /** Punonjësi i sektorit (pa rol drejtues) sheh vetëm kërkesat e veta te të mbyllurat */

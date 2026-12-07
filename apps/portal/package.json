@@ -13,6 +13,7 @@
     "@arkiva/shared": "workspace:*",
     "@fontsource/ibm-plex-mono": "5.1.0",
     "@fontsource/ibm-plex-sans": "5.1.0",
+    "@fontsource/ibm-plex-serif": "^5.3.1",
     "@hookform/resolvers": "3.9.1",
     "@tanstack/react-query": "5.62.7",
     "lucide-react": "0.468.0",

@@ -220,6 +220,8 @@
 .otp {
   display: flex;
   gap: 10px;
+  width: 100%;
+  max-width: 380px;
   margin: 8px 0 4px;
 }
 
@@ -228,9 +230,11 @@
 }
 
 .otp__cell {
-  flex: 0 1 52px;
-  width: 52px;
+  /* Kutitë ngushtohen bashkë me formën, që të mos dalin jashtë saj */
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
+  max-width: 56px;
   height: 60px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -269,7 +273,6 @@
     gap: 6px;
   }
   .otp__cell {
-    width: 42px;
     height: 52px;
     font-size: 22px;
   }

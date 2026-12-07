@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Paperclip, Search, Undo2, UserCheck, UserPlus, Zap } from 'lucide-react';
@@ -80,6 +80,20 @@ export function QueuePage() {
   const counts = query.data?.counts ?? {};
   const switching = query.isFetching && query.isPlaceholderData;
 
+  // Treguesi i skedës aktive rrëshqet nga njëra skedë te tjetra
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [ink, setInk] = useState<{ width: number; transform: string } | null>(null);
+  const active = q ? null : tab;
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+      setInk(el ? { width: el.offsetWidth, transform: `translateX(${el.offsetLeft}px)` } : null);
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [active, tabs.length, query.data]);
+
   const select = (s: string) => {
     const next = new URLSearchParams(params);
     next.set('menu', s);
@@ -102,7 +116,8 @@ export function QueuePage() {
         </label>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Statusi">
+      <div className="tabs" role="tablist" aria-label="Statusi" ref={tabsRef}>
+        <span className="tabs__ink" aria-hidden style={ink ?? { opacity: 0 }} />
         {tabs.map((t) => (
           <button key={t.key} role="tab" aria-selected={!q && tab === t.key} className="tab" onClick={() => select(t.key)}>
             {queueTabLabel(t, roles)}

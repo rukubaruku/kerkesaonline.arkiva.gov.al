@@ -275,6 +275,26 @@ function StaffLogin() {
 
   return (
     <div className="staff staff--login">
+      <aside className="auth-aside" aria-hidden>
+        <div className="auth-aside__seal">
+          <Logo onDark />
+        </div>
+        <div className="auth-aside__body">
+          <p className="auth-aside__eyebrow">Drejtoria e Përgjithshme e Arkivave</p>
+          <p className="auth-aside__title">Arkiva Online</p>
+          <p className="auth-aside__text">Kërkesat për të dhëna biografike dhe pronësore, nga dorëzimi deri te përgjigjja e vulosur.</p>
+        </div>
+        <dl className="auth-aside__facts">
+          <div>
+            <dt>Hyrja</dt>
+            <dd>Fjalëkalim dhe kod në email</dd>
+          </div>
+          <div>
+            <dt>Veprimet</dt>
+            <dd>Regjistrohen në auditim</dd>
+          </div>
+        </dl>
+      </aside>
       <div className="staff-login__top">
         <ThemeToggle />
       </div>
