@@ -52,7 +52,7 @@ export const staffRoleDescriptions: Record<StaffRole, string> = {
   PERGJEGJES: 'Cakton punonjësin për çdo kërkesë, miraton përgjigjen ose ia kthen me arsye.',
 };
 
-export const STAFF_PASSWORD_MIN = 12;
+export const STAFF_PASSWORD_MIN = 8;
 
 const personName = (label: string) =>
   z.string().trim().min(2, `Shkruani ${label}`).max(60, 'Maksimumi 60 karaktere');

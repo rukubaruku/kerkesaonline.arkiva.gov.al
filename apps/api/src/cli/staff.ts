@@ -12,6 +12,7 @@ import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
+import { STAFF_PASSWORD_MIN } from '@arkiva/shared';
 
 const prisma = new PrismaClient();
 
@@ -41,8 +42,8 @@ function askHidden(question: string): Promise<string> {
 }
 
 async function askPassword(): Promise<string> {
-  const p1 = await askHidden('Fjalëkalimi (të paktën 12 karaktere): ');
-  if (p1.length < 12) fail('Fjalëkalimi duhet të ketë të paktën 12 karaktere');
+  const p1 = await askHidden(`Fjalëkalimi (të paktën ${STAFF_PASSWORD_MIN} karaktere): `);
+  if (p1.length < STAFF_PASSWORD_MIN) fail(`Fjalëkalimi duhet të ketë të paktën ${STAFF_PASSWORD_MIN} karaktere`);
   const p2 = await askHidden('Përsëriteni: ');
   if (p1 !== p2) fail('Fjalëkalimet nuk përputhen');
   return argon2.hash(p1);

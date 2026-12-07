@@ -304,7 +304,7 @@ function StaffLogin() {
                 <p className="panel__desc">Platforma e menaxhimit të kërkesave për të dhëna pronësore dhe biografike</p>
               </div>
               {error && <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />}
-              <Field label="Email-i i punës" error={errors.email?.message}>
+              <Field label="Email-i" error={errors.email?.message}>
                 {({ id, describedBy, invalid }) => (
                   <Input id={id} type="email" autoComplete="username" aria-describedby={describedBy} invalid={invalid} {...register('email')} />
                 )}
