@@ -17,6 +17,9 @@ import type {
   StaffAssignee,
   StaffQueueResponse,
   StaffRequestDetail,
+  TranslationInput,
+  TranslationRow,
+  TranslationsResponse,
 } from '@arkiva/shared';
 import { ApiError, json, queryClient, request } from './api';
 
@@ -27,6 +30,9 @@ export const staffApi = {
   resendLoginCode: () => request<StaffLoginChallenge>('/staff/auth/resend', json('POST')),
   logout: () => request<void>('/staff/auth/logout', { method: 'POST' }),
   changePassword: (data: ChangePasswordInput) => request<StaffMe>('/staff/auth/password', json('POST', data)),
+
+  translations: () => request<TranslationsResponse>('/staff/translations'),
+  saveTranslation: (data: TranslationInput) => request<TranslationRow>('/staff/translations', json('PUT', data)),
 
   members: () => request<StaffMember[]>('/staff/members'),
   createMember: (data: StaffMemberInput) => request<StaffMemberSaved>('/staff/members', json('POST', data)),

@@ -7,6 +7,7 @@ import { Alert } from '../../components/form';
 import { StatusBadge } from '../request/request-page';
 import { formatDate } from '../request/format';
 import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
+import { tr } from '../../lib/i18n';
 
 /** Teksti kur menuja është bosh */
 const EMPTY: Record<QueueTab, string> = {
@@ -46,7 +47,7 @@ function TakeButton({ row }: { row: StaffRequestRow }) {
       void qc.invalidateQueries({ queryKey: ['staff-queue'] });
       navigate(`/staf/kerkesa/${row.id}`);
     },
-    onError: (e) => window.alert(errorText(e)),
+    onError: (e) => window.alert(tr(errorText(e))),
   });
   return (
     <button type="button" className="assign-link" disabled={take.isPending} onClick={() => take.mutate()}>

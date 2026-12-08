@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "nest start --watch",
-    "build": "prisma generate && nest build",
+    "build": "node ../../scripts/i18n-extract.mjs && prisma generate && nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "prisma:migrate": "prisma migrate dev",

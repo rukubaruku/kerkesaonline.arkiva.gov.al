@@ -692,3 +692,13 @@ model Session {
 
   @@index([expiresAt])
 }
+
+// Përkthimet në anglisht të teksteve të ndërfaqes, të vendosura nga superadmini.
+// id = sha1 i tekstit shqip (teksti mund të jetë i gjatë për t'u indeksuar vetë)
+model Translation {
+  id          String   @id @db.Char(40)
+  source      String   @db.Text
+  en          String   @db.Text
+  updatedById String?  @db.Char(36)
+  updatedAt   DateTime @updatedAt
+}

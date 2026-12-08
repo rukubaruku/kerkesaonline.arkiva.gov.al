@@ -725,7 +725,7 @@ export function StaffRequestPage() {
             <li>
               <Link to="/staf">Kërkesat</Link>
             </li>
-            <li>Të dhëna {d.serviceType === 'PRONESORE' ? 'pronësore' : 'biografike'}</li>
+            <li>{d.serviceType === 'PRONESORE' ? 'Të dhëna pronësore' : 'Të dhëna biografike'}</li>
           </ol>
           <h1 className="page__title page__title--code">
             <span className="mono">{d.code}</span> <StatusBadge status={d.status} />
@@ -736,8 +736,8 @@ export function StaffRequestPage() {
             )}
           </h1>
           <p className="page__lead">
-            {d.assignee && d.status !== 'PERFUNDUAR' && <>Te {d.assignee.name} · </>}
-            Dërguar më {d.submittedAt && formatDateTime(d.submittedAt)}
+            {d.assignee && d.status !== 'PERFUNDUAR' && <span>Te {d.assignee.name} · </span>}
+            <span>Dërguar më {d.submittedAt && formatDateTime(d.submittedAt)}</span>
             {d.deadlineAt && (
               <>
                 {' · '}

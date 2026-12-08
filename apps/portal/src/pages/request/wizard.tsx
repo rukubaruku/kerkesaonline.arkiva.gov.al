@@ -15,6 +15,7 @@ import {
 } from '@arkiva/shared';
 import { Alert, Button } from '../../components/form';
 import { ApiError, api, queryClient } from '../../lib/api';
+import { tr } from '../../lib/i18n';
 import { StepApplicant } from './step-applicant';
 import { StepDetails } from './step-details';
 import { StepDocuments } from './step-documents';
@@ -224,7 +225,7 @@ export function Wizard({ detail }: { detail: BiographicRequestDetail }) {
   };
 
   const remove = async () => {
-    if (!window.confirm('Ta fshijmë këtë draft? Të dhënat dhe dokumentet e ngarkuara do të hiqen.')) return;
+    if (!window.confirm(tr('Ta fshijmë këtë draft? Të dhënat dhe dokumentet e ngarkuara do të hiqen.'))) return;
     try {
       await api.deleteRequest(detail.id);
       queryClient.invalidateQueries({ queryKey: ['requests'] });

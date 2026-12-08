@@ -39,6 +39,8 @@ import { AuditService } from './audit.service';
 import { StaffNotificationsService } from './notifications.service';
 import { StaffMembersService } from './staff-members.service';
 import { ZodPipe } from '../common/http';
+import { I18nController, StaffTranslationsController } from '../i18n/i18n.controller';
+import { I18nService } from '../i18n/i18n.service';
 import { IdReviewsService } from './id-reviews.service';
 import { StaffAuthController } from './staff-auth.controller';
 import { CurrentStaff, Roles, StaffGuard } from './staff-http';
@@ -316,7 +318,9 @@ export class StaffMembersController {
     StaffNotificationsController,
     AuditController,
     StaffMembersController,
+    I18nController,
+    StaffTranslationsController,
   ],
-  providers: [StaffGuard, StaffRequestsService, IdReviewsService, StaffNotificationsService, AuditService, StaffMembersService],
+  providers: [StaffGuard, StaffRequestsService, IdReviewsService, StaffNotificationsService, AuditService, StaffMembersService, I18nService],
 })
 export class StaffModule {}

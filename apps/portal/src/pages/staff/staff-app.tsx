@@ -18,7 +18,7 @@ import {
 } from '@arkiva/shared';
 import { Alert, Button, Field, Input, PasswordInput } from '../../components/form';
 import { ApiError, queryClient } from '../../lib/api';
-import { Logo, ThemeToggle } from '../../components/brand';
+import { LangToggle, Logo, ThemeToggle } from '../../components/brand';
 import { OtpInput } from '../../components/otp-input';
 import { PageSkeleton } from '../../components/loading';
 import { errorText, setStaffMe, staffApi, useStaffMe } from '../../lib/staff-api';
@@ -27,6 +27,7 @@ import { StaffRequestPage } from './request-detail';
 import { IdReviewsPage } from './id-reviews';
 import { AuditPage } from './audit-page';
 import { MembersPage } from './members-page';
+import { TranslationsPage } from './translations-page';
 import { PasswordPage } from './password-page';
 import { formatDateTime } from '../request/format';
 
@@ -216,11 +217,13 @@ function StaffLayout() {
                 <>
                   <NavLink to="/staf/punonjesit">Punonjësit</NavLink>
                   <NavLink to="/staf/auditimi">Auditimi</NavLink>
+                  <NavLink to="/staf/perkthime">Përkthime</NavLink>
                 </>
               )}
             </nav>
           )}
           <div className="header-actions">
+            <LangToggle onDark />
             <ThemeToggle className="bell__btn" />
             {!pending && <NotificationBell unread={me.unreadNotifications} />}
             <Link to="/staf/fjalekalimi" className="staff-user hide-sm" title="Fjalëkalimi im">
@@ -296,6 +299,7 @@ function StaffLogin() {
         </dl>
       </aside>
       <div className="staff-login__top">
+        <LangToggle />
         <ThemeToggle />
       </div>
       <div className="staff-login">
@@ -471,6 +475,7 @@ export function StaffApp() {
         <Route path="karta" element={<IdReviewsPage />} />
         <Route path="auditimi" element={<AuditPage />} />
         <Route path="punonjesit" element={<MembersPage />} />
+        <Route path="perkthime" element={<TranslationsPage />} />
         <Route path="fjalekalimi" element={<PasswordPage />} />
         <Route path="*" element={<Navigate to="/staf" replace />} />
       </Route>

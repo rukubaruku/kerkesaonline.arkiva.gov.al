@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { api, setMe, useMe } from '../lib/api';
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config';
-import { Logo, ThemeToggle } from './brand';
+import { Logo, ThemeToggle, LangToggle } from './brand';
 import { PrivacyDialog } from './privacy-dialog';
 import { CitizenBell } from './citizen-bell';
 
@@ -31,6 +31,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <div className="header-actions">
+            <LangToggle />
             <ThemeToggle />
             {me && (
               <>

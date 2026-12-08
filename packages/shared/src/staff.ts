@@ -420,6 +420,7 @@ export const auditActionLabels: Record<string, string> = {
   ID_REJECTED: 'Refuzoi kartën e identitetit',
   REQUEST_SUBMITTED: 'Qytetari dërgoi kërkesën',
   REQUEST_RESUBMITTED: 'Qytetari ridërgoi kërkesën',
+  TRANSLATION_UPDATED: 'Ndryshoi një përkthim',
 };
 
 export interface AuditEntry {

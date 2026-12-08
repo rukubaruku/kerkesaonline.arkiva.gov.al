@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import type { Lang } from '@arkiva/shared';
+import { setLang, useLang } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 
 /** Logoja zyrtare e DPA-së; varianti i errët ka vijat e çelura */
@@ -23,5 +26,33 @@ export function ThemeToggle({ className = 'theme-btn' }: { className?: string })
         {dark ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
       </span>
     </button>
+  );
+}
+
+/** AL | EN: gjuha aktive është e theksuar; zgjedhja ruhet në këtë shfletues */
+export function LangToggle({ onDark = false }: { onDark?: boolean }) {
+  const lang = useLang();
+  const [busy, setBusy] = useState(false);
+  const pick = async (next: Lang) => {
+    if (next === lang || busy) return;
+    setBusy(true);
+    try {
+      await setLang(next);
+    } catch {
+      window.alert(next === 'en' ? 'Translation could not be loaded. Please try again.' : 'Përkthimi nuk u ngarkua. Provoni përsëri.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={`lang-switch${onDark ? ' lang-switch--dark' : ''}`} role="group" aria-label="Gjuha / Language" translate="no" aria-busy={busy || undefined}>
+      <button type="button" aria-pressed={lang === 'sq'} onClick={() => pick('sq')} lang="sq" title="Shqip">
+        AL
+      </button>
+      <span aria-hidden className="lang-switch__sep" />
+      <button type="button" aria-pressed={lang === 'en'} onClick={() => pick('en')} lang="en" title="English">
+        EN
+      </button>
+    </div>
   );
 }

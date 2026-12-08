@@ -17,6 +17,7 @@ import './styles/request.css';
 import './styles/staff.css';
 import './styles/identity.css';
 import { installPressEffect } from './components/press-effect';
+import { initI18n } from './lib/i18n';
 import { queryClient, useMe } from './lib/api';
 import { Layout } from './components/layout';
 import { LoginPage } from './pages/login-page';
@@ -37,6 +38,7 @@ function Home() {
 }
 
 installPressEffect();
+initI18n();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

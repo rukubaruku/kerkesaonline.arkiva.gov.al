@@ -65,6 +65,13 @@ Shihni [deploy/DEPLOY.md](deploy/DEPLOY.md).
 - Fotot ruhen të enkriptuara (AES-256-GCM) në `storage/`.
 - Leximi i MRZ bëhet në server me Tesseract (modeli OCR-B në `apps/api/assets/tessdata`). Nuk përdoret asnjë shërbim i jashtëm.
 
+## Gjuha (AL | EN)
+
+- Shqipja është gjuha burim. Gjatë `pnpm build` skripti `scripts/i18n-extract.mjs` mbledh tekstet e ndërfaqes te `apps/api/assets/i18n/catalog.json`; pjesët e ndryshueshme shënohen `{1}`, `{2}`.
+- Përkthimet fillestare janë te `apps/api/assets/i18n/en.json`. Ato që superadmini ndryshon te menuja **Përkthime** ruhen në tabelën `Translation` dhe kanë përparësi.
+- Portali e përkthen faqen në shfletues. Pjesët me `translate="no"` nuk preken.
+- Kur shtohet një tekst i ri, ai shfaqet te **Përkthime → Pa përkthim** pas deploy-t.
+
 ## Shënime për prodhimin
 
 - ~~Pozicioni i NID-it në MRZ~~: u konfirmua me një kartë të vërtetë në prodhim (dhjetor 2026). NID-i është në fushën opsionale të rreshtit të parë.
