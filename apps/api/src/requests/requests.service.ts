@@ -14,6 +14,7 @@ import {
   type BiographicForm,
   type BiographicRequestDetail,
   type RequestDocType,
+  type RequestInvoice,
   type RequestSummary,
   type ResponseFileType,
 } from '@arkiva/shared';
@@ -23,7 +24,11 @@ import { uploadName } from '../common/http';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { invoiceAccounts, renderInvoice, type InvoiceLang } from './invoice-pdf';
+import { feeInvoice, pagesFileName, pagesInvoice, renderPagesInvoice } from './page-invoice';
 import { deadlineFrom, holidaySet } from '../staff/work-days';
+
+/** Cila faturë: tarifa e kërkesës ose fletët e përgjigjes */
+export type InvoiceKind = 'tarifa' | 'fletet';
 
 /** Pjesa e formularit në databazë, e njëjtë për qytetarin dhe punonjësin */
 export const FORM_INCLUDE = {
@@ -44,7 +49,8 @@ const DETAIL_INCLUDE = {
     take: 1,
     include: { files: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } } },
   },
-  invoices: { where: { type: 'TARIFE' }, orderBy: { issuedAt: 'desc' }, take: 1, include: { paymentSlip: true } },
+  // Fatura e tarifës dhe ajo e fletëve të përgjigjes
+  invoices: { orderBy: { issuedAt: 'desc' }, include: { paymentSlip: true } },
   citizen: true,
   // Mesazhi i fundit i punonjësit (p.sh. çfarë duhet plotësuar)
   statusHistory: { where: { changedByActor: 'PUNONJES' }, orderBy: { createdAt: 'desc' }, take: 1 },
@@ -270,10 +276,10 @@ export class RequestsService {
 
   async readDocument(citizenId: string, id: string, docId: string) {
     const request = await this.load(citizenId, id);
-    const slip = request.invoices[0]?.paymentSlip;
+    const slips = request.invoices.map((i) => i.paymentSlip).filter((d) => !!d);
     const doc =
       request.documents.find((d) => d.id === docId) ??
-      (slip?.id === docId ? slip : undefined) ??
+      slips.find((d) => d.id === docId) ??
       request.responses[0]?.files.find((d) => d.id === docId);
     if (!doc) throw new NotFoundException({ message: 'Dokumenti nuk u gjet' });
     return { doc, data: await this.storage.get(doc.storageKey) };
@@ -356,7 +362,7 @@ export class RequestsService {
    * Nëse pagesa ishte konfirmuar, afati rifillon nga ky moment.
    */
   private async resubmit(request: RequestWithDetails): Promise<BiographicRequestDetail> {
-    const inv = request.invoices[0];
+    const inv = feeInvoice(request);
     const paid = inv?.status === 'E_KONFIRMUAR';
     // Pas pagesës, kërkesa kthehet te punonjësi i sektorit që e kishte (ose në radhën e sektorit)
     const to = paid
@@ -409,14 +415,15 @@ export class RequestsService {
   /* ───────────── Pagesa ───────────── */
 
   /** Fatura PDF, e gjeneruar nga të dhënat e ruajtura (shuma nuk ndryshon më pas dërgimit) */
-  async invoicePdf(citizenId: string, id: string, lang: InvoiceLang = 'sq') {
+  async invoicePdf(citizenId: string, id: string, lang: InvoiceLang = 'sq', kind: InvoiceKind = 'tarifa') {
     const request = await this.load(citizenId, id);
-    const inv = request.invoices[0];
+    const inv = kind === 'fletet' ? pagesInvoice(request) : feeInvoice(request);
     if (!inv) throw new NotFoundException({ message: 'Kërkesa nuk ka faturë. Dërgojeni fillimisht kërkesën.' });
     if (!invoiceAccounts().any)
       throw new ServiceUnavailableException({
         message: 'Fatura nuk është ende e disponueshme: llogaria bankare e arkivit po konfigurohet. Provoni më vonë.',
       });
+    if (kind === 'fletet') return { pdf: await renderPagesInvoice(request, inv, lang), filename: pagesFileName(inv.referenceCode, lang) };
     const c = request.citizen;
     const pdf = await renderInvoice({
       referenceCode: inv.referenceCode,
@@ -439,9 +446,10 @@ export class RequestsService {
   }
 
   /** Mandati i pagesës: kalon kërkesën në verifikim; mund të zëvendësohet derisa të konfirmohet */
-  async uploadSlip(citizenId: string, id: string, file?: Express.Multer.File): Promise<BiographicRequestDetail> {
+  async uploadSlip(citizenId: string, id: string, file?: Express.Multer.File, kind: InvoiceKind = 'tarifa'): Promise<BiographicRequestDetail> {
+    if (kind === 'fletet') return this.uploadPagesSlip(citizenId, id, file);
     const request = await this.load(citizenId, id);
-    const inv = request.invoices[0];
+    const inv = feeInvoice(request);
     if (!inv || !['PRET_PAGESEN', 'NE_VERIFIKIM'].includes(request.status) || inv.status === 'E_KONFIRMUAR')
       throw new ConflictException({ message: 'Për këtë kërkesë nuk pritet mandat pagese' });
     const { mimeType, file: f } = checkUpload(file);
@@ -482,6 +490,42 @@ export class RequestsService {
       }
       await tx.auditLog.create({
         data: { actorType: 'QYTETAR', actorId: citizenId, action: 'PAYMENT_SLIP_UPLOADED', entityType: 'Invoice', entityId: inv.id },
+      });
+    });
+    return this.get(citizenId, id);
+  }
+
+  /** Mandati për fletët e përgjigjes: punonjësi që e ka kërkesën e verifikon */
+  private async uploadPagesSlip(citizenId: string, id: string, file?: Express.Multer.File): Promise<BiographicRequestDetail> {
+    const request = await this.load(citizenId, id);
+    const inv = pagesInvoice(request);
+    if (!inv || request.status !== 'PRET_FOTOKOPJET' || inv.status === 'E_KONFIRMUAR')
+      throw new ConflictException({ message: 'Për këtë kërkesë nuk pritet mandat pagese' });
+    const { mimeType, file: f } = checkUpload(file);
+
+    const { storageKey, sha256 } = await this.storage.put('mandat', f.buffer);
+    await this.prisma.$transaction(async (tx) => {
+      const doc = await tx.document.create({
+        data: { type: 'MANDAT_PAGESE', storageKey, sha256, mimeType, sizeBytes: f.size, originalName: uploadName(f, 'mandat'), citizenId, requestId: id },
+      });
+      if (inv.paymentSlipId) await tx.document.update({ where: { id: inv.paymentSlipId }, data: { deletedAt: new Date() } });
+      await tx.invoice.update({
+        where: { id: inv.id },
+        data: { paymentSlipId: doc.id, slipUploadedAt: new Date(), status: 'MANDAT_I_NGARKUAR', rejectionNote: null },
+      });
+      await tx.statusHistory.create({
+        data: {
+          requestId: id,
+          fromStatus: 'PRET_FOTOKOPJET',
+          toStatus: 'PRET_FOTOKOPJET',
+          changedByActor: 'QYTETAR',
+          messageToCitizen: 'Mandati për fletët e përgjigjes u ngarkua. Punonjësi do të verifikojë pagesën.',
+        },
+      });
+      const to = request.assignedToId ? [request.assignedToId] : await staffIdsWithRoles(tx, ['PERGJEGJES']);
+      await notifyStaff(tx, to, id, `Mandati për fletët e përgjigjes së kërkesës ${request.code} u ngarkua dhe pret verifikimin.`);
+      await tx.auditLog.create({
+        data: { actorType: 'QYTETAR', actorId: citizenId, action: 'PAYMENT_SLIP_UPLOADED', entityType: 'Invoice', entityId: inv.id, metadata: { kodi: request.code, fatura: inv.referenceCode } },
       });
     });
     return this.get(citizenId, id);
@@ -540,25 +584,30 @@ export class RequestsService {
     };
   }
 
+  private invoiceDto(inv: RequestWithDetails['invoices'][number] | undefined): RequestInvoice | null {
+    return inv
+      ? {
+          referenceCode: inv.referenceCode,
+          amountLek: inv.amountLek,
+          pages: inv.pages,
+          status: inv.status,
+          issuedAt: inv.issuedAt.toISOString(),
+          slip:
+            inv.paymentSlip && inv.slipUploadedAt
+              ? { id: inv.paymentSlip.id, originalName: inv.paymentSlip.originalName, uploadedAt: inv.slipUploadedAt.toISOString() }
+              : null,
+          rejectionNote: inv.rejectionNote,
+        }
+      : null;
+  }
+
   private detail(r: RequestWithDetails): BiographicRequestDetail {
-    const inv = r.invoices[0];
     return {
       ...this.summary(r),
       form: requestToForm(r),
       documents: r.documents.map((d) => this.docDto(d)),
-      invoice: inv
-        ? {
-            referenceCode: inv.referenceCode,
-            amountLek: inv.amountLek,
-            status: inv.status,
-            issuedAt: inv.issuedAt.toISOString(),
-            slip:
-              inv.paymentSlip && inv.slipUploadedAt
-                ? { id: inv.paymentSlip.id, originalName: inv.paymentSlip.originalName, uploadedAt: inv.slipUploadedAt.toISOString() }
-                : null,
-            rejectionNote: inv.rejectionNote,
-          }
-        : null,
+      invoice: this.invoiceDto(feeInvoice(r)),
+      pagesInvoice: this.invoiceDto(pagesInvoice(r)),
       response: r.responses[0]?.publishedAt
         ? {
             publishedAt: r.responses[0].publishedAt.toISOString(),

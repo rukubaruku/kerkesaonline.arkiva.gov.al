@@ -805,6 +805,20 @@
   .hide-md {
     display: none;
   }
+  td .table__sub.show-md {
+    display: block;
+  }
+}
+
+.table__sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.table__sub.show-md {
+  display: none;
 }
 
 @media (max-width: 760px) {
@@ -1511,4 +1525,95 @@ button.assign-link:disabled {
 .assign-link:hover {
   background: color-mix(in srgb, var(--brand) 18%, transparent);
   transform: translateY(-1px);
+}
+
+/* ───────────── Fletët e përgjigjes ───────────── */
+
+.pages-step {
+  justify-items: stretch;
+}
+
+.pages-form {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.pages-form__field {
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.pages-form__field .control {
+  width: 160px;
+}
+
+.pages-form__total {
+  font-size: 14px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pages-form__total strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.pages-form .link-btn,
+.pages-step .link-btn {
+  margin-left: 0;
+}
+
+.pages-form__none {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.pages-form__none p {
+  margin: 0;
+}
+
+.pages-invoice {
+  display: grid;
+  gap: 4px;
+}
+
+.pages-invoice .facts {
+  margin: 0;
+}
+
+.pages-invoice__pdf {
+  display: inline-flex;
+  margin-left: 10px;
+  font-size: 13px;
+}
+
+.pages-invoice__note {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+}
+
+.response__locked {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.response__locked svg {
+  flex: none;
+  margin-top: 2px;
 }

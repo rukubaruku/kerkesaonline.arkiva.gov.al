@@ -47,7 +47,11 @@ function TakeButton({ row }: { row: StaffRequestRow }) {
       void qc.invalidateQueries({ queryKey: ['staff-queue'] });
       navigate(`/staf/kerkesa/${row.id}`);
     },
-    onError: (e) => window.alert(tr(errorText(e))),
+    onError: (e) => {
+      window.alert(tr(errorText(e)));
+      // Ndoshta e mori një koleg ndërkohë: lista rifreskohet
+      void qc.invalidateQueries({ queryKey: ['staff-queue'] });
+    },
   });
   return (
     <button type="button" className="assign-link" disabled={take.isPending} onClick={() => take.mutate()}>
@@ -168,7 +172,10 @@ export function QueuePage() {
                       </span>
                     )}
                   </td>
-                  <td>{r.subjectName}</td>
+                  <td>
+                    {r.subjectName}
+                    {r.assignee && <small className="table__sub show-md">Te {r.assignee}</small>}
+                  </td>
                   <td className="hide-md muted">{r.applicantName}</td>
                   <td>
                     <StatusBadge status={r.status} />

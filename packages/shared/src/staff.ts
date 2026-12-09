@@ -142,6 +142,16 @@ export const confirmPaymentSchema = z.object({
 });
 export type ConfirmPaymentInput = z.input<typeof confirmPaymentSchema>;
 
+/** Fletët e përgjigjes që qytetari paguan para se të marrë përgjigjen; 0 = pa fletë */
+export const responsePagesSchema = z.object({
+  pages: z.coerce
+    .number({ invalid_type_error: 'Shkruani numrin e fletëve' })
+    .int('Numri i fletëve është numër i plotë')
+    .min(0, 'Numri i fletëve nuk mund të jetë negativ')
+    .max(5000, 'Maksimumi 5000 fletë'),
+});
+export type ResponsePagesInput = z.input<typeof responsePagesSchema>;
+
 /** Arsyeja kur përgjegjësi e kthen përgjigjen te punonjësi */
 export const staffReturnSchema = z.object({ message: message(5, 'arsyen e kthimit') });
 
@@ -180,7 +190,8 @@ export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] 
   { key: 'verifikim', label: 'Mandat i ngarkuar', roles: ['INFORMACION', 'PERGJEGJES'] },
   { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['PERGJEGJES'] },
   { key: 'te-miat', label: 'Të miat', roles: ['SEKTORI'] },
-  { key: 'shqyrtim', label: 'Në shqyrtim', roles: ['PERGJEGJES'] },
+  // Punonjësi i sektorit sheh këtu edhe kërkesat e kolegëve, me emrin e atij që i ka marrë
+  { key: 'shqyrtim', label: 'Në shqyrtim', roles: ['SEKTORI', 'PERGJEGJES'] },
   { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['SEKTORI', 'PERGJEGJES'] },
   { key: 'perfunduar', label: 'Përfunduar', roles: ['SEKTORI', 'PERGJEGJES'] },
   { key: 'refuzuar', label: 'Refuzuar', roles: ['SEKTORI', 'PERGJEGJES'] },
@@ -318,6 +329,24 @@ export interface StaffNote {
   createdAt: string;
 }
 
+export interface StaffInvoice {
+  id: string;
+  referenceCode: string;
+  amountLek: number;
+  pages: number | null;
+  status: InvoiceStatus;
+  issuedAt: string;
+  slip: StaffDocument | null;
+  slipUploadedAt: string | null;
+  bankName: string | null;
+  bankTransactionNr: string | null;
+  payerName: string | null;
+  paidAmountLek: number | null;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  rejectionNote: string | null;
+}
+
 export interface StaffRequestDetail {
   id: string;
   code: string | null;
@@ -346,21 +375,11 @@ export interface StaffRequestDetail {
     idBackId: string | null;
   } | null;
   documents: StaffDocument[];
-  invoice: {
-    id: string;
-    referenceCode: string;
-    amountLek: number;
-    status: InvoiceStatus;
-    slip: StaffDocument | null;
-    slipUploadedAt: string | null;
-    bankName: string | null;
-    bankTransactionNr: string | null;
-    payerName: string | null;
-    paidAmountLek: number | null;
-    confirmedBy: string | null;
-    confirmedAt: string | null;
-    rejectionNote: string | null;
-  } | null;
+  invoice: StaffInvoice | null;
+  /** Fletët e përgjigjes: 0 kur nuk ka fletë për t'u paguar; null kur ende nuk janë vendosur */
+  pagesFound: number | null;
+  /** Fatura e fletëve të përgjigjes */
+  pagesInvoice: StaffInvoice | null;
   history: StaffHistoryEntry[];
   notes: StaffNote[];
 }
@@ -404,6 +423,9 @@ export const auditActionLabels: Record<string, string> = {
   DOCUMENT_VIEWED: 'Hapi një dokument',
   DOSSIER_DOWNLOADED: 'Printoi / shkarkoi dosjen',
   PAYMENT_CONFIRMED: 'Konfirmoi pagesën',
+  PAGES_INVOICE_ISSUED: 'Lëshoi faturën e fletëve',
+  PAGES_SET: 'Shënoi përgjigje pa fletë për pagesë',
+  PAGES_PAYMENT_CONFIRMED: 'Konfirmoi pagesën e fletëve',
   PAYMENT_SLIP_REJECTED: 'Refuzoi mandatin',
   REQUEST_TAKEN: 'Mori kërkesën në shqyrtim',
   REQUEST_ASSIGNED: 'Caktoi punonjësin për kërkesën',

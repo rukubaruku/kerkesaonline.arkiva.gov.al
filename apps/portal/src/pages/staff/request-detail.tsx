@@ -13,6 +13,8 @@ import {
   IdCard,
   Inbox,
   Lock,
+  Pencil,
+  ReceiptText,
   Send,
   Stamp,
   Trash2,
@@ -31,13 +33,15 @@ import {
   objectRows,
   relationLabel,
   formatLek,
+  MAX_RESPONSE_PAGES,
+  pagePrice,
   invoiceStatusLabels,
   requestDocLabels,
   requestStatusLabels,
   type StaffDocument,
   type StaffRequestDetail,
 } from '@arkiva/shared';
-import { Alert, Button, Field } from '../../components/form';
+import { Alert, Button, Field, Input } from '../../components/form';
 import { Textarea } from '../../components/choice';
 import { ApiError, queryClient } from '../../lib/api';
 import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
@@ -79,7 +83,7 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 
 /* ───────────── Veprimet ───────────── */
 
-type Mode = 'confirm' | 'assign' | 'reject-slip' | 'return' | 'reject' | 'return-response';
+type Mode = 'confirm' | 'assign' | 'reject-slip' | 'return' | 'reject' | 'return-response' | 'reject-pages-slip';
 
 const messageCopy: Record<Exclude<Mode, 'confirm' | 'assign'>, { title: string; label: string; hint: string; button: string; placeholder: string; min: number }> = {
   'reject-slip': {
@@ -106,6 +110,14 @@ const messageCopy: Record<Exclude<Mode, 'confirm' | 'assign'>, { title: string; 
     placeholder: 'Arsyeja e refuzimit, siç do ta lexojë qytetari.',
     min: 10,
   },
+  'reject-pages-slip': {
+    title: 'Pagesa e fletëve nuk është në rregull',
+    label: 'Mesazhi për qytetarin',
+    hint: 'Qytetari njoftohet me email dhe ngarkon një mandat tjetër.',
+    button: 'Refuzo mandatin',
+    placeholder: 'P.sh. Shuma e paguar nuk përputhet me faturën. Ngarkoni mandatin e pagesës së plotë.',
+    min: 10,
+  },
   'return-response': {
     title: 'Ktheje për shqyrtim',
     label: 'Arsyeja për punonjësin',
@@ -129,6 +141,8 @@ function MessageForm({ mode, detail, onDone, onCancel }: { mode: Exclude<Mode, '
           return staffApi.returnRequest(detail.id, text);
         case 'return-response':
           return staffApi.returnResponse(detail.id, text);
+        case 'reject-pages-slip':
+          return staffApi.rejectPagesSlip(detail.id, text);
         default:
           return staffApi.reject(detail.id, text);
       }
@@ -294,7 +308,7 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
       (worker && s === 'NE_SHQYRTIM' && mine),
   };
   const info =
-    s === 'NE_SHQYRTIM' && detail.assignee && detail.assignee.id !== me.id
+    (s === 'NE_SHQYRTIM' || s === 'PRET_FOTOKOPJET') && detail.assignee && detail.assignee.id !== me.id
       ? `Në shqyrtim te ${detail.assignee.name}.`
       : s === 'PRANUAR' && head
         ? 'Pagesa u konfirmua. Caktoni punonjësin e sektorit që do ta shqyrtojë.'
@@ -449,11 +463,241 @@ function UploadButton({ label, accept, multiple, onFiles, busy }: { label: strin
   );
 }
 
+/** Hapi 1: fletët e përgjigjes. Punonjësi lëshon faturën; pasi qytetari paguan, konfirmon pagesën. */
+function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
+  const s = detail.status;
+  const inv = detail.pagesInvoice;
+  const admin = me.roles.includes('ADMIN');
+  const mine = detail.assignee?.id === me.id;
+  const canIssue = (mine || admin) && can(me.roles, 'sector') && (s === 'NE_SHQYRTIM' || s === 'PRET_FOTOKOPJET');
+  const canVerify = (mine || admin || me.roles.includes('PERGJEGJES')) && s === 'PRET_FOTOKOPJET';
+  const price = pagePrice(detail.serviceType);
+  const [editing, setEditing] = useState(false);
+  const [pages, setPages] = useState(() => String(inv?.pages ?? ''));
+  const [mode, setMode] = useState<'confirm' | 'reject' | 'none' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const n = Number(pages);
+  const valid = pages.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_RESPONSE_PAGES;
+
+  const done = (d: StaffRequestDetail) => {
+    updateDetail(d);
+    setEditing(false);
+    setMode(null);
+    setError(null);
+  };
+  const issue = useMutation({
+    mutationFn: (count: number) => staffApi.setPages(detail.id, count),
+    onSuccess: done,
+    onError: (e) => setError(e instanceof ApiError ? (e.fieldErrors.pages ?? e.message) : errorText(e)),
+  });
+  const confirm = useMutation({
+    mutationFn: () => staffApi.confirmPagesPayment(detail.id, {}),
+    onSuccess: done,
+    onError: (e) => setError(errorText(e)),
+  });
+
+  // Fatura mund të korrigjohet derisa qytetari nuk ka ngarkuar mandat
+  const correctable = canIssue && (!inv || inv.status === 'E_PAPAGUAR' || inv.status === 'E_REFUZUAR');
+  const showForm = canIssue && (editing || (!inv && detail.pagesFound === null));
+
+  return (
+    <div className="response__part pages-step">
+      <div className="response__label">
+        <ReceiptText size={16} aria-hidden />
+        <div>
+          <strong>1. Fletët e përgjigjes dhe pagesa</strong>
+          <small>
+            {detail.serviceType === 'PRONESORE' ? 'Të dhëna pronësore' : 'Të dhëna biografike'}: {formatLek(price)} për fletë. Fatura i shkon qytetarit me
+            email dhe në llogari.
+          </small>
+        </div>
+      </div>
+
+      {error && (
+        <div style={{ marginBottom: 12 }}>
+          <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />
+        </div>
+      )}
+
+      {showForm ? (
+        <form
+          className="pages-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!valid) return setError('Shkruani numrin e fletëve (1 deri në 5000)');
+            issue.mutate(n);
+          }}
+          noValidate
+        >
+          <label className="pages-form__field">
+            <span>Numri i fletëve</span>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_RESPONSE_PAGES}
+              step={1}
+              value={pages}
+              onChange={(e) => {
+                setPages(e.target.value);
+                setError(null);
+              }}
+              autoFocus={editing}
+            />
+          </label>
+          <div className="pages-form__total" aria-live="polite">
+            {valid ? (
+              <>
+                {n} × {formatLek(price)} = <strong>{formatLek(n * price)}</strong>
+              </>
+            ) : (
+              <span className="muted">Totali llogaritet vetë</span>
+            )}
+          </div>
+          <div className="action-list" style={{ marginTop: 0 }}>
+            <Button type="submit" size="sm" loading={issue.isPending && issue.variables !== 0} disabled={!valid}>
+              <Send size={16} aria-hidden /> {inv ? 'Ridërgo faturën' : 'Gjenero faturën dhe dërgoja qytetarit'}
+            </Button>
+            {editing && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
+                Anulo
+              </Button>
+            )}
+          </div>
+          {mode === 'none' ? (
+            <div className="pages-form__none">
+              <p>Përgjigjja nuk ka fletë për t’u paguar (p.sh. nuk u gjetën dokumente)? Qytetari nuk paguan dhe ju ngarkoni direkt shkresën.</p>
+              <div className="action-list" style={{ marginTop: 8 }}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setMode(null)}>
+                  Anulo
+                </Button>
+                <Button type="button" variant="secondary" size="sm" loading={issue.isPending && issue.variables === 0} onClick={() => issue.mutate(0)}>
+                  Po, pa fletë për pagesë
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="link-btn pages-form__skip" onClick={() => setMode('none')}>
+              Përgjigjja nuk ka fletë për pagesë
+            </button>
+          )}
+        </form>
+      ) : inv ? (
+        <div className="pages-invoice" data-status={inv.status}>
+          <dl className="facts facts--tight">
+            <div className="facts__row">
+              <dt>Fatura</dt>
+              <dd>
+                <span className="mono">{inv.referenceCode}</span>
+                <a href={staffApi.pagesInvoiceUrl(detail.id)} target="_blank" rel="noreferrer" className="doc-link pages-invoice__pdf">
+                  <FileText size={14} aria-hidden /> PDF
+                </a>
+              </dd>
+            </div>
+            <div className="facts__row">
+              <dt>Fletë</dt>
+              <dd>
+                {inv.pages} × {formatLek(price)} = <strong>{formatLek(inv.amountLek)}</strong>
+              </dd>
+            </div>
+            <div className="facts__row">
+              <dt>Statusi</dt>
+              <dd>
+                <span className={inv.status === 'E_KONFIRMUAR' ? 'text-ok' : inv.status === 'E_REFUZUAR' ? 'text-warn' : undefined}>
+                  {inv.status === 'E_PAPAGUAR' ? 'Pret pagesën nga qytetari' : invoiceStatusLabels[inv.status]}
+                </span>
+                {inv.status === 'E_KONFIRMUAR' && inv.confirmedBy && (
+                  <small className="block muted">
+                    {inv.confirmedBy}
+                    {inv.confirmedAt && `, ${formatDateTime(inv.confirmedAt)}`}
+                  </small>
+                )}
+              </dd>
+            </div>
+            {inv.slip && (
+              <div className="facts__row">
+                <dt>Mandati</dt>
+                <dd>
+                  <DocLink doc={inv.slip}>Hap mandatin</DocLink>
+                  {inv.slipUploadedAt && <small className="block muted">Ngarkuar më {formatDateTime(inv.slipUploadedAt)}</small>}
+                </dd>
+              </div>
+            )}
+          </dl>
+          {inv.status === 'E_REFUZUAR' && inv.rejectionNote && <p className="muted pages-invoice__note">Mandati i refuzuar: {inv.rejectionNote}</p>}
+
+          {canVerify && inv.status === 'MANDAT_I_NGARKUAR' &&
+            (mode === 'reject' ? (
+              <MessageForm mode="reject-pages-slip" detail={detail} onDone={done} onCancel={() => setMode(null)} />
+            ) : mode === 'confirm' ? (
+              <div className="action-form">
+                <h3 className="action-form__title">Konfirmo pagesën e fletëve</h3>
+                <p className="muted" style={{ fontSize: 13.5 }}>
+                  Mandati përputhet me faturën ({formatLek(inv.amountLek)})? Pas konfirmimit hapet ngarkimi i shkresës dhe i materialeve.
+                </p>
+                <div className="action-form__buttons">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setMode(null)}>
+                    Anulo
+                  </Button>
+                  <Button type="button" size="sm" loading={confirm.isPending} onClick={() => confirm.mutate()} autoFocus>
+                    Po, konfirmo
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="action-list">
+                <Button size="sm" onClick={() => setMode('confirm')}>
+                  <CheckCircle2 size={16} aria-hidden /> Konfirmo pagesën
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setMode('reject')}>
+                  <XCircle size={16} aria-hidden /> Pagesa nuk është në rregull
+                </Button>
+              </div>
+            ))}
+          {s === 'PRET_FOTOKOPJET' && inv.status !== 'MANDAT_I_NGARKUAR' && (
+            <p className="response__waiting" style={{ marginTop: 12 }}>
+              <Hourglass size={16} aria-hidden /> Në pritje të mandatit të pagesës nga qytetari.
+            </p>
+          )}
+          {correctable && s === 'PRET_FOTOKOPJET' && (
+            <button
+              type="button"
+              className="link-btn"
+              style={{ marginTop: 10 }}
+              onClick={() => {
+                setPages(String(inv.pages ?? ''));
+                setEditing(true);
+              }}
+            >
+              <Pencil size={13} aria-hidden /> Ndrysho numrin e fletëve
+            </button>
+          )}
+        </div>
+      ) : detail.pagesFound === 0 ? (
+        <p className="response__empty">
+          Pa fletë për pagesë.{' '}
+          {canIssue && s === 'NE_SHQYRTIM' && !detail.response?.submittedAt && (
+            <button type="button" className="link-btn" style={{ marginLeft: 0 }} onClick={() => setEditing(true)}>
+              Ndrysho
+            </button>
+          )}
+        </p>
+      ) : (
+        <p className="response__empty">Numri i fletëve nuk është vendosur ende.</p>
+      )}
+    </div>
+  );
+}
+
 function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const r = detail.response;
   const s = detail.status;
   const admin = me.roles.includes('ADMIN');
-  const editable = s === 'NE_SHQYRTIM' && can(me.roles, 'sector') && (detail.assignee?.id === me.id || admin);
+  const assigneeOrAdmin = can(me.roles, 'sector') && (detail.assignee?.id === me.id || admin);
+  // Shkresa dhe materialet ngarkohen pasi qytetari të ketë paguar fletët (ose kur nuk ka fletë)
+  const settled = detail.pagesFound === 0 || detail.pagesInvoice?.status === 'E_KONFIRMUAR';
+  const editable = s === 'NE_SHQYRTIM' && assigneeOrAdmin && settled;
+  const pagesVisible = !!detail.pagesInvoice || detail.pagesFound !== null || ((s === 'NE_SHQYRTIM' || s === 'PRET_FOTOKOPJET') && assigneeOrAdmin);
   const reviewing = s === 'NE_MIRATIM' && can(me.roles, 'head');
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -482,7 +726,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
   const submit = useMutation({ mutationFn: () => staffApi.submitResponse(detail.id), onSuccess: updateDetail, onError: (e) => setError(errorText(e)) });
   const approve = useMutation({ mutationFn: () => staffApi.approveResponse(detail.id), onSuccess: updateDetail, onError: (e) => setError(errorText(e)) });
 
-  if (!r && !editable) return null;
+  if (!r && !editable && !pagesVisible) return null;
   const busy = upload.isPending || remove.isPending;
   const returned = r?.returnedAt && !r.submittedAt && s === 'NE_SHQYRTIM';
 
@@ -518,11 +762,24 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
           </div>
         )}
 
+        <PagesStep detail={detail} me={me} />
+
+        {pagesVisible && !settled ? (
+          <div className="response__locked">
+            <Lock size={16} aria-hidden />
+            <span>
+              {detail.pagesInvoice
+                ? 'Shkresa dhe materialet ngarkohen pasi të konfirmohet pagesa e fletëve.'
+                : 'Vendosni numrin e fletëve dhe lëshoni faturën. Shkresa dhe materialet ngarkohen pasi qytetari të paguajë.'}
+            </span>
+          </div>
+        ) : (
+        <>
         <div className="response__part">
           <div className="response__label">
             <Stamp size={16} aria-hidden />
             <div>
-              <strong>1. Shkresa</strong>
+              <strong>2. Shkresa</strong>
               <small>PDF e vulosur elektronikisht. Një skedar; i riu zëvendëson të vjetrin.</small>
             </div>
           </div>
@@ -547,7 +804,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
           <div className="response__label">
             <FileText size={16} aria-hidden />
             <div>
-              <strong>2. Materialet e përgjigjes</strong>
+              <strong>3. Materialet e përgjigjes</strong>
               <small>Kopjet e dokumenteve të gjetura: PDF, JPG ose PNG, deri në {RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB secili.</small>
             </div>
           </div>
@@ -579,7 +836,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
             <div className="response__label">
               <Send size={16} aria-hidden />
               <div>
-                <strong>3. Dërgo për miratim</strong>
+                <strong>4. Dërgo për miratim</strong>
                 <small>Përgjigjja shkon te përgjegjësi i sektorit, i cili e miraton ose jua kthen. Qytetari nuk e sheh deri në miratim.</small>
               </div>
             </div>
@@ -600,6 +857,8 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
               </Button>
             </div>
           </div>
+        )}
+        </>
         )}
 
         {s === 'NE_MIRATIM' && !reviewing && (

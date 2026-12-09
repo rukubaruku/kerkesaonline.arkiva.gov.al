@@ -1521,3 +1521,7 @@ a,
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.section-label--first {
+  margin-top: 4px;
+}

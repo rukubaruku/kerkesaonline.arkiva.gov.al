@@ -77,16 +77,20 @@ export const api = {
   },
   deleteDocument: (id: string, docId: string) => request<void>(`/requests/${id}/documents/${docId}`, { method: 'DELETE' }),
   documentUrl: (id: string, docId: string) => `/api/requests/${id}/documents/${docId}`,
-  uploadSlip: (id: string, file: File) => {
+  /** Mandati i tarifës ose, me kind 'fletet', ai i fletëve të përgjigjes */
+  uploadSlip: (id: string, file: File, kind: InvoiceKind = 'tarifa') => {
     const form = new FormData();
     form.append('file', file);
-    return request<BiographicRequestDetail>(`/requests/${id}/payment-slip`, { method: 'POST', body: form });
+    return request<BiographicRequestDetail>(`/requests/${id}/payment-slip${kind === 'fletet' ? '?fatura=fletet' : ''}`, { method: 'POST', body: form });
   },
   /** Shkarkon faturën; gabimet e serverit kthehen si mesazh, jo si faqe JSON */
-  downloadInvoice: async (id: string, filename: string, lang: 'sq' | 'en' = 'sq') => {
+  downloadInvoice: async (id: string, filename: string, lang: 'sq' | 'en' = 'sq', kind: InvoiceKind = 'tarifa') => {
     let res: Response;
+    const query = new URLSearchParams();
+    if (lang === 'en') query.set('lang', 'en');
+    if (kind === 'fletet') query.set('fatura', 'fletet');
     try {
-      res = await fetch(`/api/requests/${id}/invoice.pdf${lang === 'en' ? '?lang=en' : ''}`, { credentials: 'include' });
+      res = await fetch(`/api/requests/${id}/invoice.pdf${query.size ? `?${query}` : ''}`, { credentials: 'include' });
     } catch {
       throw new ApiError(0, 'Nuk u lidhëm dot me serverin. Provoni përsëri.');
     }
@@ -102,6 +106,9 @@ export const api = {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
 };
+
+/** Fatura e tarifës së kërkesës ose ajo e fletëve të përgjigjes */
+export type InvoiceKind = 'tarifa' | 'fletet';
 
 export const queryClient = new QueryClient({
   defaultOptions: {

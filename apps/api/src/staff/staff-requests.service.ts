@@ -3,6 +3,8 @@ import { Prisma, type Priority, type RequestStatus, type Staff } from '@prisma/c
 import type { z } from 'zod';
 import {
   formatLek,
+  pagePrice,
+  type StaffInvoice,
   onlySchool,
   RESPONSE_FILE_MAX_BYTES,
   RESPONSE_MATERIALS_MAX,
@@ -33,6 +35,9 @@ import { FORM_INCLUDE, REQUEST_DOCS_WHERE, requestToForm, sniffMime } from '../r
 import { isAdmin, staffName, staffRoles } from './staff-http';
 import { renderDossier, type DossierAttachment } from './dossier-pdf';
 import { notifyStaff, staffIdsWithRoles } from './staff-notify';
+import { feeInvoice, pagesFileName, pagesInvoice, pagesReference, renderPagesInvoice } from '../requests/page-invoice';
+import type { InvoiceLang } from '../requests/invoice-pdf';
+import type { MailAttachment } from '../mail/mail.service';
 
 /** Kartat e identitetit (të llogarisë ose të ngarkuara te kërkesa) */
 const ID_CARD_TYPES: readonly string[] = ['KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'KARTE_IDENTITETI'];
@@ -56,10 +61,9 @@ const DETAIL_INCLUDE = {
       files: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' }, include: { uploadedByStaff: true } },
     },
   },
+  // Tarifa e kërkesës dhe fatura e fletëve të përgjigjes
   invoices: {
-    where: { type: 'TARIFE' },
     orderBy: { issuedAt: 'desc' },
-    take: 1,
     include: { paymentSlip: true, confirmedBy: true },
   },
   statusHistory: { orderBy: { createdAt: 'desc' }, include: { changedBy: true } },
@@ -85,6 +89,28 @@ const docDto = (d: { id: string; type: string; originalName: string; mimeType: s
   sizeBytes: d.sizeBytes,
   createdAt: d.createdAt.toISOString(),
 });
+
+type InvoiceRow = Detail['invoices'][number];
+const invoiceDto = (inv: InvoiceRow | undefined): StaffInvoice | null =>
+  inv
+    ? {
+        id: inv.id,
+        referenceCode: inv.referenceCode,
+        amountLek: inv.amountLek,
+        pages: inv.pages,
+        status: inv.status,
+        issuedAt: inv.issuedAt.toISOString(),
+        slip: inv.paymentSlip ? docDto(inv.paymentSlip) : null,
+        slipUploadedAt: inv.slipUploadedAt?.toISOString() ?? null,
+        bankName: inv.bankName,
+        bankTransactionNr: inv.bankTransactionNr,
+        payerName: inv.payerName,
+        paidAmountLek: inv.paidAmountLek,
+        confirmedBy: inv.confirmedBy ? staffName(inv.confirmedBy) : null,
+        confirmedAt: inv.confirmedAt?.toISOString() ?? null,
+        rejectionNote: inv.rejectionNote,
+      }
+    : null;
 
 const fullName = (first: string | null, father: string | null, last: string | null) =>
   [first, father, last].filter(Boolean).join(' ');
@@ -117,7 +143,7 @@ export class StaffRequestsService {
       case 'te-miat':
         return { assignedToId: staff.id, status: { in: WORKING_STATUSES } };
       case 'shqyrtim':
-        return { status: { in: ['NE_SHQYRTIM', 'NE_MIRATIM'] } };
+        return { status: { in: ['NE_SHQYRTIM', 'NE_MIRATIM', 'PRET_FOTOKOPJET'] } };
       case 'plotesim':
         return { status: 'PER_PLOTESIM', ...(own && { assignedToId: staff.id }) };
       case 'perfunduar':
@@ -207,7 +233,6 @@ export class StaffRequestsService {
 
   async get(id: string, staff?: Staff): Promise<StaffRequestDetail> {
     const r = await this.load(id);
-    const inv = r.invoices[0];
     const idv = r.citizen.idVerifications[0];
     const c = r.citizen;
     return {
@@ -238,23 +263,9 @@ export class StaffRequestsService {
         idBackId: idv?.backDocumentId ?? null,
       } : null,
       documents: r.documents.filter((d) => seesIdCard(staff) || !ID_CARD_TYPES.includes(d.type)).map(docDto),
-      invoice: inv
-        ? {
-            id: inv.id,
-            referenceCode: inv.referenceCode,
-            amountLek: inv.amountLek,
-            status: inv.status,
-            slip: inv.paymentSlip ? docDto(inv.paymentSlip) : null,
-            slipUploadedAt: inv.slipUploadedAt?.toISOString() ?? null,
-            bankName: inv.bankName,
-            bankTransactionNr: inv.bankTransactionNr,
-            payerName: inv.payerName,
-            paidAmountLek: inv.paidAmountLek,
-            confirmedBy: inv.confirmedBy ? staffName(inv.confirmedBy) : null,
-            confirmedAt: inv.confirmedAt?.toISOString() ?? null,
-            rejectionNote: inv.rejectionNote,
-          }
-        : null,
+      invoice: invoiceDto(feeInvoice(r)),
+      pagesFound: r.pagesFound,
+      pagesInvoice: invoiceDto(pagesInvoice(r)),
       history: r.statusHistory.map((h) => ({
         id: h.id,
         fromStatus: h.fromStatus,
@@ -295,7 +306,7 @@ export class StaffRequestsService {
   /** Dosja PDF: formulari i plotësuar, rregullat, lista e pranimit dhe dokumentet e qytetarit */
   async dossier(staff: Staff, id: string, ip?: string) {
     const r = await this.load(id);
-    const inv = r.invoices[0];
+    const inv = feeInvoice(r);
     if (!r.paymentConfirmedAt || !inv || inv.status !== 'E_KONFIRMUAR')
       throw new ConflictException({ message: 'Dosja krijohet pasi të konfirmohet pagesa' });
 
@@ -320,6 +331,7 @@ export class StaffRequestsService {
       ...(seesAccount && front ? [{ label: 'Karta e identitetit (para)', doc: front }] : []),
       ...(seesAccount && back ? [{ label: 'Karta e identitetit (mbrapa)', doc: back }] : []),
       ...(inv.paymentSlip ? [{ label: 'Mandati i pagesës', doc: inv.paymentSlip }] : []),
+      ...(pagesInvoice(r)?.paymentSlip ? [{ label: 'Mandati i pagesës së fletëve', doc: pagesInvoice(r)!.paymentSlip! }] : []),
       ...requestDocs.map((d) => ({ label: requestDocLabels[d.type as RequestDocType] ?? d.type, doc: d })),
       ...(cover ? [{ label: 'Përgjigjja: shkresa', doc: cover }] : []),
       ...materials.map((d, i) => ({ label: `Përgjigjja: materiali ${i + 1}${materials.length > 1 ? ` nga ${materials.length}` : ''}`, doc: d })),
@@ -363,7 +375,7 @@ export class StaffRequestsService {
   /** Informacioni: pagesa në rregull, kërkesa pranohet dhe kalon te sektori; fillon afati */
   async confirmPayment(staff: Staff, id: string, input: z.output<typeof confirmPaymentSchema>) {
     const r = await this.load(id);
-    const inv = r.invoices[0];
+    const inv = feeInvoice(r);
     if (!inv || inv.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa është konfirmuar tashmë' });
     if (env.CITIZEN_ID_CHECK === 'on' && r.citizen.idStatus !== 'E_VERIFIKUAR')
       throw new ConflictException({ message: 'Karta e identitetit e qytetarit nuk është e verifikuar' });
@@ -420,7 +432,7 @@ export class StaffRequestsService {
   /** Mandati nuk lexohet ose nuk përputhet: qytetari ngarkon një tjetër */
   async rejectSlip(staff: Staff, id: string, message: string) {
     const r = await this.load(id);
-    const inv = r.invoices[0];
+    const inv = feeInvoice(r);
     if (!inv?.paymentSlipId || inv.status !== 'MANDAT_I_NGARKUAR')
       throw new ConflictException({ message: 'Nuk ka mandat në pritje për këtë kërkesë' });
     await this.prisma.$transaction(async (tx) => {
@@ -441,6 +453,8 @@ export class StaffRequestsService {
   /** Punonjësi i sektorit e merr kërkesën përsipër */
   async take(staff: Staff, id: string) {
     const r = await this.load(id);
+    if (r.assignedTo && r.assignedToId !== staff.id)
+      throw new ConflictException({ message: `Kërkesën e ka marrë në shqyrtim ${staffName(r.assignedTo)}` });
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, r, ['PRANUAR'], 'NE_SHQYRTIM', staff, {
         message: null,
@@ -448,7 +462,9 @@ export class StaffRequestsService {
         data: { assignedToId: staff.id },
       });
       await this.audit(tx, staff, 'REQUEST_TAKEN', r);
-      await notifyStaff(tx, await staffIdsWithRoles(tx, ['PERGJEGJES']), r.id, `${staffName(staff)} e mori në shqyrtim kërkesën ${r.code}.`, staff.id);
+      // Përgjegjësi dhe kolegët e sektorit e dinë kush e ka marrë
+      const others = [...(await staffIdsWithRoles(tx, ['PERGJEGJES'])), ...(await this.sectorWorkerIds(tx))];
+      await notifyStaff(tx, others, r.id, `${staffName(staff)} e mori në shqyrtim kërkesën ${r.code}.`, staff.id);
     });
     return this.get(id, staff);
   }
@@ -534,6 +550,7 @@ export class StaffRequestsService {
   async addResponseFile(staff: Staff, id: string, type: ResponseFileType, file?: Express.Multer.File) {
     const r = await this.load(id);
     this.assertWorking(staff, r);
+    this.assertPagesSettled(r);
     if (!file) throw new BadRequestException({ message: 'Zgjidhni një skedar' });
     if (file.size > RESPONSE_FILE_MAX_BYTES)
       throw new BadRequestException({ message: `Skedari është më i madh se ${RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB` });
@@ -591,6 +608,7 @@ export class StaffRequestsService {
   async submitResponse(staff: Staff, id: string) {
     const r = await this.load(id);
     this.assertWorking(staff, r);
+    this.assertPagesSettled(r);
     const response = r.responses[0];
     if (!response || response.publishedAt || !response.files.some((f) => f.type === 'SHKRESE_PERCJELLESE'))
       throw new BadRequestException({ message: 'Ngarkoni shkresën e vulosur para se ta dërgoni për miratim' });
@@ -606,6 +624,162 @@ export class StaffRequestsService {
       await this.audit(tx, staff, 'RESPONSE_SUBMITTED', r);
     });
     return this.get(id, staff);
+  }
+
+  /* ───────────── Fletët e përgjigjes ───────────── */
+
+  /**
+   * Punonjësi vendos sa fletë ka përgjigjja dhe lëshon faturën (fletë × 100 lekë pronësore, × 50 biografike).
+   * Qytetari e merr me email; përgjigjja ngarkohet pasi të konfirmohet pagesa. 0 fletë: pa faturë.
+   * Derisa qytetari nuk ka ngarkuar mandat, numri mund të korrigjohet (fatura rilëshohet).
+   */
+  async setPages(staff: Staff, id: string, pages: number) {
+    const r = await this.load(id);
+    this.assertAssignee(staff, r);
+    if (r.status !== 'NE_SHQYRTIM' && r.status !== 'PRET_FOTOKOPJET')
+      throw new ConflictException({ message: `Ky veprim nuk lejohet kur kërkesa është "${requestStatusLabels[r.status]}"` });
+    const inv = pagesInvoice(r);
+    if (inv?.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa për fletët është konfirmuar tashmë' });
+    if (inv?.status === 'MANDAT_I_NGARKUAR')
+      throw new ConflictException({ message: 'Qytetari ka ngarkuar mandatin. Verifikojeni para se të ndryshoni numrin e fletëve.' });
+    if (!r.code) throw new ConflictException({ message: 'Kërkesa nuk ka kod' });
+
+    if (pages === 0) {
+      await this.prisma.$transaction(async (tx) => {
+        if (inv) await tx.invoice.delete({ where: { id: inv.id } });
+        if (r.status === 'PRET_FOTOKOPJET')
+          await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'NE_SHQYRTIM', staff, {
+            message: inv ? 'Fatura për fletët e përgjigjes u anulua: nuk ka fletë për t’u paguar.' : null,
+            internalNote: 'Pa fletë për t’u paguar',
+            data: { pagesFound: 0 },
+          });
+        else await tx.request.update({ where: { id: r.id }, data: { pagesFound: 0 } });
+        await this.audit(tx, staff, 'PAGES_SET', r, { fletë: '0' });
+      });
+      if (inv)
+        this.notify(r, `Kërkesa ${r.code}: fatura për fletët u anulua`, [
+          `Fatura ${inv.referenceCode} për fletët e përgjigjes së kërkesës ${r.code} u anulua.`,
+          'Nuk keni për të paguar fletë. Përgjigjja do t’ju dërgohet pasi të miratohet.',
+        ]);
+      return this.get(id, staff);
+    }
+
+    const price = pagePrice(r.serviceType);
+    const amountLek = pages * price;
+    const now = new Date();
+    const reissue = !!inv;
+    const invoice = await this.prisma.$transaction(async (tx) => {
+      const saved = inv
+        ? await tx.invoice.update({
+            where: { id: inv.id },
+            data: { pages, amountLek, status: 'E_PAPAGUAR', issuedAt: now, rejectionNote: null, paymentSlipId: null, slipUploadedAt: null },
+          })
+        : await tx.invoice.create({
+            data: { requestId: r.id, type: 'FOTOKOPJE', referenceCode: pagesReference(r.code!), pages, amountLek, issuedAt: now },
+          });
+      const message = `Përgjigjja është gati. Paguani ${formatLek(amountLek)} për ${pages} fletë sipas faturës ${saved.referenceCode} dhe ngarkoni mandatin.`;
+      if (r.status === 'NE_SHQYRTIM')
+        await this.transition(tx, r, ['NE_SHQYRTIM'], 'PRET_FOTOKOPJET', staff, {
+          message,
+          internalNote: `Fatura e fletëve: ${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}`,
+          data: { pagesFound: pages },
+        });
+      else
+        await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'PRET_FOTOKOPJET', staff, {
+          message,
+          internalNote: `Fatura e fletëve u ndryshua: ${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}`,
+          data: { pagesFound: pages },
+        });
+      await this.audit(tx, staff, 'PAGES_INVOICE_ISSUED', r, { fletë: String(pages), shuma: formatLek(amountLek), faturë: saved.referenceCode });
+      return saved;
+    });
+
+    // Email-i me faturën bashkëngjitur; nëse PDF-ja nuk krijohet (pa llogari bankare), qytetari e gjen në llogari
+    const pdf = await renderPagesInvoice(r, invoice, 'sq').catch(() => null);
+    const attachments: MailAttachment[] = pdf
+      ? [{ filename: pagesFileName(invoice.referenceCode, 'sq'), content: pdf, contentType: 'application/pdf' }]
+      : [];
+    this.notify(
+      r,
+      reissue ? `Kërkesa ${r.code}: fatura e përditësuar për përgjigjen` : `Kërkesa ${r.code}: përgjigjja juaj është gati`,
+      [
+        `Përgjigjja juaj për kërkesën ${r.code} është gati.`,
+        `Kryeni pagesën për përgjigjen e marrë sipas faturës bashkëngjitur, të cilën mund ta gjeni edhe në profilin tuaj: ${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}.`,
+        `Në përshkrimin e pagesës shkruani kodin ${invoice.referenceCode}. Pas pagesës, ngarkoni mandatin te kërkesa në llogarinë tuaj. Përgjigjja ju dërgohet pasi punonjësi të konfirmojë pagesën.`,
+      ],
+      attachments,
+    );
+    return this.get(id, staff);
+  }
+
+  /** Mandati i fletëve në rregull: hapet ngarkimi i shkresës dhe i materialeve */
+  async confirmPagesPayment(staff: Staff, id: string, input: z.output<typeof confirmPaymentSchema>) {
+    const r = await this.load(id);
+    this.assertPagesHandler(staff, r);
+    const inv = pagesInvoice(r);
+    if (!inv || r.status !== 'PRET_FOTOKOPJET') throw new ConflictException({ message: 'Nuk ka pagesë fletësh në pritje për këtë kërkesë' });
+    if (inv.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa është konfirmuar tashmë' });
+    if (input.paidAmountLek !== undefined && input.paidAmountLek < inv.amountLek)
+      throw fieldError('paidAmountLek', `Shuma e paguar është më e vogël se fatura (${formatLek(inv.amountLek)})`);
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.invoice.update({
+          where: { id: inv.id },
+          data: {
+            status: 'E_KONFIRMUAR',
+            bankName: input.bankName ?? null,
+            bankTransactionNr: input.bankTransactionNr ?? null,
+            payerName: input.payerName ?? null,
+            paidAmountLek: input.paidAmountLek ?? inv.amountLek,
+            confirmedById: staff.id,
+            confirmedAt: new Date(),
+            rejectionNote: null,
+          },
+        });
+        await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'NE_SHQYRTIM', staff, {
+          message: 'Pagesa për fletët e përgjigjes u konfirmua. Përgjigjja ju dërgohet pasi të miratohet.',
+        });
+        await this.audit(tx, staff, 'PAGES_PAYMENT_CONFIRMED', r, { faturë: inv.referenceCode, shuma: formatLek(inv.amountLek) });
+        await notifyStaff(tx, [r.assignedToId], r.id, `Pagesa për fletët e kërkesës ${r.code} u konfirmua. Mund të ngarkoni shkresën dhe përgjigjen.`, staff.id);
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
+        throw fieldError('bankTransactionNr', 'Ky transaksion është përdorur tashmë për një pagesë tjetër');
+      throw e;
+    }
+    this.notify(r, `Kërkesa ${r.code}: pagesa për fletët u konfirmua`, [
+      `Pagesa për fletët e përgjigjes së kërkesës ${r.code} u konfirmua.`,
+      'Përgjigjja ju dërgohet në llogari pasi të miratohet nga përgjegjësi i sektorit.',
+    ]);
+    return this.get(id, staff);
+  }
+
+  /** Mandati i fletëve nuk është në rregull: qytetari ngarkon një tjetër */
+  async rejectPagesSlip(staff: Staff, id: string, message: string) {
+    const r = await this.load(id);
+    this.assertPagesHandler(staff, r);
+    const inv = pagesInvoice(r);
+    if (!inv?.paymentSlipId || inv.status !== 'MANDAT_I_NGARKUAR')
+      throw new ConflictException({ message: 'Nuk ka mandat në pritje për këtë kërkesë' });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.invoice.update({ where: { id: inv.id }, data: { status: 'E_REFUZUAR', rejectionNote: message } });
+      await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'PRET_FOTOKOPJET', staff, { message: `Mandati për fletët nuk u pranua: ${message}` });
+      await this.audit(tx, staff, 'PAYMENT_SLIP_REJECTED', r, { faturë: inv.referenceCode, arsyeja: message });
+    });
+    this.notify(r, `Kërkesa ${r.code}: mandati për fletët nuk u pranua`, [
+      `Mandati i pagesës për fletët e përgjigjes së kërkesës ${r.code} nuk u pranua.`,
+      `Arsyeja: ${message}`,
+      'Ngarkoni një mandat tjetër nga llogaria juaj.',
+    ]);
+    return this.get(id, staff);
+  }
+
+  /** Fatura e fletëve, siç i shkon qytetarit */
+  async pagesInvoicePdf(id: string, lang: InvoiceLang) {
+    const r = await this.load(id);
+    const inv = pagesInvoice(r);
+    if (!inv) throw new NotFoundException({ message: 'Kërkesa nuk ka faturë për fletët' });
+    return { pdf: await renderPagesInvoice(r, inv, lang), fileName: pagesFileName(inv.referenceCode, lang) };
   }
 
   /* ───────────── Përgjegjësi i sektorit ───────────── */
@@ -654,7 +828,7 @@ export class StaffRequestsService {
       this.assertAssignee(staff, r);
     }
     await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, r, ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM'], 'REFUZUAR', staff, {
+      await this.transition(tx, r, ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'PRANUAR', 'NE_SHQYRTIM', 'NE_MIRATIM', 'PRET_FOTOKOPJET'], 'REFUZUAR', staff, {
         message,
         data: { rejectionReason: message, completedAt: new Date() },
       });
@@ -722,6 +896,22 @@ export class StaffRequestsService {
       });
   }
 
+  /** Pagesën e fletëve e verifikon punonjësi që e ka kërkesën, ose përgjegjësi/superadmini */
+  private assertPagesHandler(staff: Staff, r: Detail) {
+    if (staffRoles(staff).includes('PERGJEGJES')) return;
+    this.assertAssignee(staff, r);
+  }
+
+  /** Shkresa dhe përgjigjja ngarkohen pasi të paguhen fletët (ose kur nuk ka fletë) */
+  private assertPagesSettled(r: Detail) {
+    if (r.pagesFound === 0 || pagesInvoice(r)?.status === 'E_KONFIRMUAR') return;
+    throw new ConflictException({
+      message: pagesInvoice(r)
+        ? 'Përgjigjja ngarkohet pasi të konfirmohet pagesa e fletëve'
+        : 'Vendosni fillimisht numrin e fletëve të përgjigjes dhe lëshoni faturën',
+    });
+  }
+
   /** Përgjigjja ndryshohet vetëm gjatë shqyrtimit, jo kur pret miratimin */
   private assertWorking(staff: Staff, r: Detail) {
     if (r.status !== 'NE_SHQYRTIM')
@@ -785,14 +975,14 @@ export class StaffRequestsService {
   }
 
   /** Qytetari njoftohet me email dhe në llogari (teksti: dy paragrafët e parë të email-it) */
-  private notify(r: Detail, subject: string, paragraphs: string[]) {
+  private notify(r: Detail, subject: string, paragraphs: string[], attachments?: MailAttachment[]) {
     this.prisma.citizenNotification
       .create({ data: { citizenId: r.citizenId, requestId: r.id, text: paragraphs.slice(0, 2).join(' ') || subject } })
       .catch(() => undefined);
     this.mail.notify(r.citizen.email, r.citizen.firstName, subject, paragraphs, {
       url: `${env.PORTAL_URL}/kerkesa/${r.id}`,
       label: 'Hapni kërkesën',
-    });
+    }, attachments);
   }
 
   private dateText(d: Date) {

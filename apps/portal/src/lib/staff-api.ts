@@ -52,6 +52,12 @@ export const staffApi = {
   confirmPayment: (id: string, data: ConfirmPaymentInput) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/confirm-payment`, json('POST', data)),
   rejectSlip: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/reject-slip`, json('POST', { message })),
+  /** Fletët e përgjigjes: lëshon (ose korrigjon) faturën; 0 = pa fletë për pagesë */
+  setPages: (id: string, pages: number) => request<StaffRequestDetail>(`/staff/requests/${id}/pages`, json('POST', { pages })),
+  confirmPagesPayment: (id: string, data: ConfirmPaymentInput) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/pages/confirm-payment`, json('POST', data)),
+  rejectPagesSlip: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/pages/reject-slip`, json('POST', { message })),
+  pagesInvoiceUrl: (id: string, lang: 'sq' | 'en' = 'sq') => `/api/staff/requests/${id}/pages/invoice.pdf${lang === 'en' ? '?lang=en' : ''}`,
   returnRequest: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/return`, json('POST', { message })),
   take: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/take`, json('POST')),
   release: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/release`, json('POST')),

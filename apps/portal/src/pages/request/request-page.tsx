@@ -19,7 +19,7 @@ import { Wizard } from './wizard';
 
 export { formatDate } from './format';
 import { formatDate } from './format';
-import { InvoiceButton, PaymentSteps } from './payment';
+import { InvoiceButton, PagesPaymentSteps, PaymentSteps } from './payment';
 
 export function StatusBadge({ status }: { status: BiographicRequestDetail['status'] }) {
   return (
@@ -74,16 +74,23 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
               </div>
             )}
 
-            {(d.status === 'PRANUAR' || d.status === 'NE_SHQYRTIM') && (
-              <div style={{ marginBottom: 24 }}>
-                <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa u konfirmua. Kërkesa është në shqyrtim.">
-                  <p>
-                    Kërkesën e shqyrtojnë punonjësit e Sektorit të Shërbimit ndaj Qytetarëve. Nëse nevojiten materiale apo
-                    informacione të tjera, do t’ju shkruajnë me email. Përgjigjja do të shfaqet këtu.
-                  </p>
-                </Alert>
-              </div>
-            )}
+            {(d.status === 'PRANUAR' || d.status === 'NE_SHQYRTIM') &&
+              (d.pagesInvoice?.status === 'E_KONFIRMUAR' ? (
+                <div style={{ marginBottom: 24 }}>
+                  <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa për fletët u konfirmua">
+                    <p>Përgjigjja do të shfaqet këtu pasi të miratohet nga përgjegjësi i sektorit. Do t’ju njoftojmë me email.</p>
+                  </Alert>
+                </div>
+              ) : (
+                <div style={{ marginBottom: 24 }}>
+                  <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa u konfirmua. Kërkesa është në shqyrtim.">
+                    <p>
+                      Kërkesën e shqyrtojnë punonjësit e Sektorit të Shërbimit ndaj Qytetarëve. Nëse nevojiten materiale apo
+                      informacione të tjera, do t’ju shkruajnë me email. Përgjigjja do të shfaqet këtu.
+                    </p>
+                  </Alert>
+                </div>
+              ))}
 
             {d.response && (
               <div className="answer">
@@ -114,6 +121,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
             )}
 
             {!d.response && <PaymentSteps detail={d} />}
+            {!d.response && <PagesPaymentSteps detail={d} />}
 
             <h3 className="section-label">Përmbledhja</h3>
             <dl className="facts facts--tight">
@@ -162,6 +170,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
             <h2 className="panel__title" style={{ fontSize: 16 }}>
               Pagesa
             </h2>
+            {d.pagesInvoice && <h3 className="section-label section-label--first">Tarifa e kërkesës</h3>}
             {d.invoice && (
               <dl className="facts">
                 <dt>Shuma</dt>
@@ -175,6 +184,24 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
             <div style={{ marginTop: 18 }}>
               <InvoiceButton detail={d} variant="ghost" />
             </div>
+            {d.pagesInvoice && (
+              <>
+                <h3 className="section-label">Fletët e përgjigjes</h3>
+                <dl className="facts">
+                  <dt>Fletë</dt>
+                  <dd>{d.pagesInvoice.pages}</dd>
+                  <dt>Shuma</dt>
+                  <dd>{formatLek(d.pagesInvoice.amountLek)}</dd>
+                  <dt>Kodi</dt>
+                  <dd className="mono">{d.pagesInvoice.referenceCode}</dd>
+                  <dt>Statusi</dt>
+                  <dd>{invoiceStatusLabels[d.pagesInvoice.status]}</dd>
+                </dl>
+                <div style={{ marginTop: 18 }}>
+                  <InvoiceButton detail={d} variant="ghost" kind="fletet" />
+                </div>
+              </>
+            )}
           </div>
         </aside>
       </div>

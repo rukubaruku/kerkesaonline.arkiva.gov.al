@@ -29,6 +29,7 @@ import {
   assignSchema,
   type AssignInput,
   confirmPaymentSchema,
+  responsePagesSchema,
   staffMessageSchema,
   staffNoteSchema,
   staffReturnSchema,
@@ -100,6 +101,41 @@ export class StaffRequestsController {
   @Roles(...ROLE_GROUPS.payment)
   rejectSlip(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput) {
     return this.service.rejectSlip(staff, id, body.message);
+  }
+
+  /* Fletët e përgjigjes */
+
+  @Post(':id/pages')
+  @HttpCode(200)
+  @Roles(...ROLE_GROUPS.sector)
+  setPages(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(responsePagesSchema)) body: z.output<typeof responsePagesSchema>) {
+    return this.service.setPages(staff, id, body.pages);
+  }
+
+  @Post(':id/pages/confirm-payment')
+  @HttpCode(200)
+  @Roles(...ROLE_GROUPS.sector, ...ROLE_GROUPS.head)
+  confirmPagesPayment(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(confirmPaymentSchema)) body: z.output<typeof confirmPaymentSchema>) {
+    return this.service.confirmPagesPayment(staff, id, body);
+  }
+
+  @Post(':id/pages/reject-slip')
+  @HttpCode(200)
+  @Roles(...ROLE_GROUPS.sector, ...ROLE_GROUPS.head)
+  rejectPagesSlip(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput) {
+    return this.service.rejectPagesSlip(staff, id, body.message);
+  }
+
+  @Get(':id/pages/invoice.pdf')
+  async pagesInvoice(@Param('id', uuid) id: string, @Query('lang') lang: string | undefined, @Res() res: Response) {
+    const { pdf, fileName } = await this.service.pagesInvoicePdf(id, lang === 'en' ? 'en' : 'sq');
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Length': String(pdf.length),
+      'Content-Disposition': `inline; filename="${fileName}"`,
+      'Cache-Control': 'private, no-store',
+    });
+    res.end(pdf);
   }
 
   /* Sektori */

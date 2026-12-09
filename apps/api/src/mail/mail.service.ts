@@ -67,7 +67,14 @@ export class MailService {
    * Njoftim i shkurtër për qytetarin (vendimet e punonjësit).
    * Nuk e ndal veprimin nëse SMTP dështon: gabimi shkruhet në log.
    */
-  notify(to: string, firstName: string, subject: string, paragraphs: string[], link?: { url: string; label: string }) {
+  notify(
+    to: string,
+    firstName: string,
+    subject: string,
+    paragraphs: string[],
+    link?: { url: string; label: string },
+    attachments?: MailAttachment[],
+  ) {
     const text = [`Përshëndetje ${firstName},`, '', ...paragraphs.flatMap((p) => [p, '']), ...(link ? [`${link.label}: ${link.url}`, ''] : []), 'Drejtoria e Përgjithshme e Arkivave'].join('\n');
     const html = `
 <div style="font-family:Arial,Helvetica,sans-serif;color:#292728;max-width:520px;line-height:1.5">
@@ -76,17 +83,24 @@ export class MailService {
   ${link ? `<p style="margin:20px 0"><a href="${escapeHtml(link.url)}" style="background:#292728;color:#fff;padding:10px 16px;border-radius:3px;text-decoration:none">${escapeHtml(link.label)}</a></p>` : ''}
   <p style="color:#5f5a55;margin-top:24px">Drejtoria e Përgjithshme e Arkivave</p>
 </div>`;
-    this.send(to, subject, text, html).catch((e: Error) => this.logger.error(`Email-i për ${to} nuk u dërgua: ${e.message}`));
+    this.send(to, subject, text, html, attachments).catch((e: Error) => this.logger.error(`Email-i për ${to} nuk u dërgua: ${e.message}`));
   }
 
-  private async send(to: string, subject: string, text: string, html: string) {
+  private async send(to: string, subject: string, text: string, html: string, attachments?: MailAttachment[]) {
     if (!this.transporter) {
       // Vetëm në zhvillim: pa SMTP, mesazhi shfaqet në konsolë
-      this.logger.log(`\n── Email për ${to} ──\n${subject}\n\n${text}\n──────────`);
+      const files = attachments?.length ? `\n[bashkëngjitur: ${attachments.map((a) => a.filename).join(', ')}]` : '';
+      this.logger.log(`\n── Email për ${to} ──\n${subject}\n\n${text}${files}\n──────────`);
       return;
     }
-    await this.transporter.sendMail({ from: env.MAIL_FROM, to, subject, text, html });
+    await this.transporter.sendMail({ from: env.MAIL_FROM, to, subject, text, html, attachments });
   }
+}
+
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
 }
 
 const escapeHtml = (s: string) =>

@@ -30,7 +30,7 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
   PRANUAR: 'Pranuar',
   NE_SHQYRTIM: 'Në shqyrtim',
   NE_MIRATIM: 'Në miratim',
-  PRET_FOTOKOPJET: 'Pret pagesën e fotokopjeve',
+  PRET_FOTOKOPJET: 'Pret pagesën e fletëve',
   PERFUNDUAR: 'E përfunduar',
   RISHIKIM: 'Në rishikim',
 };
@@ -51,6 +51,10 @@ export const MAX_DRAFTS = 10;
 export const REQUEST_DOC_MAX_BYTES = 10 * 1024 * 1024;
 export const REQUEST_DOC_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 export const REQUEST_DOCS_MAX = 20;
+
+/** Çmimi i një flete të përgjigjes (fotokopje), sipas llojit të kërkesës */
+export const pagePrice = (service: ServiceType) => FEES[service].copy;
+export const MAX_RESPONSE_PAGES = 5000;
 
 export const formatLek = (n: number) => `${n.toLocaleString('de-DE')} lekë`;
 
@@ -528,6 +532,8 @@ export const invoiceStatusLabels: Record<InvoiceStatus, string> = {
 export interface RequestInvoice {
   referenceCode: string;
   amountLek: number;
+  /** Vetëm te fatura e fletëve të përgjigjes */
+  pages: number | null;
   status: InvoiceStatus;
   issuedAt: string;
   /** Mandati i ngarkuar nga qytetari */
@@ -566,6 +572,8 @@ export interface BiographicRequestDetail extends RequestSummary {
   form: BiographicForm;
   documents: RequestDocument[];
   invoice: RequestInvoice | null;
+  /** Fatura e fletëve të përgjigjes, kur punonjësi e ka lëshuar */
+  pagesInvoice: RequestInvoice | null;
   /** Mesazhi i punonjësit për statusin aktual (p.sh. çfarë duhet plotësuar) */
   staffMessage: string | null;
   /** Përgjigjja e miratuar; bosh deri sa përgjegjësi i sektorit ta miratojë */

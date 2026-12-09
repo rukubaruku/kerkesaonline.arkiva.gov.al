@@ -48,6 +48,8 @@ export interface InvoiceData {
   payerEmail: string;
   portalUrl: string;
   lang?: InvoiceLang;
+  /** Fatura e fletëve të përgjigjes: përgjigjja dërgohet pas konfirmimit të pagesës */
+  kind?: 'fee' | 'pages';
 }
 
 const T = {
@@ -211,7 +213,9 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
             : `Pay ${amount} to one of the accounts above, at the bank counter or via e-banking.`,
           `In the payment description write only the code ${data.referenceCode}. Without it the payment cannot be matched to your request.`,
           `Upload a photo or scan of the payment slip in your account at ${site}.`,
-          'The response deadline starts when an archive officer confirms the payment.',
+          data.kind === 'pages'
+            ? 'The response is sent to your account once an archive officer confirms the payment.'
+            : 'The response deadline starts when an archive officer confirms the payment.',
           ...(env.INVOICE_NOTE_EN ? [env.INVOICE_NOTE_EN] : []),
         ]
       : [
@@ -220,7 +224,9 @@ export function renderInvoice(data: InvoiceData): Promise<Buffer> {
             : `Paguani ${amount} në cilëndo nga llogaritë e mësipërme, në sportel ose në e-banking.`,
           `Në përshkrimin e pagesës shkruani vetëm kodin ${data.referenceCode}. Pa këtë kod pagesa nuk lidhet dot me kërkesën.`,
           `Ngarkoni foton ose skanimin e mandatit në llogarinë tuaj te ${site}.`,
-          'Afati i përgjigjes fillon kur punonjësi i arkivit konfirmon pagesën.',
+          data.kind === 'pages'
+            ? 'Përgjigjja ju dërgohet në llogari pasi punonjësi i arkivit konfirmon pagesën.'
+            : 'Afati i përgjigjes fillon kur punonjësi i arkivit konfirmon pagesën.',
           ...(env.INVOICE_NOTE ? [env.INVOICE_NOTE] : []),
         ];
   doc.font('b').fontSize(10.5).fillColor(INK).text(t.steps, L, y);
