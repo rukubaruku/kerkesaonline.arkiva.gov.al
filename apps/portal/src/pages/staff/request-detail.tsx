@@ -156,6 +156,7 @@ function MessageForm({ mode, detail, onDone, onCancel }: { mode: Exclude<Mode, '
       className="action-form"
       onSubmit={(e) => {
         e.preventDefault();
+        if (!text.trim()) return setError(`${copy.label} nuk mund të jetë bosh`);
         if (text.trim().length < copy.min) return setError(`Shkruani ${copy.label.toLowerCase()} (të paktën ${copy.min} karaktere)`);
         setError(null);
         m.mutate();
@@ -476,6 +477,7 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
   const [pages, setPages] = useState(() => String(inv?.pages ?? ''));
   const [mode, setMode] = useState<'confirm' | 'reject' | 'none' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pagesError, setPagesError] = useState<string | undefined>();
   const n = Number(pages);
   const valid = pages.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_RESPONSE_PAGES;
 
@@ -488,7 +490,10 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
   const issue = useMutation({
     mutationFn: (count: number) => staffApi.setPages(detail.id, count),
     onSuccess: done,
-    onError: (e) => setError(e instanceof ApiError ? (e.fieldErrors.pages ?? e.message) : errorText(e)),
+    onError: (e) => {
+      if (e instanceof ApiError && e.fieldErrors.pages) setPagesError(e.fieldErrors.pages);
+      else setError(errorText(e));
+    },
   });
   const confirm = useMutation({
     mutationFn: () => staffApi.confirmPagesPayment(detail.id, {}),
@@ -524,7 +529,8 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
           className="pages-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!valid) return setError('Shkruani numrin e fletëve (1 deri në 5000)');
+            if (!pages.trim()) return setPagesError('Numri i fletëve nuk mund të jetë bosh');
+            if (!valid) return setPagesError('Shkruani numrin e fletëve (1 deri në 5000)');
             issue.mutate(n);
           }}
           noValidate
@@ -538,12 +544,21 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
               max={MAX_RESPONSE_PAGES}
               step={1}
               value={pages}
+              invalid={!!pagesError}
+              aria-describedby={pagesError ? 'pages-error' : undefined}
               onChange={(e) => {
                 setPages(e.target.value);
                 setError(null);
+                setPagesError(undefined);
               }}
               autoFocus={editing}
             />
+            {pagesError && (
+              <p className="field__error" id="pages-error" role="alert">
+                <AlertCircle size={14} aria-hidden />
+                {pagesError}
+              </p>
+            )}
           </label>
           <div className="pages-form__total" aria-live="polite">
             {valid ? (
@@ -555,7 +570,7 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
             )}
           </div>
           <div className="action-list" style={{ marginTop: 0 }}>
-            <Button type="submit" size="sm" loading={issue.isPending && issue.variables !== 0} disabled={!valid}>
+            <Button type="submit" size="sm" loading={issue.isPending && issue.variables !== 0}>
               <Send size={16} aria-hidden /> {inv ? 'Ridërgo faturën' : 'Gjenero faturën dhe dërgoja qytetarit'}
             </Button>
             {editing && (
@@ -969,7 +984,15 @@ export function StaffRequestPage() {
   const late = d.deadlineAt && new Date(d.deadlineAt) < new Date() && d.status !== 'PERFUNDUAR' && d.status !== 'REFUZUAR';
   const slip = inv?.slip;
   const c = d.citizen;
-  const idDocs = (c ? [c.idFrontId && { id: c.idFrontId, label: 'Para' }, c.idBackId && { id: c.idBackId, label: 'Mbrapa' }] : []).filter(Boolean) as {
+  const idDocs = (
+    c
+      ? [
+          c.idFrontId && { id: c.idFrontId, label: 'Para' },
+          c.idBackId && { id: c.idBackId, label: 'Mbrapa' },
+          c.idSelfieId && { id: c.idSelfieId, label: 'Selfie' },
+        ]
+      : []
+  ).filter(Boolean) as {
     id: string;
     label: string;
   }[];

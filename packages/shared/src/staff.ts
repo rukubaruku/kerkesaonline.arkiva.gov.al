@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { emptyMessage } from './messages';
 import type {
   BiographicForm,
   InvoiceStatus,
@@ -55,13 +56,18 @@ export const staffRoleDescriptions: Record<StaffRole, string> = {
 export const STAFF_PASSWORD_MIN = 8;
 
 const personName = (label: string) =>
-  z.string().trim().min(2, `Shkruani ${label}`).max(60, 'Maksimumi 60 karaktere');
+  z
+    .string()
+    .trim()
+    .min(1, emptyMessage(label))
+    .min(2, `${label} duhet të ketë të paktën 2 shkronja`)
+    .max(60, 'Maksimumi 60 karaktere');
 
 /** Superadmini krijon ose ndryshon një punonjës */
 export const staffMemberSchema = z.object({
-  email: z.string().trim().toLowerCase().email('Adresa e email-it nuk është e saktë').max(120),
-  firstName: personName('emrin'),
-  lastName: personName('mbiemrin'),
+  email: z.string().trim().toLowerCase().min(1, emptyMessage('Email')).email('Adresa e email-it nuk është e saktë').max(120),
+  firstName: personName('Emri'),
+  lastName: personName('Mbiemri'),
   roles: z
     .array(z.enum(['ADMIN', 'INFORMACION', 'SEKTORI', 'PERGJEGJES']))
     .min(1, 'Zgjidhni të paktën një rol')
@@ -72,13 +78,14 @@ export type StaffMemberInput = z.input<typeof staffMemberSchema>;
 /** Punonjësi ndryshon fjalëkalimin e vet (edhe të përkohshmin, në hyrjen e parë) */
 export const changePasswordSchema = z
   .object({
-    current: z.string().min(1, 'Shkruani fjalëkalimin aktual'),
+    current: z.string().min(1, emptyMessage('Fjalëkalimi aktual')),
     next: z
       .string()
+      .min(1, emptyMessage('Fjalëkalimi i ri'))
       .min(STAFF_PASSWORD_MIN, `Të paktën ${STAFF_PASSWORD_MIN} karaktere`)
       .max(200)
       .refine((v) => /[a-zA-Z]/.test(v) && /\d/.test(v), 'Përdorni shkronja dhe shifra'),
-    repeat: z.string(),
+    repeat: z.string().min(1, emptyMessage('Përsëritja e fjalëkalimit')),
   })
   .refine((v) => v.next === v.repeat, { path: ['repeat'], message: 'Fjalëkalimet nuk përputhen' })
   .refine((v) => v.next !== v.current, { path: ['next'], message: 'Zgjidhni një fjalëkalim të ri, jo të njëjtin' });
@@ -105,8 +112,8 @@ export interface StaffMemberSaved {
 }
 
 export const staffLoginSchema = z.object({
-  email: z.string().trim().toLowerCase().email('Adresa e email-it nuk është e saktë'),
-  password: z.string().min(1, 'Shkruani fjalëkalimin'),
+  email: z.string().trim().toLowerCase().min(1, emptyMessage('Email')).email('Adresa e email-it nuk është e saktë'),
+  password: z.string().min(1, emptyMessage('Fjalëkalimi')),
 });
 export type StaffLoginInput = z.infer<typeof staffLoginSchema>;
 
@@ -123,8 +130,13 @@ export interface StaffLoginChallenge {
 export type StaffLoginResult = StaffMe | StaffLoginChallenge;
 export const isLoginChallenge = (r: StaffLoginResult): r is StaffLoginChallenge => 'twoFactor' in r;
 
-const message = (min: number, label: string) =>
-  z.string().trim().min(min, `Shkruani ${label} (të paktën ${min} karaktere)`).max(2000, 'Maksimumi 2000 karaktere');
+const message = (min: number, label: string, name: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, emptyMessage(name))
+    .min(min, `Shkruani ${label} (të paktën ${min} karaktere)`)
+    .max(2000, 'Maksimumi 2000 karaktere');
 
 /** Konfirmimi i pagesës: punonjësi e kontrollon mandatin me sy; të dhënat e bankës janë opsionale */
 const optionalText = (max: number) =>
@@ -153,10 +165,10 @@ export const responsePagesSchema = z.object({
 export type ResponsePagesInput = z.input<typeof responsePagesSchema>;
 
 /** Arsyeja kur përgjegjësi e kthen përgjigjen te punonjësi */
-export const staffReturnSchema = z.object({ message: message(5, 'arsyen e kthimit') });
+export const staffReturnSchema = z.object({ message: message(5, 'arsyen e kthimit', 'Arsyeja e kthimit') });
 
 /** Mesazh për qytetarin: refuzim mandati, kthim për plotësim, refuzim kërkese */
-export const staffMessageSchema = z.object({ message: message(10, 'shpjegimin për qytetarin') });
+export const staffMessageSchema = z.object({ message: message(10, 'shpjegimin për qytetarin', 'Shpjegimi për qytetarin') });
 export type StaffMessageInput = z.infer<typeof staffMessageSchema>;
 
 /** Përgjegjësi i kalon kërkesën një punonjësi të sektorit */
@@ -214,21 +226,24 @@ export function defaultQueueTab(roles: StaffRole[]): QueueTab {
 export const seesOnlyOwn = (roles: StaffRole[]) =>
   roles.includes('SEKTORI') && !roles.includes('PERGJEGJES') && !roles.includes('ADMIN');
 
-export const staffNoteSchema = z.object({ text: message(2, 'shënimin') });
+export const staffNoteSchema = z.object({ text: message(2, 'shënimin', 'Shënimi') });
 
 /** Miratimi manual i kartës: punonjësi konfirmon numrat që lexon në foto */
 export const approveIdSchema = z.object({
   nid: z
     .string()
     .transform((v) => v.replace(/\s/g, '').toUpperCase())
-    .refine((v) => /^[A-Z]\d{8}[A-Z]$/.test(v), 'Numri personal ka formatin J00101001A'),
+    .refine((v) => v.length > 0, emptyMessage('Numri personal'))
+    .refine((v) => !v || /^[A-Z]\d{8}[A-Z]$/.test(v), 'Numri personal ka formatin J00101001A'),
   documentNumber: z
     .string()
     .transform((v) => v.replace(/\s/g, '').toUpperCase())
-    .refine((v) => /^[A-Z0-9]{6,12}$/.test(v), 'Numri i dokumentit ka 6–12 shkronja ose shifra'),
+    .refine((v) => v.length > 0, emptyMessage('Numri i dokumentit'))
+    .refine((v) => !v || /^[A-Z0-9]{6,12}$/.test(v), 'Numri i dokumentit ka 6–12 shkronja ose shifra'),
   expiresOn: z
     .string()
-    .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v), 'Shkruani datën e skadencës')
+    .min(1, emptyMessage('Data e skadencës'))
+    .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Data e skadencës nuk është e saktë')
     .refine((v) => new Date(v) > new Date(), 'Karta ka skaduar'),
 });
 export type ApproveIdInput = z.input<typeof approveIdSchema>;
@@ -282,7 +297,7 @@ export interface StaffQueueResponse {
 
 export interface StaffDocument {
   id: string;
-  type: RequestDocType | 'MANDAT_PAGESE' | 'KARTE_ID_PARA' | 'KARTE_ID_MBRAPA';
+  type: RequestDocType | 'MANDAT_PAGESE' | 'KARTE_ID_PARA' | 'KARTE_ID_MBRAPA' | 'KARTE_ID_SELFIE';
   originalName: string;
   mimeType: string;
   sizeBytes: number;
@@ -373,6 +388,7 @@ export interface StaffRequestDetail {
     idVerifiedAt: string | null;
     idFrontId: string | null;
     idBackId: string | null;
+    idSelfieId: string | null;
   } | null;
   documents: StaffDocument[];
   invoice: StaffInvoice | null;
@@ -403,6 +419,7 @@ export interface IdReview {
   attempts: number;
   frontId: string | null;
   backId: string | null;
+  selfieId: string | null;
   createdAt: string;
 }
 

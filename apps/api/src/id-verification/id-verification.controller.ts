@@ -7,7 +7,7 @@ import { CitizenGuard, CitizenId, ZodPipe } from '../common/http';
 import { IdVerificationService } from './id-verification.service';
 import { MrzReader } from './mrz-reader';
 
-type Files = { front?: Express.Multer.File[]; back?: Express.Multer.File[] };
+type Files = { front?: Express.Multer.File[]; back?: Express.Multer.File[]; selfie?: Express.Multer.File[] };
 
 @Controller('id-verification')
 @UseGuards(CitizenGuard)
@@ -21,8 +21,9 @@ export class IdVerificationController {
       [
         { name: 'front', maxCount: 1 },
         { name: 'back', maxCount: 1 },
+        { name: 'selfie', maxCount: 1 },
       ],
-      { storage: memoryStorage(), limits: { fileSize: ID_IMAGE_MAX_BYTES + 1, files: 2, fields: 4 } },
+      { storage: memoryStorage(), limits: { fileSize: ID_IMAGE_MAX_BYTES + 1, files: 3, fields: 4 } },
     ),
   )
   submit(
@@ -30,7 +31,7 @@ export class IdVerificationController {
     @Body(new ZodPipe(idDetailsSchema)) body: { documentNumber: string; nid: string },
     @UploadedFiles() files: Files,
   ) {
-    return this.service.submit(citizenId, body, files?.front?.[0], files?.back?.[0]);
+    return this.service.submit(citizenId, body, files?.front?.[0], files?.back?.[0], files?.selfie?.[0]);
   }
 
   @Get('latest')

@@ -11,8 +11,11 @@ import {
   Crop,
   Info,
   Lightbulb,
+  Glasses,
   ScanLine,
+  ScanFace,
   ShieldCheck,
+  Sun,
   UserCheck,
 } from 'lucide-react';
 import {
@@ -24,6 +27,7 @@ import {
 } from '@arkiva/shared';
 import { Alert, Button, Field, Input } from '../../components/form';
 import { IdUpload } from '../../components/id-upload';
+import { SelfieCapture } from '../../components/selfie-capture';
 import { ApiError, api, queryClient, setMe } from '../../lib/api';
 
 type View = 'form' | 'processing' | 'result';
@@ -32,13 +36,18 @@ type View = 'form' | 'processing' | 'result';
 interface Draft {
   front: File | null;
   back: File | null;
+  selfie: File | null;
   values?: IdDetailsInput;
 }
 
 export function StepId({ me }: { me: MeResponse }) {
   const [view, setView] = useState<View>(me.idStatus === 'NE_PERPUNIM' ? 'processing' : 'form');
   const [result, setResult] = useState<IdVerificationResponse | null>(null);
-  const [draft, setDraft] = useState<Draft>({ front: null, back: null });
+  const [draft, setDraft] = useState<Draft>({
+    front: null,
+    back: null,
+    selfie: null,
+  });
 
   // Rezultati i fundit, që qytetari ta shohë nëse rifreskon faqen
   useEffect(() => {
@@ -105,7 +114,12 @@ function IdForm({
 }) {
   const [front, setFront] = useState<File | null>(draft.front);
   const [back, setBack] = useState<File | null>(draft.back);
-  const [fileErrors, setFileErrors] = useState<{ front?: string; back?: string }>({});
+  const [selfie, setSelfie] = useState<File | null>(draft.selfie);
+  const [fileErrors, setFileErrors] = useState<{
+    front?: string;
+    back?: string;
+    selfie?: string;
+  }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -120,33 +134,41 @@ function IdForm({
 
   const flagged = new Set(previous?.mismatchedFields ?? []);
 
-  const onSubmit = handleSubmit(async (data) => {
-    const missing = {
-      front: front ? undefined : 'Ngarkoni foton e anës së përparme',
-      back: back ? undefined : 'Ngarkoni foton e anës së pasme',
-    };
-    if (missing.front || missing.back) {
-      setFileErrors(missing);
-      return;
-    }
-    setFormError(null);
-    const form = new FormData();
-    form.append('documentNumber', data.documentNumber);
-    form.append('nid', data.nid);
-    form.append('front', front!);
-    form.append('back', back!);
-    try {
-      await api.submitId(form);
-      onSubmitted({ front, back, values: data });
-    } catch (e) {
-      if (e instanceof ApiError) {
-        const { front: fe, back: be, ...rest } = e.fieldErrors;
-        if (fe || be) setFileErrors({ front: fe, back: be });
-        Object.entries(rest).forEach(([k, m]) => setError(k as keyof IdDetailsInput, { message: m }));
-        if (!fe && !be && !Object.keys(rest).length) setFormError(e.message);
-      } else setFormError('Ndodhi një gabim. Provoni përsëri.');
-    }
+  const missingFiles = () => ({
+    front: front ? undefined : 'Fotoja e anës së përparme nuk mund të mungojë',
+    back: back ? undefined : 'Fotoja e anës së pasme nuk mund të mungojë',
+    selfie: selfie ? undefined : 'Selfie nuk mund të mungojë. Hapni kamerën dhe bëni foton.',
   });
+
+  // Gabimet e fotove shfaqen bashkë me ato të fushave, jo vetëm pasi fushat të jenë në rregull
+  const onSubmit = handleSubmit(
+    async (data) => {
+      const missing = missingFiles();
+      if (missing.front || missing.back || missing.selfie) {
+        setFileErrors(missing);
+        return;
+      }
+      setFormError(null);
+      const form = new FormData();
+      form.append('documentNumber', data.documentNumber);
+      form.append('nid', data.nid);
+      form.append('front', front!);
+      form.append('back', back!);
+      form.append('selfie', selfie!);
+      try {
+        await api.submitId(form);
+        onSubmitted({ front, back, selfie, values: data });
+      } catch (e) {
+        if (e instanceof ApiError) {
+          const { front: fe, back: be, selfie: se, ...rest } = e.fieldErrors;
+          if (fe || be || se) setFileErrors({ front: fe, back: be, selfie: se });
+          Object.entries(rest).forEach(([k, m]) => setError(k as keyof IdDetailsInput, { message: m }));
+          if (!fe && !be && !se && !Object.keys(rest).length) setFormError(e.message);
+        } else setFormError('Ndodhi një gabim. Provoni përsëri.');
+      }
+    },
+    () => setFileErrors(missingFiles()),
+  );
 
   return (
     <form onSubmit={onSubmit} noValidate className="enter">
@@ -155,8 +177,8 @@ function IdForm({
           <div>
             <h2 className="panel__title">Verifikoni kartën e identitetit</h2>
             <p className="panel__desc">
-              Ngarkoni të dyja anët e kartës. Sistemi lexon rreshtat në fund të anës së pasme dhe i krahason me numrat që
-              shkruani.
+              Ngarkoni të dyja anët e kartës dhe bëni një selfie me kamerë. Sistemi lexon rreshtat në fund të anës së
+              pasme dhe i krahason me numrat që shkruani.
             </p>
           </div>
           <span className="step-head__count">3 / 3</span>
@@ -169,9 +191,13 @@ function IdForm({
         )}
         {previous?.reviewNote && (
           <div style={{ marginBottom: 20 }}>
-            <Alert tone="warn" icon={<AlertTriangle size={18} />} title="Punonjësi i arkivit nuk e verifikoi dot kartën">
+            <Alert
+              tone="warn"
+              icon={<AlertTriangle size={18} />}
+              title="Punonjësi i arkivit nuk e verifikoi dot kartën"
+            >
               <p style={{ whiteSpace: 'pre-line' }}>{previous.reviewNote}</p>
-              <p style={{ marginTop: 6 }}>Ngarkoni foto të reja të të dy anëve.</p>
+              <p style={{ marginTop: 6 }}>Ngarkoni foto të reja të të dy anëve dhe bëni një selfie të re.</p>
             </Alert>
           </div>
         )}
@@ -232,20 +258,64 @@ function IdForm({
           </p>
         </div>
 
+        <h3 className="section-label">Selfie</h3>
+        <div className="selfie-block">
+          <SelfieCapture
+            file={selfie}
+            onChange={(f) => {
+              setSelfie(f);
+              setFileErrors((x) => ({ ...x, selfie: undefined }));
+            }}
+            error={fileErrors.selfie}
+            onError={(m) => setFileErrors((x) => ({ ...x, selfie: m }))}
+          />
+          <div className="selfie-tips" aria-label="Këshilla për selfien">
+            <p>
+              <ScanFace size={16} aria-hidden />
+              Vendoseni fytyrën brenda ovalit dhe shikoni drejt kamerës.
+            </p>
+            <p>
+              <Sun size={16} aria-hidden />
+              Qëndroni në vend me dritë, me dritën përpara jush.
+            </p>
+            <p>
+              <Glasses size={16} aria-hidden />
+              Pa syze dielli, kapelë ose maskë.
+            </p>
+            <p>
+              <ShieldCheck size={16} aria-hidden />
+              Selfie përdoret vetëm për të konfirmuar që karta është e juaja.
+            </p>
+          </div>
+        </div>
+
         <h3 className="section-label">Numrat e kartës</h3>
         <div className="grid grid--2">
           <Field
             label="Numri i dokumentit"
-            error={errors.documentNumber?.message ?? (flagged.has('documentNumber') && !dirtyFields.documentNumber ? 'Kontrolloni këtë numër' : undefined)}
+            error={
+              errors.documentNumber?.message ??
+              (flagged.has('documentNumber') && !dirtyFields.documentNumber ? 'Kontrolloni këtë numër' : undefined)
+            }
             hint="Shkruajeni ashtu siç është në kartë."
           >
             {({ id, describedBy, invalid }) => (
-              <Input id={id} mono autoComplete="off" spellCheck={false} aria-describedby={describedBy} invalid={invalid} {...register('documentNumber')} />
+              <Input
+                id={id}
+                mono
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                {...register('documentNumber')}
+              />
             )}
           </Field>
           <Field
             label="Numri personal (NID)"
-            error={errors.nid?.message ?? (flagged.has('nid') && !dirtyFields.nid ? 'Kontrolloni këtë numër' : undefined)}
+            error={
+              errors.nid?.message ?? (flagged.has('nid') && !dirtyFields.nid ? 'Kontrolloni këtë numër' : undefined)
+            }
             hint="10 karaktere, p.sh. J00101001A"
           >
             {({ id, describedBy, invalid }) => (
@@ -266,7 +336,15 @@ function IdForm({
       </div>
 
       <div className="panel__footer">
-        <span style={{ fontSize: 13.5, color: 'var(--muted)', display: 'flex', gap: 8, alignItems: 'center' }}>
+        <span
+          style={{
+            fontSize: 13.5,
+            color: 'var(--muted)',
+            display: 'flex',
+            gap: 8,
+            alignItems: 'center',
+          }}
+        >
           <ShieldCheck size={16} aria-hidden />
           Fotot ruhen të enkriptuara dhe nuk dalin nga institucioni.
         </span>
@@ -322,7 +400,11 @@ function Processing({ onDone }: { onDone: (r: IdVerificationResponse) => void })
           return (
             <li key={s} data-state={state}>
               <span className="progress__icon" aria-hidden>
-                {state === 'done' ? <Check size={14} strokeWidth={3} /> : state === 'active' ? <span className="spinner" style={{ width: 12, height: 12 }} /> : null}
+                {state === 'done' ? (
+                  <Check size={14} strokeWidth={3} />
+                ) : state === 'active' ? (
+                  <span className="spinner" style={{ width: 12, height: 12 }} />
+                ) : null}
               </span>
               {s}
             </li>
@@ -346,7 +428,9 @@ function Result({ result, onRetry }: { result: IdVerificationResponse; onRetry: 
             <CheckCircle2 size={28} />
           </div>
           <h2 className="panel__title">Karta u verifikua</h2>
-          <p className="panel__desc">Llogaria juaj është gati. Tani mund të bëni kërkesa për të dhëna biografike dhe pronësore.</p>
+          <p className="panel__desc">
+            Llogaria juaj është gati. Tani mund të bëni kërkesa për të dhëna biografike dhe pronësore.
+          </p>
         </div>
         <div className="panel__footer">
           <span />
@@ -372,8 +456,8 @@ function Result({ result, onRetry }: { result: IdVerificationResponse; onRetry: 
           </div>
           <h2 className="panel__title">Karta do të kontrollohet nga një punonjës</h2>
           <p className="panel__desc">
-            Sistemi nuk e verifikoi dot kartën automatikisht. Një punonjës i arkivit do t'i shohë fotot dhe do t'ju njoftojë me
-            email. Ndërkohë mund të filloni të plotësoni kërkesën; ajo dërgohet pasi të verifikohet karta.
+            Sistemi nuk e verifikoi dot kartën automatikisht. Një punonjës i arkivit do t'i shohë fotot dhe do t'ju
+            njoftojë me email. Ndërkohë mund të filloni të plotësoni kërkesën; ajo dërgohet pasi të verifikohet karta.
           </p>
         </div>
         <div className="panel__footer">
@@ -418,7 +502,8 @@ function Result({ result, onRetry }: { result: IdVerificationResponse; onRetry: 
         {(result.mismatchedFields.includes('firstName') || result.mismatchedFields.includes('lastName')) && (
           <div style={{ marginTop: 16 }}>
             <Alert tone="info" icon={<Info size={18} />}>
-              Emri dhe mbiemri i llogarisë duhet të jenë si në kartë. Nëse keni gabuar gjatë regjistrimit, na kontaktoni.
+              Emri dhe mbiemri i llogarisë duhet të jenë si në kartë. Nëse keni gabuar gjatë regjistrimit, na
+              kontaktoni.
             </Alert>
           </div>
         )}

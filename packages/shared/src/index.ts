@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { emptyMessage } from './messages';
 
 /* ───────────── Formatet ───────────── */
 
@@ -56,33 +57,34 @@ export const passwordScore = (p: string): number => {
 
 const personName = (label: string) =>
   z
-    .string({ required_error: `Shkruani ${label}` })
+    .string({ required_error: emptyMessage(label) })
     .trim()
-    .min(2, `Shkruani ${label}`)
-    .max(60, `${label[0].toUpperCase()}${label.slice(1)} është shumë i gjatë`)
+    .min(1, emptyMessage(label))
+    .min(2, `${label} duhet të ketë të paktën 2 shkronja`)
+    .max(60, `${label} është shumë i gjatë`)
     .regex(NAME_REGEX, 'Përdorni vetëm shkronja');
 
 export const registerSchema = z
   .object({
-    firstName: personName('emrin'),
-    fatherName: personName('atësinë'),
-    lastName: personName('mbiemrin'),
+    firstName: personName('Emri'),
+    fatherName: personName('Atësia'),
+    lastName: personName('Mbiemri'),
     email: z
       .string()
       .trim()
       .toLowerCase()
-      .min(1, 'Shkruani adresën e email-it')
+      .min(1, emptyMessage('Email'))
       .email('Adresa e email-it nuk është e saktë'),
     phone: z
       .string()
-      .min(1, 'Shkruani numrin e celularit')
+      .min(1, emptyMessage('Numri i celularit'))
       .transform(normalizeMobile)
       .refine((v) => MOBILE_REGEX.test(v), 'Shkruani një numër celulari shqiptar, p.sh. 069 123 4567'),
     password: z
       .string()
-      .min(1, 'Zgjidhni një fjalëkalim')
+      .min(1, emptyMessage('Fjalëkalimi'))
       .refine((p) => passwordRules.every((r) => r.test(p)), 'Fjalëkalimi nuk i plotëson kërkesat'),
-    confirmPassword: z.string().min(1, 'Shkruani përsëri fjalëkalimin'),
+    confirmPassword: z.string().min(1, emptyMessage('Përsëritja e fjalëkalimit')),
     acceptPrivacy: z.literal(true, {
       errorMap: () => ({ message: 'Duhet të pranoni njoftimin për privatësinë' }),
     }),
@@ -98,13 +100,19 @@ export type RegisterData = z.output<typeof registerSchema>;
 export const verifyEmailSchema = z.object({
   code: z
     .string()
+    .min(1, emptyMessage('Kodi'))
     .regex(new RegExp(`^\\d{${EMAIL_CODE_LENGTH}}$`), `Kodi ka ${EMAIL_CODE_LENGTH} shifra`),
 });
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email('Adresa e email-it nuk është e saktë'),
-  password: z.string().min(1, 'Shkruani fjalëkalimin'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, emptyMessage('Email'))
+    .email('Adresa e email-it nuk është e saktë'),
+  password: z.string().min(1, emptyMessage('Fjalëkalimi')),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
@@ -112,12 +120,12 @@ export const idDetailsSchema = z.object({
   documentNumber: z
     .string()
     .transform(normalizeCode)
-    .refine((v) => v.length > 0, 'Shkruani numrin e dokumentit')
+    .refine((v) => v.length > 0, emptyMessage('Numri i dokumentit'))
     .refine((v) => v.length === 0 || DOCUMENT_NUMBER_REGEX.test(v), 'Numri i dokumentit ka 6–12 shkronja ose shifra'),
   nid: z
     .string()
     .transform(normalizeCode)
-    .refine((v) => v.length > 0, 'Shkruani numrin personal')
+    .refine((v) => v.length > 0, emptyMessage('Numri personal'))
     .refine((v) => v.length === 0 || NID_REGEX.test(v), 'Numri personal ka formatin J00101001A'),
 });
 export type IdDetailsInput = z.input<typeof idDetailsSchema>;
@@ -193,6 +201,7 @@ export interface ApiError {
   fieldErrors?: Record<string, string>;
 }
 
+export * from './messages';
 export * from './requests';
 export * from './staff';
 export * from './i18n';

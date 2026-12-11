@@ -135,6 +135,7 @@ enum PreviousIndications {
 enum DocumentType {
   KARTE_ID_PARA
   KARTE_ID_MBRAPA
+  KARTE_ID_SELFIE // foto e fytyrës, e bërë me kamerë gjatë regjistrimit
   KARTE_IDENTITETI // e kërkuesit, e ngarkuar te kërkesa
   TRUNG_FAMILJAR
   AKT_TRASHEGIMIE
@@ -240,6 +241,8 @@ model IdVerification {
   frontDocument   Document? @relation("IdFront", fields: [frontDocumentId], references: [id])
   backDocumentId  String?   @unique @db.Char(36)
   backDocument    Document? @relation("IdBack", fields: [backDocumentId], references: [id])
+  selfieDocumentId String?   @unique @db.Char(36)
+  selfieDocument   Document? @relation("IdSelfie", fields: [selfieDocumentId], references: [id])
 
   // Të shkruara nga qytetari
   typedDocumentNumber String
@@ -478,6 +481,7 @@ model Document {
 
   idFrontOf     IdVerification? @relation("IdFront")
   idBackOf      IdVerification? @relation("IdBack")
+  idSelfieOf    IdVerification? @relation("IdSelfie")
   paymentSlipOf Invoice?        @relation("PaymentSlip")
   invoicePdfOf  Invoice?        @relation("InvoicePdf")
 

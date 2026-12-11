@@ -708,3 +708,137 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* ───────── Selfie me kamerë ───────── */
+
+.selfie-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .selfie-block {
+    grid-template-columns: 1fr;
+  }
+}
+
+.selfie {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.selfie__empty {
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  min-height: 236px;
+  justify-content: center;
+}
+
+.selfie[data-invalid='true'] .selfie__empty {
+  border-color: var(--err);
+  background: var(--err-soft);
+}
+
+.selfie__art {
+  width: 84px;
+  color: var(--placeholder);
+}
+
+.selfie__title {
+  font-weight: 600;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.selfie__hint {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 34ch;
+  margin-top: 2px;
+}
+
+.selfie__frame {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #111317;
+}
+
+.selfie__frame video,
+.selfie__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Pamja e drejtpërdrejtë si pasqyrë, që lëvizja të duket e natyrshme; fotoja ruhet e pakthyer */
+.selfie__frame video {
+  transform: scaleX(-1);
+}
+
+.selfie__frame--photo img {
+  transform: scaleX(-1);
+}
+
+.selfie__oval {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  aspect-ratio: 3 / 4;
+  transform: translate(-50%, -50%);
+  border: 2px dashed rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.selfie__wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 14px;
+}
+
+.selfie__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.selfie-tips {
+  display: grid;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.selfie-tips p {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.selfie-tips svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--brand);
+}

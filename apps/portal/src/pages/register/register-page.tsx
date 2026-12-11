@@ -1,7 +1,7 @@
 import { PageSkeleton } from '../../components/loading';
 import { useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Check, IdCard, Lock, Mail, Smartphone } from 'lucide-react';
+import { Camera, Check, IdCard, Lock, Mail, Smartphone } from 'lucide-react';
 import { useMe, usePublicConfig } from '../../lib/api';
 import { StepAccount } from './step-account';
 import { StepEmail } from './step-email';
@@ -11,7 +11,7 @@ import '../../styles/register.css';
 const allSteps = [
   { title: 'Të dhënat e llogarisë', meta: 'Emri, kontakti, fjalëkalimi' },
   { title: 'Konfirmimi i email-it', meta: 'Kod me 6 shifra' },
-  { title: 'Karta e identitetit', meta: 'Foto e të dyja anëve' },
+  { title: 'Karta e identitetit', meta: 'Të dyja anët dhe një selfie' },
 ];
 
 export function RegisterPage() {
@@ -74,6 +74,11 @@ export function RegisterPage() {
               {idStep && (
                 <li>
                   <IdCard size={15} aria-hidden /> Karta e identitetit
+                </li>
+              )}
+              {idStep && (
+                <li>
+                  <Camera size={15} aria-hidden /> Kamera e telefonit ose e kompjuterit
                 </li>
               )}
             </ul>

@@ -15,6 +15,8 @@ import { fieldError, uploadName } from '../common/http';
 import { MrzReader, type MrzRead } from './mrz-reader';
 
 const MIN_IMAGE_WIDTH = 600;
+/** Selfie bëhet me kamerën e pajisjes; shumë kamera laptopi japin 640×480 */
+const MIN_SELFIE_WIDTH = 480;
 
 @Injectable()
 export class IdVerificationService {
@@ -31,6 +33,7 @@ export class IdVerificationService {
     input: { documentNumber: string; nid: string },
     front: Express.Multer.File | undefined,
     back: Express.Multer.File | undefined,
+    selfie: Express.Multer.File | undefined,
   ): Promise<IdVerificationResponse> {
     const citizen = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
     if (!citizen.emailVerifiedAt) throw new ForbiddenException({ message: 'Konfirmoni fillimisht email-in' });
@@ -45,12 +48,14 @@ export class IdVerificationService {
 
     await this.checkImage('front', front);
     await this.checkImage('back', back);
+    await this.checkImage('selfie', selfie);
 
-    const [f, b] = await Promise.all([
+    const [f, b, sf] = await Promise.all([
       this.storage.put('karta-id', front!.buffer),
       this.storage.put('karta-id', back!.buffer),
+      this.storage.put('karta-id', selfie!.buffer),
     ]);
-    const doc = (type: 'KARTE_ID_PARA' | 'KARTE_ID_MBRAPA', file: Express.Multer.File, stored: typeof f) => ({
+    const doc = (type: 'KARTE_ID_PARA' | 'KARTE_ID_MBRAPA' | 'KARTE_ID_SELFIE', file: Express.Multer.File, stored: typeof f) => ({
       type,
       citizenId,
       storageKey: stored.storageKey,
@@ -63,6 +68,7 @@ export class IdVerificationService {
     const verification = await this.prisma.$transaction(async (tx) => {
       const frontDoc = await tx.document.create({ data: doc('KARTE_ID_PARA', front!, f) });
       const backDoc = await tx.document.create({ data: doc('KARTE_ID_MBRAPA', back!, b) });
+      const selfieDoc = await tx.document.create({ data: doc('KARTE_ID_SELFIE', selfie!, sf) });
       const v = await tx.idVerification.create({
         data: {
           citizenId,
@@ -70,6 +76,7 @@ export class IdVerificationService {
           typedNid: input.nid,
           frontDocumentId: frontDoc.id,
           backDocumentId: backDoc.id,
+          selfieDocumentId: selfieDoc.id,
         },
       });
       await tx.citizen.update({ where: { id: citizenId }, data: { idStatus: 'NE_PERPUNIM' } });
@@ -192,9 +199,12 @@ export class IdVerificationService {
     this.logger.log(`Verifikimi ${verificationId}: ${result}${mismatched.length ? ` (${mismatched.join(', ')})` : ''}`);
   }
 
-  private async checkImage(field: 'front' | 'back', file: Express.Multer.File | undefined) {
-    const side = field === 'front' ? 'e përparme' : 'e pasme';
-    if (!file) throw fieldError(field, `Ngarkoni foton e anës ${side} të kartës`);
+  private async checkImage(field: 'front' | 'back' | 'selfie', file: Express.Multer.File | undefined) {
+    if (!file)
+      throw fieldError(
+        field,
+        field === 'selfie' ? 'Bëni një selfie me kamerë' : `Ngarkoni foton e anës ${field === 'front' ? 'e përparme' : 'e pasme'} të kartës`,
+      );
     if (file.size > ID_IMAGE_MAX_BYTES) throw fieldError(field, 'Fotoja është më e madhe se 10 MB');
     if (!(ID_IMAGE_TYPES as readonly string[]).includes(file.mimetype)) {
       throw fieldError(field, 'Ngarkoni një foto JPG, PNG ose WEBP');
@@ -204,7 +214,7 @@ export class IdVerificationService {
     if (!meta || !['jpeg', 'png', 'webp'].includes(meta.format ?? '')) {
       throw fieldError(field, 'Skedari nuk është foto e vlefshme');
     }
-    if (Math.max(meta.width ?? 0, meta.height ?? 0) < MIN_IMAGE_WIDTH) {
+    if (Math.max(meta.width ?? 0, meta.height ?? 0) < (field === 'selfie' ? MIN_SELFIE_WIDTH : MIN_IMAGE_WIDTH)) {
       throw fieldError(field, 'Fotoja ka rezolucion shumë të ulët. Bëni një foto më nga afër.');
     }
   }

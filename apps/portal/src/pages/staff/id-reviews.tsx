@@ -36,6 +36,7 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
   const [mode, setMode] = useState<'approve' | 'reject' | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [messageError, setMessageError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const {
     register,
@@ -64,7 +65,9 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
   });
 
   const reject = async () => {
-    if (message.trim().length < 10) return setError('Shkruani arsyen për qytetarin (të paktën 10 karaktere)');
+    if (!message.trim()) return setMessageError('Arsyeja për qytetarin nuk mund të jetë bosh');
+    if (message.trim().length < 10) return setMessageError('Shkruani arsyen për qytetarin (të paktën 10 karaktere)');
+    setMessageError(undefined);
     setError(null);
     setBusy(true);
     try {
@@ -93,11 +96,15 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
 
         <div className="id-review__grid">
           <div className="id-review__photos">
-            {[r.frontId && { id: r.frontId, label: 'Para' }, r.backId && { id: r.backId, label: 'Mbrapa' }]
-              .filter((x): x is { id: string; label: string } => !!x)
+            {[
+              r.frontId && { id: r.frontId, label: 'Para', alt: 'Karta, para' },
+              r.backId && { id: r.backId, label: 'Mbrapa', alt: 'Karta, mbrapa' },
+              r.selfieId && { id: r.selfieId, label: 'Selfie', alt: 'Selfie e qytetarit' },
+            ]
+              .filter((x): x is { id: string; label: string; alt: string } => !!x)
               .map((x) => (
                 <a key={x.id} href={staffApi.documentUrl(x.id)} target="_blank" rel="noreferrer" className="id-photo">
-                  <SafeImg src={staffApi.documentUrl(x.id)} alt={`Karta, ${x.label.toLowerCase()}`} />
+                  <SafeImg src={staffApi.documentUrl(x.id)} alt={x.alt} />
                   <span>{x.label}</span>
                 </a>
               ))}
@@ -164,16 +171,24 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
               </form>
             ) : mode === 'reject' ? (
               <div className="action-form">
-                <Field label="Arsyeja për qytetarin" hint="Qytetari e merr me email dhe ngarkon foto të reja.">
-                  {({ id, describedBy }) => (
+                <Field
+                  label="Arsyeja për qytetarin"
+                  hint="Qytetari e merr me email dhe ngarkon foto të reja."
+                  error={messageError}
+                >
+                  {({ id, describedBy, invalid }) => (
                     <Textarea
                       id={id}
                       aria-describedby={describedBy}
+                      invalid={invalid}
                       rows={3}
                       value={message}
                       autoFocus
                       placeholder="P.sh. Fotoja e pjesës së pasme është e paqartë. Fotografojeni në dritë të mirë, pa reflekse."
-                      onChange={(e) => setMessage(e.target.value)}
+                      onChange={(e) => {
+                        setMessage(e.target.value);
+                        setMessageError(undefined);
+                      }}
                     />
                   )}
                 </Field>
@@ -215,7 +230,7 @@ export function IdReviewsPage() {
   };
 
   return (
-    <div className="staff-page staff-page--narrow">
+    <div className="staff-page staff-page--medium">
       <div className="staff-page__head">
         <div>
           <h1 className="page__title">Kartat e identitetit</h1>

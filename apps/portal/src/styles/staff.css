@@ -1071,6 +1071,10 @@ a.staff-user:hover {
   max-width: 560px;
 }
 
+.staff-page--medium {
+  max-width: 1080px;
+}
+
 .members td {
   vertical-align: middle;
 }

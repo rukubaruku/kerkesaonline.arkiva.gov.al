@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { emptyMessage } from './messages';
 
 /* ─────────────────────────────────────────────────────────────
    Kërkesat: listat, tarifat dhe rregullat e formularit biografik.
@@ -371,20 +372,20 @@ export function requiredDocs(f: Pick<BiographicForm, 'relation' | 'applicantRole
 
 /** Mesazhet kur një fushë e detyrueshme mungon */
 const need: Record<string, string> = {
-  applicantFirstName: 'Shkruani emrin e kërkuesit',
-  applicantFatherName: 'Shkruani atësinë e kërkuesit',
-  applicantLastName: 'Shkruani mbiemrin e kërkuesit',
+  applicantFirstName: emptyMessage('Emri i kërkuesit'),
+  applicantFatherName: emptyMessage('Atësia e kërkuesit'),
+  applicantLastName: emptyMessage('Mbiemri i kërkuesit'),
   relation: 'Zgjidhni lidhjen me personin',
-  subjectFirstName: 'Shkruani emrin',
-  subjectLastName: 'Shkruani mbiemrin',
+  subjectFirstName: emptyMessage('Emri'),
+  subjectLastName: emptyMessage('Mbiemri'),
   propertyPeriod: 'Zgjidhni periudhën kohore',
   previousRequest: 'Zgjidhni Po ose Jo',
-  previousProtNumber: 'Shkruani numrin e protokollit',
+  previousProtNumber: emptyMessage('Numri i protokollit'),
   previousIndications: 'Zgjidhni cilat indikacione doni të rimerrni',
   county: 'Zgjidhni qarkun',
-  cityOrVillage: 'Shkruani qytetin ose fshatin',
-  schoolName: 'Shkruani emrin e shkollës',
-  schoolPeriod: 'Shkruani vitet e shkollimit',
+  cityOrVillage: emptyMessage('Qyteti ose fshati'),
+  schoolName: emptyMessage('Emri i shkollës'),
+  schoolPeriod: emptyMessage('Vitet e shkollimit'),
   priority: 'Zgjidhni llojin e shërbimit',
   acceptedRules: 'Duhet të konfirmoni rregullat',
 };
@@ -448,9 +449,9 @@ type Req = (k: keyof BiographicForm) => void;
 function propertyIssues(f: BiographicForm, e: Record<string, string>, req: Req) {
   req('propertyPeriod');
   if (f.propertyPeriod === 'PAS_1945') {
-    if (f.propertyFromYear === null) e.propertyFromYear = 'Shkruani vitin e fillimit';
+    if (f.propertyFromYear === null) e.propertyFromYear = emptyMessage('Viti i fillimit');
     else if (f.propertyFromYear < 1945) e.propertyFromYear = 'Për këtë periudhë viti fillon nga 1945';
-    if (f.propertyToYear === null) e.propertyToYear = 'Shkruani vitin e mbarimit';
+    if (f.propertyToYear === null) e.propertyToYear = emptyMessage('Viti i mbarimit');
     else if (f.propertyFromYear !== null && f.propertyToYear < f.propertyFromYear)
       e.propertyToYear = 'Nuk mund të jetë para vitit të fillimit';
     else if (f.propertyFromYear !== null && f.propertyToYear - f.propertyFromYear > PROPERTY_PERIOD_MAX_YEARS)
@@ -466,7 +467,7 @@ function propertyIssues(f: BiographicForm, e: Record<string, string>, req: Req) 
     if (f.previousIndications === 'DISA') {
       if (!f.indications.length) e.indications = 'Shtoni të paktën një indikacion';
       f.indications.forEach((x, i) => {
-        if (!x.fond.trim()) e[`indications.${i}.fond`] = 'Shkruani fondin';
+        if (!x.fond.trim()) e[`indications.${i}.fond`] = emptyMessage('Fondi');
       });
     }
   }
@@ -482,17 +483,17 @@ function biographicObjectIssues(f: BiographicForm, e: Record<string, string>, re
   }
 
   f.workPeriods.forEach((w, i) => {
-    if (!w.institution.trim()) e[`workPeriods.${i}.institution`] = 'Shkruani institucionin';
-    if (w.fromYear === null) e[`workPeriods.${i}.fromYear`] = 'Shkruani vitin e fillimit';
+    if (!w.institution.trim()) e[`workPeriods.${i}.institution`] = emptyMessage('Institucioni');
+    if (w.fromYear === null) e[`workPeriods.${i}.fromYear`] = emptyMessage('Viti i fillimit');
     if (w.fromYear !== null && w.toYear !== null && w.toYear < w.fromYear)
       e[`workPeriods.${i}.toYear`] = 'Nuk mund të jetë para vitit të fillimit';
   });
 
   if (f.appointmentDismissal) {
     if (f.appointmentExactDate) {
-      if (!f.appointmentDate) e.appointmentDate = 'Shkruani datën';
-    } else if (f.appointmentFromYear === null) e.appointmentFromYear = 'Shkruani vitin e fillimit';
-    else if (f.appointmentToYear === null) e.appointmentToYear = 'Shkruani vitin e mbarimit';
+      if (!f.appointmentDate) e.appointmentDate = emptyMessage('Data');
+    } else if (f.appointmentFromYear === null) e.appointmentFromYear = emptyMessage('Viti i fillimit');
+    else if (f.appointmentToYear === null) e.appointmentToYear = emptyMessage('Viti i mbarimit');
     else if (f.appointmentToYear < f.appointmentFromYear)
       e.appointmentToYear = 'Nuk mund të jetë para vitit të fillimit';
     else if (f.appointmentToYear - f.appointmentFromYear > APPOINTMENT_MAX_YEARS)

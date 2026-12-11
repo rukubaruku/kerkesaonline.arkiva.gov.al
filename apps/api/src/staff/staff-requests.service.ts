@@ -40,7 +40,7 @@ import type { InvoiceLang } from '../requests/invoice-pdf';
 import type { MailAttachment } from '../mail/mail.service';
 
 /** Kartat e identitetit (të llogarisë ose të ngarkuara te kërkesa) */
-const ID_CARD_TYPES: readonly string[] = ['KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'KARTE_IDENTITETI'];
+const ID_CARD_TYPES: readonly string[] = ['KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'KARTE_ID_SELFIE', 'KARTE_IDENTITETI'];
 /** Kartën e identitetit e shohin vetëm superadmini dhe Informacioni, që kontrollon kërkuesin */
 const seesIdCard = (staff?: Staff) => !!staff && staffRoles(staff).some((r) => r === 'ADMIN' || r === 'INFORMACION');
 
@@ -261,6 +261,7 @@ export class StaffRequestsService {
         idVerifiedAt: c.idVerifiedAt?.toISOString() ?? null,
         idFrontId: idv?.frontDocumentId ?? null,
         idBackId: idv?.backDocumentId ?? null,
+        idSelfieId: idv?.selfieDocumentId ?? null,
       } : null,
       documents: r.documents.filter((d) => seesIdCard(staff) || !ID_CARD_TYPES.includes(d.type)).map(docDto),
       invoice: invoiceDto(feeInvoice(r)),
@@ -313,10 +314,11 @@ export class StaffRequestsService {
     const c = r.citizen;
     const idv = c.idVerifications[0];
     const idDocs = await this.prisma.document.findMany({
-      where: { id: { in: [idv?.frontDocumentId, idv?.backDocumentId].filter((x): x is string => !!x) } },
+      where: { id: { in: [idv?.frontDocumentId, idv?.backDocumentId, idv?.selfieDocumentId].filter((x): x is string => !!x) } },
     });
     const front = idDocs.find((d) => d.id === idv?.frontDocumentId);
     const back = idDocs.find((d) => d.id === idv?.backDocumentId);
+    const selfie = idDocs.find((d) => d.id === idv?.selfieDocumentId);
     const order = REQUEST_DOC_TYPE_KEYS as readonly string[];
     const requestDocs = r.documents.filter((d) => seesIdCard(staff) || !ID_CARD_TYPES.includes(d.type)).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
 
@@ -330,6 +332,7 @@ export class StaffRequestsService {
     const sources: { label: string; doc: { storageKey: string; mimeType: string } }[] = [
       ...(seesAccount && front ? [{ label: 'Karta e identitetit (para)', doc: front }] : []),
       ...(seesAccount && back ? [{ label: 'Karta e identitetit (mbrapa)', doc: back }] : []),
+      ...(seesAccount && selfie ? [{ label: 'Selfie e kërkuesit', doc: selfie }] : []),
       ...(inv.paymentSlip ? [{ label: 'Mandati i pagesës', doc: inv.paymentSlip }] : []),
       ...(pagesInvoice(r)?.paymentSlip ? [{ label: 'Mandati i pagesës së fletëve', doc: pagesInvoice(r)!.paymentSlip! }] : []),
       ...requestDocs.map((d) => ({ label: requestDocLabels[d.type as RequestDocType] ?? d.type, doc: d })),

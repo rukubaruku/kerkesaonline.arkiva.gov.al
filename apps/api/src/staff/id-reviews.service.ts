@@ -53,6 +53,7 @@ export class IdReviewsService {
           attempts: c.idVerifications.length,
           frontId: v.frontDocumentId,
           backId: v.backDocumentId,
+          selfieId: v.selfieDocumentId,
           createdAt: v.createdAt.toISOString(),
         };
       });
