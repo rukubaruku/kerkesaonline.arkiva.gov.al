@@ -22,7 +22,7 @@ export const staffRoleLabels: Record<StaffRole, string> = {
   ADMIN: 'Superadmin',
   INFORMACION: 'Informacioni',
   SEKTORI: 'Sektori i shërbimit ndaj qytetarëve',
-  PERGJEGJES: 'Përgjegjës i sektorit',
+  PERGJEGJES: 'Përgjegjës i Sektorit',
 };
 
 /**
@@ -442,9 +442,9 @@ export const auditActionLabels: Record<string, string> = {
   DOCUMENT_VIEWED: 'Hapi një dokument',
   DOSSIER_DOWNLOADED: 'Printoi / shkarkoi dosjen',
   PAYMENT_CONFIRMED: 'Konfirmoi pagesën',
-  PAGES_INVOICE_ISSUED: 'Lëshoi faturën e fletëve',
+  PAGES_INVOICE_ISSUED: 'Lëshoi faturën për përgjigjen',
   PAGES_SET: 'Shënoi përgjigje pa fletë për pagesë',
-  PAGES_PAYMENT_CONFIRMED: 'Konfirmoi pagesën e fletëve',
+  PAGES_PAYMENT_CONFIRMED: 'Konfirmoi pagesën për përgjigjen',
   PAYMENT_SLIP_REJECTED: 'Refuzoi mandatin',
   REQUEST_TAKEN: 'Mori kërkesën në shqyrtim',
   REQUEST_ASSIGNED: 'Caktoi punonjësin për kërkesën',

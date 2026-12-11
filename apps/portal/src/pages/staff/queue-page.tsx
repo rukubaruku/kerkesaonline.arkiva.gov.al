@@ -15,7 +15,7 @@ const EMPTY: Record<QueueTab, string> = {
   'te-reja': 'Nuk ka kërkesa të reja me kartë dhe pagesë të verifikuar.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
-  'te-miat': 'Nuk keni kërkesa në punë. Merrni një kërkesë nga „Të reja”, ose prisni që përgjegjësi t’ju caktojë një.',
+  'te-miat': 'Nuk keni kërkesa në punë. Merrni një kërkesë nga „Të reja”, ose prisni që përgjegjësi i Sektorit t’ju caktojë një.',
   shqyrtim: 'Nuk ka kërkesa në shqyrtim.',
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
   perfunduar: 'Nuk ka kërkesa të përfunduara.',
@@ -185,9 +185,9 @@ export function QueuePage() {
                       </span>
                     )}
                     {r.returned && (
-                      <span className="flag flag--warn" title="Kthyer nga përgjegjësi">
+                      <span className="flag flag--warn" title="Kthyer nga përgjegjësi i Sektorit">
                         <Undo2 size={13} aria-hidden />
-                        <span className="sr-only">Kthyer nga përgjegjësi</span>
+                        <span className="sr-only">Kthyer nga përgjegjësi i Sektorit</span>
                       </span>
                     )}
                   </td>

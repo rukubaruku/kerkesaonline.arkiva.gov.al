@@ -332,7 +332,7 @@ export class StaffRequestsService {
       ...(seesAccount && back ? [{ label: 'Karta e identitetit (mbrapa)', doc: back }] : []),
       ...(seesAccount && selfie ? [{ label: 'Selfie e kërkuesit', doc: selfie }] : []),
       ...(inv.paymentSlip ? [{ label: 'Mandati i pagesës', doc: inv.paymentSlip }] : []),
-      ...(pagesInvoice(r)?.paymentSlip ? [{ label: 'Mandati i pagesës së fletëve', doc: pagesInvoice(r)!.paymentSlip! }] : []),
+      ...(pagesInvoice(r)?.paymentSlip ? [{ label: 'Mandati i pagesës për përgjigjen', doc: pagesInvoice(r)!.paymentSlip! }] : []),
       ...requestDocs.map((d) => ({ label: requestDocLabels[d.type as RequestDocType] ?? d.type, doc: d })),
       ...(cover ? [{ label: 'Përgjigjja: shkresa', doc: cover }] : []),
       ...materials.map((d, i) => ({ label: `Përgjigjja: materiali ${i + 1}${materials.length > 1 ? ` nga ${materials.length}` : ''}`, doc: d })),
@@ -410,7 +410,7 @@ export class StaffRequestsService {
           },
         });
         await this.transition(tx, r, ['PRET_PAGESEN', 'NE_VERIFIKIM'], 'PRANUAR', staff, {
-          message: 'Pagesa u konfirmua. Kërkesa u pranua dhe kaloi për shqyrtim në Sektorin e Shërbimit ndaj Qytetarëve.',
+          message: 'Pagesa u konfirmua. Kërkesa u pranua dhe i kaloi sektorit përkatës për shqyrtim.',
           data: { paymentConfirmedAt: now, deadlineAt },
         });
         await this.audit(tx, staff, 'PAYMENT_CONFIRMED', r, { faturë: inv.referenceCode, afati: this.dateText(deadlineAt) });
@@ -605,7 +605,7 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /** Përgjigjja gati: kalon te përgjegjësi i sektorit për miratim */
+  /** Përgjigjja gati: kalon te përgjegjësi i Sektorit për miratim */
   async submitResponse(staff: Staff, id: string) {
     const r = await this.load(id);
     this.assertWorking(staff, r);
@@ -640,7 +640,7 @@ export class StaffRequestsService {
     if (r.status !== 'NE_SHQYRTIM' && r.status !== 'PRET_FOTOKOPJET')
       throw new ConflictException({ message: `Ky veprim nuk lejohet kur kërkesa është "${requestStatusLabels[r.status]}"` });
     const inv = pagesInvoice(r);
-    if (inv?.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa për fletët është konfirmuar tashmë' });
+    if (inv?.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa për përgjigjen është konfirmuar tashmë' });
     if (inv?.status === 'MANDAT_I_NGARKUAR')
       throw new ConflictException({ message: 'Qytetari ka ngarkuar mandatin. Verifikojeni para se të ndryshoni numrin e fletëve.' });
     if (!r.code) throw new ConflictException({ message: 'Kërkesa nuk ka kod' });
@@ -650,7 +650,7 @@ export class StaffRequestsService {
         if (inv) await tx.invoice.delete({ where: { id: inv.id } });
         if (r.status === 'PRET_FOTOKOPJET')
           await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'NE_SHQYRTIM', staff, {
-            message: inv ? 'Fatura për fletët e përgjigjes u anulua: nuk ka fletë për t’u paguar.' : null,
+            message: inv ? 'Fatura për përgjigjen u anulua: nuk ka fletë për t’u paguar.' : null,
             internalNote: 'Pa fletë për t’u paguar',
             data: { pagesFound: 0 },
           });
@@ -658,8 +658,8 @@ export class StaffRequestsService {
         await this.audit(tx, staff, 'PAGES_SET', r, { fletë: '0' });
       });
       if (inv)
-        this.notify(r, `Kërkesa ${r.code}: fatura për fletët u anulua`, [
-          `Fatura ${inv.referenceCode} për fletët e përgjigjes së kërkesës ${r.code} u anulua.`,
+        this.notify(r, `Kërkesa ${r.code}: fatura për përgjigjen u anulua`, [
+          `Fatura ${inv.referenceCode} për përgjigjen e kërkesës ${r.code} u anulua.`,
           'Nuk keni për të paguar fletë. Përgjigjja do t’ju dërgohet pasi të miratohet.',
         ]);
       return this.get(id, staff);
@@ -682,13 +682,13 @@ export class StaffRequestsService {
       if (r.status === 'NE_SHQYRTIM')
         await this.transition(tx, r, ['NE_SHQYRTIM'], 'PRET_FOTOKOPJET', staff, {
           message,
-          internalNote: `Fatura e fletëve: ${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}`,
+          internalNote: `Fatura për përgjigjen: ${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}`,
           data: { pagesFound: pages },
         });
       else
         await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'PRET_FOTOKOPJET', staff, {
           message,
-          internalNote: `Fatura e fletëve u ndryshua: ${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}`,
+          internalNote: `Fatura për përgjigjen u ndryshua: ${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}`,
           data: { pagesFound: pages },
         });
       await this.audit(tx, staff, 'PAGES_INVOICE_ISSUED', r, { fletë: String(pages), shuma: formatLek(amountLek), faturë: saved.referenceCode });
@@ -718,7 +718,7 @@ export class StaffRequestsService {
     const r = await this.load(id);
     this.assertPagesHandler(staff, r);
     const inv = pagesInvoice(r);
-    if (!inv || r.status !== 'PRET_FOTOKOPJET') throw new ConflictException({ message: 'Nuk ka pagesë fletësh në pritje për këtë kërkesë' });
+    if (!inv || r.status !== 'PRET_FOTOKOPJET') throw new ConflictException({ message: 'Nuk ka pagesë për përgjigjen në pritje për këtë kërkesë' });
     if (inv.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa është konfirmuar tashmë' });
     if (input.paidAmountLek !== undefined && input.paidAmountLek < inv.amountLek)
       throw fieldError('paidAmountLek', `Shuma e paguar është më e vogël se fatura (${formatLek(inv.amountLek)})`);
@@ -738,19 +738,19 @@ export class StaffRequestsService {
           },
         });
         await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'NE_SHQYRTIM', staff, {
-          message: 'Pagesa për fletët e përgjigjes u konfirmua. Përgjigjja ju dërgohet pasi të miratohet.',
+          message: 'Pagesa për përgjigjen u konfirmua. Përgjigjja ju dërgohet pasi të miratohet.',
         });
         await this.audit(tx, staff, 'PAGES_PAYMENT_CONFIRMED', r, { faturë: inv.referenceCode, shuma: formatLek(inv.amountLek) });
-        await notifyStaff(tx, [r.assignedToId], r.id, `Pagesa për fletët e kërkesës ${r.code} u konfirmua. Mund të ngarkoni shkresën dhe përgjigjen.`, staff.id);
+        await notifyStaff(tx, [r.assignedToId], r.id, `Pagesa për përgjigjen e kërkesës ${r.code} u konfirmua. Mund të ngarkoni shkresën dhe përgjigjen.`, staff.id);
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
         throw fieldError('bankTransactionNr', 'Ky transaksion është përdorur tashmë për një pagesë tjetër');
       throw e;
     }
-    this.notify(r, `Kërkesa ${r.code}: pagesa për fletët u konfirmua`, [
-      `Pagesa për fletët e përgjigjes së kërkesës ${r.code} u konfirmua.`,
-      'Përgjigjja ju dërgohet në llogari pasi të miratohet nga përgjegjësi i sektorit.',
+    this.notify(r, `Kërkesa ${r.code}: pagesa për përgjigjen u konfirmua`, [
+      `Pagesa për përgjigjen e kërkesës ${r.code} u konfirmua.`,
+      'Përgjigjja ju dërgohet në llogari pasi të miratohet nga përgjegjësi i Sektorit.',
     ]);
     return this.get(id, staff);
   }
@@ -764,11 +764,11 @@ export class StaffRequestsService {
       throw new ConflictException({ message: 'Nuk ka mandat në pritje për këtë kërkesë' });
     await this.prisma.$transaction(async (tx) => {
       await tx.invoice.update({ where: { id: inv.id }, data: { status: 'E_REFUZUAR', rejectionNote: message } });
-      await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'PRET_FOTOKOPJET', staff, { message: `Mandati për fletët nuk u pranua: ${message}` });
+      await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'PRET_FOTOKOPJET', staff, { message: `Mandati i pagesës për përgjigjen nuk u pranua: ${message}` });
       await this.audit(tx, staff, 'PAYMENT_SLIP_REJECTED', r, { faturë: inv.referenceCode, arsyeja: message });
     });
-    this.notify(r, `Kërkesa ${r.code}: mandati për fletët nuk u pranua`, [
-      `Mandati i pagesës për fletët e përgjigjes së kërkesës ${r.code} nuk u pranua.`,
+    this.notify(r, `Kërkesa ${r.code}: mandati i pagesës për përgjigjen nuk u pranua`, [
+      `Mandati i pagesës për përgjigjen e kërkesës ${r.code} nuk u pranua.`,
       `Arsyeja: ${message}`,
       'Ngarkoni një mandat tjetër nga llogaria juaj.',
     ]);
@@ -779,7 +779,7 @@ export class StaffRequestsService {
   async pagesInvoicePdf(id: string, lang: InvoiceLang) {
     const r = await this.load(id);
     const inv = pagesInvoice(r);
-    if (!inv) throw new NotFoundException({ message: 'Kërkesa nuk ka faturë për fletët' });
+    if (!inv) throw new NotFoundException({ message: 'Kërkesa nuk ka faturë për përgjigjen' });
     return { pdf: await renderPagesInvoice(r, inv, lang), fileName: pagesFileName(inv.referenceCode, lang) };
   }
 
@@ -908,7 +908,7 @@ export class StaffRequestsService {
     if (r.pagesFound === 0 || pagesInvoice(r)?.status === 'E_KONFIRMUAR') return;
     throw new ConflictException({
       message: pagesInvoice(r)
-        ? 'Përgjigjja ngarkohet pasi të konfirmohet pagesa e fletëve'
+        ? 'Përgjigjja ngarkohet pasi të konfirmohet pagesa për përgjigjen'
         : 'Vendosni fillimisht numrin e fletëve të përgjigjes dhe lëshoni faturën',
     });
   }

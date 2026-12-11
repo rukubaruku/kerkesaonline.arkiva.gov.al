@@ -25,8 +25,8 @@ export function renderPagesInvoice(
   const property = r.serviceType === 'PRONESORE';
   const description =
     lang === 'en'
-      ? `Response pages (${property ? 'property records' : 'biographical records'}): ${pages} ${pages === 1 ? 'page' : 'pages'} × ${price.toLocaleString('de-DE')} ALL. Request ${r.code}.`
-      : `Fletët e përgjigjes (${property ? 'të dhëna pronësore' : 'të dhëna biografike'}): ${pages} fletë × ${price.toLocaleString('de-DE')} lekë. Kërkesa ${r.code}.`;
+      ? `Payment for the response (${property ? 'property records' : 'biographical records'}): ${pages} ${pages === 1 ? 'page' : 'pages'} × ${price.toLocaleString('de-DE')} ALL. Request ${r.code}.`
+      : `Pagesa për përgjigjen (${property ? 'të dhëna pronësore' : 'të dhëna biografike'}): ${pages} fletë × ${price.toLocaleString('de-DE')} lekë. Kërkesa ${r.code}.`;
   const c = r.citizen;
   return renderInvoice({
     referenceCode: inv.referenceCode,

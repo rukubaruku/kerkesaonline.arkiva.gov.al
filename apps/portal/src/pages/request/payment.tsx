@@ -219,7 +219,7 @@ export function PagesPaymentSteps({ detail: d }: { detail: BiographicRequestDeta
     <>
       <h2 className="panel__title">Përgjigjja juaj është gati</h2>
       <p className="muted" style={{ marginTop: 6 }}>
-        Kryeni pagesën për fletët e përgjigjes sipas faturës. Përgjigjja ju dërgohet këtu pasi punonjësi të konfirmojë pagesën.
+        Kryeni pagesën për përgjigjen sipas faturës. Përgjigjja ju dërgohet këtu pasi punonjësi të konfirmojë pagesën.
       </p>
 
       {rejected && (

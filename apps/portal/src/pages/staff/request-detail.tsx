@@ -111,7 +111,7 @@ const messageCopy: Record<Exclude<Mode, 'confirm' | 'assign'>, { title: string; 
     min: 10,
   },
   'reject-pages-slip': {
-    title: 'Pagesa e fletëve nuk është në rregull',
+    title: 'Pagesa për përgjigjen nuk është në rregull',
     label: 'Mesazhi për qytetarin',
     hint: 'Qytetari njoftohet me email dhe ngarkon një mandat tjetër.',
     button: 'Refuzo mandatin',
@@ -314,9 +314,9 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
       : s === 'PRANUAR' && head
         ? 'Pagesa u konfirmua. Caktoni punonjësin e sektorit që do ta shqyrtojë.'
         : s === 'PRANUAR' && worker
-          ? 'Pagesa u verifikua. Mund ta merrni në shqyrtim, ose ta caktojë përgjegjësi.'
+          ? 'Pagesa u verifikua. Mund ta merrni në shqyrtim, ose ta caktojë përgjegjësi i Sektorit.'
         : s === 'PRANUAR' && !can(me.roles, 'sector')
-          ? 'Pagesa u konfirmua. Kërkesa pret që përgjegjësi i sektorit të caktojë punonjësin.'
+          ? 'Pagesa u konfirmua. Kërkesa u pranua dhe i kaloi sektorit përkatës për shqyrtim.'
           : null;
   if (!Object.values(allowed).some(Boolean) && !info && !done) return null;
 
@@ -357,7 +357,7 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
             onCancel={() => setMode(null)}
           />
         ) : mode === 'confirm' ? (
-          <ConfirmPayment detail={detail} onDone={finish('Pagesa u konfirmua. Përgjegjësi i sektorit u njoftua për të caktuar punonjësin.')} onCancel={() => setMode(null)} />
+          <ConfirmPayment detail={detail} onDone={finish('Pagesa u konfirmua. Kërkesa u pranua dhe i kaloi sektorit përkatës për shqyrtim.')} onCancel={() => setMode(null)} />
         ) : mode ? (
           <MessageForm
             mode={mode}
@@ -510,7 +510,7 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
       <div className="response__label">
         <ReceiptText size={16} aria-hidden />
         <div>
-          <strong>1. Fletët e përgjigjes dhe pagesa</strong>
+          <strong>1. Pagesa për përgjigjen</strong>
           <small>
             {detail.serviceType === 'PRONESORE' ? 'Të dhëna pronësore' : 'Të dhëna biografike'}: {formatLek(price)} për fletë. Fatura i shkon qytetarit me
             email dhe në llogari.
@@ -646,7 +646,7 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
               <MessageForm mode="reject-pages-slip" detail={detail} onDone={done} onCancel={() => setMode(null)} />
             ) : mode === 'confirm' ? (
               <div className="action-form">
-                <h3 className="action-form__title">Konfirmo pagesën e fletëve</h3>
+                <h3 className="action-form__title">Konfirmo pagesën për përgjigjen</h3>
                 <p className="muted" style={{ fontSize: 13.5 }}>
                   Mandati përputhet me faturën ({formatLek(inv.amountLek)})? Pas konfirmimit hapet ngarkimi i shkresës dhe i materialeve.
                 </p>
@@ -766,7 +766,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
 
         {returned && (
           <div style={{ marginTop: 14 }}>
-            <Alert tone="warn" icon={<Undo2 size={18} />} title="Përgjegjësi e ktheu për shqyrtim">
+            <Alert tone="warn" icon={<Undo2 size={18} />} title="Përgjegjësi i Sektorit e ktheu për shqyrtim">
               <p style={{ whiteSpace: 'pre-line' }}>{r.returnReason}</p>
             </Alert>
           </div>
@@ -784,7 +784,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
             <Lock size={16} aria-hidden />
             <span>
               {detail.pagesInvoice
-                ? 'Shkresa dhe materialet ngarkohen pasi të konfirmohet pagesa e fletëve.'
+                ? 'Shkresa dhe materialet ngarkohen pasi të konfirmohet pagesa për përgjigjen.'
                 : 'Vendosni numrin e fletëve dhe lëshoni faturën. Shkresa dhe materialet ngarkohen pasi qytetari të paguajë.'}
             </span>
           </div>
@@ -852,7 +852,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
               <Send size={16} aria-hidden />
               <div>
                 <strong>4. Dërgo për miratim</strong>
-                <small>Përgjigjja shkon te përgjegjësi i sektorit, i cili e miraton ose jua kthen. Qytetari nuk e sheh deri në miratim.</small>
+                <small>Përgjigjja shkon te përgjegjësi i Sektorit, i cili e miraton ose jua kthen. Qytetari nuk e sheh deri në miratim.</small>
               </div>
             </div>
             <ul className="checklist">
@@ -878,7 +878,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
 
         {s === 'NE_MIRATIM' && !reviewing && (
           <div className="response__waiting">
-            <Hourglass size={16} aria-hidden /> Në pritje të miratimit nga përgjegjësi i sektorit.
+            <Hourglass size={16} aria-hidden /> Në pritje të miratimit nga përgjegjësi i Sektorit.
           </div>
         )}
 

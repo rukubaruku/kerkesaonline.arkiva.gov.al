@@ -42,7 +42,7 @@ export const REQUEST_DOCS_WHERE = { deletedAt: null, type: { in: [...REQUEST_DOC
 const DETAIL_INCLUDE = {
   ...FORM_INCLUDE,
   documents: { where: REQUEST_DOCS_WHERE, orderBy: { createdAt: 'asc' } },
-  // Përgjigjja shfaqet vetëm pasi e miraton përgjegjësi i sektorit
+  // Përgjigjja shfaqet vetëm pasi e miraton përgjegjësi i Sektorit
   responses: {
     where: { publishedAt: { not: null } },
     orderBy: { version: 'desc' },
@@ -519,11 +519,11 @@ export class RequestsService {
           fromStatus: 'PRET_FOTOKOPJET',
           toStatus: 'PRET_FOTOKOPJET',
           changedByActor: 'QYTETAR',
-          messageToCitizen: 'Mandati për fletët e përgjigjes u ngarkua. Punonjësi do të verifikojë pagesën.',
+          messageToCitizen: 'Mandati i pagesës për përgjigjen u ngarkua. Punonjësi do të verifikojë pagesën.',
         },
       });
       const to = request.assignedToId ? [request.assignedToId] : await staffIdsWithRoles(tx, ['PERGJEGJES']);
-      await notifyStaff(tx, to, id, `Mandati për fletët e përgjigjes së kërkesës ${request.code} u ngarkua dhe pret verifikimin.`);
+      await notifyStaff(tx, to, id, `Mandati i pagesës për përgjigjen e kërkesës ${request.code} u ngarkua dhe pret verifikimin.`);
       await tx.auditLog.create({
         data: { actorType: 'QYTETAR', actorId: citizenId, action: 'PAYMENT_SLIP_UPLOADED', entityType: 'Invoice', entityId: inv.id, metadata: { kodi: request.code, fatura: inv.referenceCode } },
       });

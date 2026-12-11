@@ -31,7 +31,7 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
   PRANUAR: 'Pranuar',
   NE_SHQYRTIM: 'Në shqyrtim',
   NE_MIRATIM: 'Në miratim',
-  PRET_FOTOKOPJET: 'Pret pagesën e fletëve',
+  PRET_FOTOKOPJET: 'Pret pagesën për përgjigjen',
   PERFUNDUAR: 'E përfunduar',
   RISHIKIM: 'Në rishikim',
 };
@@ -577,7 +577,7 @@ export interface BiographicRequestDetail extends RequestSummary {
   pagesInvoice: RequestInvoice | null;
   /** Mesazhi i punonjësit për statusin aktual (p.sh. çfarë duhet plotësuar) */
   staffMessage: string | null;
-  /** Përgjigjja e miratuar; bosh deri sa përgjegjësi i sektorit ta miratojë */
+  /** Përgjigjja e miratuar; bosh deri sa përgjegjësi i Sektorit ta miratojë */
   response: { publishedAt: string; files: ResponseFile[] } | null;
   /** Kërkuesi kur aplikon vetë: të dhënat nga llogaria e verifikuar */
   account: { firstName: string; fatherName: string; lastName: string; phone: string; idVerified: boolean; idCheckRequired: boolean };

@@ -77,8 +77,8 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
             {(d.status === 'PRANUAR' || d.status === 'NE_SHQYRTIM') &&
               (d.pagesInvoice?.status === 'E_KONFIRMUAR' ? (
                 <div style={{ marginBottom: 24 }}>
-                  <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa për fletët u konfirmua">
-                    <p>Përgjigjja do të shfaqet këtu pasi të miratohet nga përgjegjësi i sektorit. Do t’ju njoftojmë me email.</p>
+                  <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa për përgjigjen u konfirmua">
+                    <p>Përgjigjja do të shfaqet këtu pasi të miratohet nga përgjegjësi i Sektorit. Do t’ju njoftojmë me email.</p>
                   </Alert>
                 </div>
               ) : (
@@ -186,7 +186,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
             </div>
             {d.pagesInvoice && (
               <>
-                <h3 className="section-label">Fletët e përgjigjes</h3>
+                <h3 className="section-label">Pagesa për përgjigjen</h3>
                 <dl className="facts">
                   <dt>Fletë</dt>
                   <dd>{d.pagesInvoice.pages}</dd>
