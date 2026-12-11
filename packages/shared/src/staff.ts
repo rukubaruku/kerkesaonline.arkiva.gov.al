@@ -198,9 +198,10 @@ export type QueueTab =
 /** Menutë e faqes së kërkesave; superadmini i sheh të gjitha përveç "Të miat" */
 export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] = [
   { key: 'te-gjitha', label: 'Të gjitha', roles: ['PERGJEGJES'] },
-  { key: 'te-reja', label: 'Të reja', roles: ['INFORMACION', 'SEKTORI', 'PERGJEGJES'] },
+  // Kërkesat me kartë dhe pagesë të verifikuara nga Informacioni, ende pa punonjës
+  { key: 'te-reja', label: 'Të reja', roles: ['SEKTORI', 'PERGJEGJES'] },
   { key: 'verifikim', label: 'Mandat i ngarkuar', roles: ['INFORMACION', 'PERGJEGJES'] },
-  { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['PERGJEGJES'] },
+  { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['INFORMACION', 'PERGJEGJES'] },
   { key: 'te-miat', label: 'Të miat', roles: ['SEKTORI'] },
   // Punonjësi i sektorit sheh këtu edhe kërkesat e kolegëve, me emrin e atij që i ka marrë
   { key: 'shqyrtim', label: 'Në shqyrtim', roles: ['SEKTORI', 'PERGJEGJES'] },
@@ -219,7 +220,8 @@ export const queueTabLabel = (t: { key: QueueTab; label: string }, roles: StaffR
 /** Menuja që hapet e para, sipas rolit */
 export function defaultQueueTab(roles: StaffRole[]): QueueTab {
   if (roles.includes('ADMIN') || roles.includes('PERGJEGJES')) return 'te-gjitha';
-  return 'te-reja';
+  if (roles.includes('SEKTORI')) return 'te-reja';
+  return 'verifikim';
 }
 
 /** Punonjësi i sektorit (pa rol drejtues) sheh vetëm kërkesat e veta te të mbyllurat */

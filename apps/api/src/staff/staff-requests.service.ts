@@ -132,10 +132,8 @@ export class StaffRequestsService {
       case 'te-gjitha':
         return { status: { not: 'DRAFT' } };
       case 'te-reja':
-        // Punonjësi i sektorit sheh vetëm ato me pagesë të verifikuar, që mund t'i marrë në shqyrtim
-        return own
-          ? { status: 'PRANUAR', assignedToId: null }
-          : { status: { in: ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PRANUAR'] }, assignedToId: null };
+        // Vetëm kërkesat që Informacioni i ka verifikuar (karta dhe pagesa), ende pa punonjës
+        return { status: 'PRANUAR', assignedToId: null };
       case 'verifikim':
         return { status: 'NE_VERIFIKIM' };
       case 'pret-pagesen':

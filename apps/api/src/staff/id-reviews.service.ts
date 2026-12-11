@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
-/** Kartat që sistemi nuk i verifikoi dot: punonjësi i sheh fotot dhe vendos */
+/** Verifikimi i profilit: Informacioni krahason kartën dhe selfien me të dhënat e qytetarit dhe vendos */
 @Injectable()
 export class IdReviewsService {
   constructor(

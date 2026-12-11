@@ -12,7 +12,7 @@ import { tr } from '../../lib/i18n';
 /** Teksti kur menuja është bosh */
 const EMPTY: Record<QueueTab, string> = {
   'te-gjitha': 'Nuk ka ende kërkesa.',
-  'te-reja': 'Nuk ka kërkesa të reja.',
+  'te-reja': 'Nuk ka kërkesa të reja me kartë dhe pagesë të verifikuar.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
   'te-miat': 'Nuk keni kërkesa në punë. Merrni një kërkesë nga „Të reja”, ose prisni që përgjegjësi t’ju caktojë një.',
@@ -215,9 +215,7 @@ export function QueuePage() {
             <p className="table__empty">
               {q
                 ? 'Asnjë kërkesë nuk përputhet me kërkimin.'
-                : tab === 'te-reja' && seesOnlyOwn(roles)
-                  ? 'Nuk ka kërkesa të reja me pagesë të verifikuar.'
-                  : EMPTY[tab]}
+                : EMPTY[tab]}
             </p>
           )}
         </div>

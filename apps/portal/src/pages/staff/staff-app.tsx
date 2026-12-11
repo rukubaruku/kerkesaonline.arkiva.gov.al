@@ -209,7 +209,7 @@ function StaffLayout() {
               </NavLink>
               {can(me.roles, 'payment') && me.idCheck && (
                 <NavLink to="/staf/karta">
-                  Kartat e identitetit
+                  Verifikimi i profilit
                   {me.pendingIdReviews > 0 && <span className="count">{me.pendingIdReviews}</span>}
                 </NavLink>
               )}

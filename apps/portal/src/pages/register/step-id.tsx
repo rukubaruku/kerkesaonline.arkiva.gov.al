@@ -420,7 +420,7 @@ function Processing({ onDone }: { onDone: (r: IdVerificationResponse) => void })
 function Result({ result, onRetry }: { result: IdVerificationResponse; onRetry: () => void }) {
   const navigate = useNavigate();
 
-  if (result.result === 'PERPUTHET') {
+  if (result.idStatus === 'E_VERIFIKUAR') {
     return (
       <div className="enter">
         <div className="panel__body result">
@@ -454,10 +454,10 @@ function Result({ result, onRetry }: { result: IdVerificationResponse; onRetry: 
           <div className="result__badge result__badge--info">
             <UserCheck size={26} />
           </div>
-          <h2 className="panel__title">Karta do të kontrollohet nga një punonjës</h2>
+          <h2 className="panel__title">Karta dhe selfie po verifikohen</h2>
           <p className="panel__desc">
-            Sistemi nuk e verifikoi dot kartën automatikisht. Një punonjës i arkivit do t'i shohë fotot dhe do t'ju
-            njoftojë me email. Ndërkohë mund të filloni të plotësoni kërkesën; ajo dërgohet pasi të verifikohet karta.
+            Një punonjës i Informacionit do të kontrollojë kartën dhe selfien dhe do t'ju njoftojë me email. Ndërkohë mund
+            të filloni të plotësoni kërkesën; ajo dërgohet pasi të verifikohet profili juaj.
           </p>
         </div>
         <div className="panel__footer">

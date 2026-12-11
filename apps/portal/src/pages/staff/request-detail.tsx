@@ -341,7 +341,7 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
         {s === 'NE_VERIFIKIM' && !idOk && can(me.roles, 'payment') && (
           <div style={{ marginTop: 12 }}>
             <Alert tone="warn" icon={<IdCard size={18} />} title="Karta e identitetit nuk është verifikuar">
-              Pagesa konfirmohet pasi të verifikohet karta te <Link to="/staf/karta">Kartat e identitetit</Link>.
+              Pagesa konfirmohet pasi të verifikohen karta dhe selfie te <Link to="/staf/karta">Verifikimi i profilit</Link>.
             </Alert>
           </div>
         )}

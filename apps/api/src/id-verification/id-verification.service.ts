@@ -143,10 +143,11 @@ export class IdVerificationService {
       (await this.prisma.idVerification.count({ where: { ...since, result: 'NUK_LEXOHET' } })) +
       (result === 'NUK_LEXOHET' ? 1 : 0);
 
-    // Pas 3 leximeve të pasuksesshme, ose kur mbarojnë përpjekjet, e shikon punonjësi
+    // Karta dhe selfie verifikohen gjithmonë nga Informacioni. Kur numrat përputhen, kartë shkon direkt për verifikim;
+    // ndryshe qytetari korrigjon numrat ose fotot, dhe pas 3 leximeve të pasuksesshme ose kur mbarojnë përpjekjet e sheh punonjësi.
     const idStatus =
       result === 'PERPUTHET'
-        ? 'E_VERIFIKUAR'
+        ? 'PER_KONTROLL_MANUAL'
         : unreadableCount >= 3 || used >= ID_MAX_ATTEMPTS
           ? 'PER_KONTROLL_MANUAL'
           : 'E_PAVERIFIKUAR';
@@ -170,16 +171,8 @@ export class IdVerificationService {
       }),
       this.prisma.citizen.update({
         where: { id: v.citizenId },
-        data:
-          result === 'PERPUTHET'
-            ? {
-                idStatus,
-                idVerifiedAt: new Date(),
-                nid: nidInMrz,
-                idDocumentNumber: mrz!.documentNumber,
-                idExpiresOn: yymmdd(mrz!.expirationDate!, 'future'),
-              }
-            : { idStatus },
+        // Llogaria verifikohet vetëm kur Informacioni e miraton kartën dhe selfien
+        data: { idStatus },
       }),
     ]).catch(async (err) => {
       // Dy llogari që verifikojnë të njëjtin NID në të njëjtën kohë

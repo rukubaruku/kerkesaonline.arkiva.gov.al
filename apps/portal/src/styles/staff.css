@@ -654,7 +654,9 @@
 
 .id-review__photos {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
+  align-content: start;
 }
 
 .id-photo {
@@ -680,6 +682,23 @@
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
   font-size: 12px;
+}
+
+.id-review__ok {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 13.5px;
+}
+
+.id-review__ok svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 .id-review__why {

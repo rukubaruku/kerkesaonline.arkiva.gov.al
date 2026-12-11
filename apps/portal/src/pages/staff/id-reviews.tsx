@@ -117,6 +117,12 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
               </p>
             )}
             {!r.mrz.documentNumber && !r.mrz.nid && <p className="id-review__why">Zona MRZ në pjesën e pasme nuk u lexua.</p>}
+            {r.result === 'PERPUTHET' && (
+              <p className="id-review__ok">
+                <CheckCircle2 size={15} aria-hidden /> Numrat e kartës përputhen me të dhënat. Kontrolloni që selfie është e
+                të njëjtit person si fotoja e kartës.
+              </p>
+            )}
             <table className="compare">
               <thead>
                 <tr>
@@ -233,8 +239,11 @@ export function IdReviewsPage() {
     <div className="staff-page staff-page--medium">
       <div className="staff-page__head">
         <div>
-          <h1 className="page__title">Kartat e identitetit</h1>
-          <p className="page__lead">Kartat që sistemi nuk i verifikoi dot vetë. Krahasoni fotot me të dhënat dhe vendosni.</p>
+          <h1 className="page__title">Verifikimi i profilit</h1>
+          <p className="page__lead">
+            Krahasoni kartën dhe selfien me të dhënat e qytetarit. Pas verifikimit qytetari mund të
+            dërgojë kërkesat.
+          </p>
         </div>
       </div>
       {done && (
