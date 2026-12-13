@@ -346,3 +346,104 @@
   align-items: center;
   gap: 6px;
 }
+
+/* ───────── Ndihmë në panelin e menaxhimit ───────── */
+
+.staff-help .help__h2:first-of-type {
+  margin-top: 36px;
+}
+
+.staff-help__role {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.staff-help__role strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.staff-help__note {
+  margin: -6px 0 16px;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+
+.staff-help__videos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.staff-help__video {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.staff-help__video video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0f2a26;
+}
+
+.staff-help__video-body {
+  padding: 18px 22px 20px;
+}
+
+.staff-help__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.staff-help__video h3 {
+  margin: 6px 0 10px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.staff-help__video ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 14px;
+  display: grid;
+  gap: 4px;
+}
+
+.staff-help__videos:has(> :only-child) {
+  grid-template-columns: minmax(0, 760px);
+}
+
+.staff-help__flow {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 960px) {
+  .staff-help__videos {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .staff-help__flow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.staff-help {
+  max-width: 1120px;
+}

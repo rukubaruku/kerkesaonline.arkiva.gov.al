@@ -29,6 +29,7 @@ import { AuditPage } from './audit-page';
 import { MembersPage } from './members-page';
 import { TranslationsPage } from './translations-page';
 import { PasswordPage } from './password-page';
+import { StaffHelpPage } from './help-page';
 import { formatDateTime } from '../request/format';
 
 /** Njoftimet e punonjësit: p.sh. përgjegjësi e ktheu përgjigjen, qytetari ridërgoi kërkesën */
@@ -36,7 +37,12 @@ function NotificationBell({ unread }: { unread: number }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const list = useQuery({ queryKey: ['staff-notifications'], queryFn: staffApi.notifications, enabled: open, staleTime: 0 });
+  const list = useQuery({
+    queryKey: ['staff-notifications'],
+    queryFn: staffApi.notifications,
+    enabled: open,
+    staleTime: 0,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -185,7 +191,9 @@ function StaffLayout() {
   const logout = async () => {
     await staffApi.logout().catch(() => undefined);
     setStaffMe(null);
-    queryClient.removeQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('staff-') && q.queryKey[0] !== 'staff-me' });
+    queryClient.removeQueries({
+      predicate: (q) => String(q.queryKey[0]).startsWith('staff-') && q.queryKey[0] !== 'staff-me',
+    });
     navigate('/staf/hyrje');
   };
 
@@ -220,6 +228,7 @@ function StaffLayout() {
                   <NavLink to="/staf/perkthime">Përkthime</NavLink>
                 </>
               )}
+              <NavLink to="/staf/ndihme">Ndihmë</NavLink>
             </nav>
           )}
           <div className="header-actions">
@@ -285,7 +294,9 @@ function StaffLogin() {
         <div className="auth-aside__body">
           <p className="auth-aside__eyebrow">Drejtoria e Përgjithshme e Arkivave</p>
           <p className="auth-aside__title">Arkiva Online</p>
-          <p className="auth-aside__text">Kërkesat për të dhëna biografike dhe pronësore, nga dorëzimi deri te përgjigjja e vulosur.</p>
+          <p className="auth-aside__text">
+            Kërkesat për të dhëna biografike dhe pronësore, nga dorëzimi deri te përgjigjja e vulosur.
+          </p>
         </div>
         <dl className="auth-aside__facts">
           <div>
@@ -330,12 +341,25 @@ function StaffLogin() {
               {error && <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />}
               <Field label="Email-i" error={errors.email?.message}>
                 {({ id, describedBy, invalid }) => (
-                  <Input id={id} type="email" autoComplete="username" aria-describedby={describedBy} invalid={invalid} {...register('email')} />
+                  <Input
+                    id={id}
+                    type="email"
+                    autoComplete="username"
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                    {...register('email')}
+                  />
                 )}
               </Field>
               <Field label="Fjalëkalimi" error={errors.password?.message}>
                 {({ id, describedBy, invalid }) => (
-                  <PasswordInput id={id} autoComplete="current-password" aria-describedby={describedBy} invalid={invalid} {...register('password')} />
+                  <PasswordInput
+                    id={id}
+                    autoComplete="current-password"
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                    {...register('password')}
+                  />
                 )}
               </Field>
               <Button type="submit" block loading={isSubmitting}>
@@ -414,7 +438,9 @@ function LoginCode({
             E dërguam te <strong>{challenge.sentTo}</strong>. Kodi vlen {STAFF_CODE_TTL_MINUTES} minuta.
           </p>
         </div>
-        {resent && !error && <Alert tone="ok" icon={<CheckCircle2 size={18} />} title="U dërgua një kod i ri. I mëparshmi nuk vlen më." />}
+        {resent && !error && (
+          <Alert tone="ok" icon={<CheckCircle2 size={18} />} title="U dërgua një kod i ri. I mëparshmi nuk vlen më." />
+        )}
         <div>
           <OtpInput
             length={EMAIL_CODE_LENGTH}
@@ -477,6 +503,7 @@ export function StaffApp() {
         <Route path="punonjesit" element={<MembersPage />} />
         <Route path="perkthime" element={<TranslationsPage />} />
         <Route path="fjalekalimi" element={<PasswordPage />} />
+        <Route path="ndihme" element={<StaffHelpPage />} />
         <Route path="*" element={<Navigate to="/staf" replace />} />
       </Route>
     </Routes>
