@@ -8,6 +8,7 @@ import {
   Inbox,
   Mail,
   Phone,
+  PlayCircle,
   ReceiptText,
   Search,
   UserPlus,
@@ -18,6 +19,8 @@ import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config';
 
 /** Manuali i qytetarit, në portal/public */
 export const MANUAL_URL = '/manuali-i-perdorimit.pdf';
+/** Videoja udhëzuese për qytetarët, në portal/public */
+const VIDEO_URL = '/video-udhezues-qytetaret.mp4';
 
 const STEPS = [
   { icon: UserPlus, title: 'Hapni llogarinë', text: 'Email, celular, karta e identitetit dhe një selfie me kamerë.' },
@@ -239,6 +242,29 @@ export function HelpPage() {
           </a>
         </section>
       </div>
+
+      <section className="panel help__video" aria-labelledby="video-title">
+        <video
+          controls
+          preload="none"
+          poster="/video-udhezues-qytetaret.jpg"
+          src={VIDEO_URL}
+          aria-labelledby="video-title"
+        />
+        <div className="help__video-body">
+          <span className="help__video-kicker">
+            <PlayCircle size={15} aria-hidden />
+            Video udhëzuese · 6 minuta
+          </span>
+          <h2 className="panel__title" id="video-title">
+            Si të bëni një kërkesë, hap pas hapi
+          </h2>
+          <p className="panel__desc">
+            Regjistrimi me kartë identiteti dhe selfie, kërkesa për të dhëna biografike dhe pronësore, pagesat dhe
+            marrja e përgjigjes.
+          </p>
+        </div>
+      </section>
 
       <h2 className="help__h2">Si funksionon</h2>
       <ol className="help__steps">

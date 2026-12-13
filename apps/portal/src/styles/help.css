@@ -447,3 +447,43 @@
 .staff-help {
   max-width: 1120px;
 }
+
+.help__video {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.help__video video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0f2a26;
+}
+
+.help__video-body {
+  padding: 28px;
+  align-self: center;
+}
+
+.help__video-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+@media (max-width: 960px) {
+  .help__video {
+    grid-template-columns: 1fr;
+  }
+  .help__video-body {
+    padding: 20px 22px 24px;
+  }
+}
