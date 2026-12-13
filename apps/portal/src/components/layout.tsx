@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { FileDown, HelpCircle, LogOut } from 'lucide-react';
 import { api, setMe, useMe } from '../lib/api';
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config';
 import { Logo, ThemeToggle, LangToggle } from './brand';
@@ -31,6 +31,10 @@ export function Layout({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <div className="header-actions">
+            <Link to="/ndihme" className="header-help" aria-current={pathname === '/ndihme' ? 'page' : undefined} data-slot="help">
+              <HelpCircle size={16} aria-hidden />
+              <span>Ndihmë</span>
+            </Link>
             <LangToggle />
             <ThemeToggle />
             {me && (
@@ -64,6 +68,15 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
           <div>
             <h2>Ndihmë për kërkesat</h2>
+            <p>
+              <Link to="/ndihme">Pyetje të shpeshta</Link>
+            </p>
+            <p>
+              <a href="/manuali-i-perdorimit.pdf" target="_blank" rel="noopener" className="footer-manual">
+                <FileDown size={14} aria-hidden />
+                Manuali i përdorimit (PDF)
+              </a>
+            </p>
             <p>
               <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
             </p>

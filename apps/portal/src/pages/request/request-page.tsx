@@ -32,7 +32,7 @@ export function StatusBadge({ status }: { status: BiographicRequestDetail['statu
 /** Pamja e kërkesës pas dërgimit */
 function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
   const f = d.form;
-  const just = d.submittedAt && Date.now() - new Date(d.submittedAt).getTime() < 10 * 60_000;
+  const just = d.status === 'PRET_PAGESEN' && d.submittedAt && Date.now() - new Date(d.submittedAt).getTime() < 10 * 60_000;
   const subject =
     f.relation === 'VETE_PERSONI'
       ? `${f.applicantFirstName} ${f.applicantLastName}`

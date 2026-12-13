@@ -16,6 +16,7 @@ import './styles/account.css';
 import './styles/request.css';
 import './styles/staff.css';
 import './styles/identity.css';
+import './styles/help.css';
 import { installPressEffect } from './components/press-effect';
 import { initI18n } from './lib/i18n';
 import { queryClient, useMe } from './lib/api';
@@ -27,6 +28,7 @@ import { PageSkeleton, TopProgress } from './components/loading';
 const RegisterPage = lazy(() => import('./pages/register/register-page').then((m) => ({ default: m.RegisterPage })));
 const AccountPage = lazy(() => import('./pages/account-page').then((m) => ({ default: m.AccountPage })));
 const RequestPage = lazy(() => import('./pages/request/request-page').then((m) => ({ default: m.RequestPage })));
+const HelpPage = lazy(() => import('./pages/help-page').then((m) => ({ default: m.HelpPage })));
 const StaffApp = lazy(() => import('./pages/staff/staff-app').then((m) => ({ default: m.StaffApp })));
 import { citizenReady } from '@arkiva/shared';
 
@@ -73,6 +75,7 @@ createRoot(document.getElementById('root')!).render(
               }
             />
             <Route path="/hyrje" element={<LoginPage />} />
+            <Route path="/ndihme" element={<HelpPage />} />
             <Route
               path="/llogaria"
               element={
