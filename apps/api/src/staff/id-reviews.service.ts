@@ -1,8 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, type Staff } from '@prisma/client';
+import type { Staff } from '@prisma/client';
 import type { IdReview } from '@arkiva/shared';
 import { env } from '../common/env';
-import { fieldError } from '../common/http';
 import { currentIp } from '../common/request-context';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -61,47 +60,34 @@ export class IdReviewsService {
       });
   }
 
-  async approve(
-    staff: Staff,
-    verificationId: string,
-    input: { nid: string; documentNumber: string; expiresOn: string },
-  ) {
+  /** Punonjësi konfirmon që numri i kartës në foto është ai që shkroi qytetari */
+  async approve(staff: Staff, verificationId: string) {
     const v = await this.pending(verificationId);
-    const taken = await this.prisma.citizen.findFirst({ where: { nid: input.nid, NOT: { id: v.citizenId } } });
-    if (taken) throw fieldError('nid', 'Ky numër personal është i lidhur me një llogari tjetër');
     const now = new Date();
-    try {
-      await this.prisma.$transaction([
-        this.prisma.idVerification.update({
-          where: { id: v.id },
-          data: { approved: true, reviewedById: staff.id, reviewedAt: now },
-        }),
-        this.prisma.citizen.update({
-          where: { id: v.citizenId },
-          data: {
-            idStatus: 'E_VERIFIKUAR',
-            idVerifiedAt: now,
-            nid: input.nid,
-            idDocumentNumber: input.documentNumber,
-            idExpiresOn: new Date(`${input.expiresOn}T00:00:00Z`),
-          },
-        }),
-        this.prisma.auditLog.create({
-          data: {
-            actorType: 'PUNONJES',
-            actorId: staff.id,
-            action: 'ID_APPROVED',
-            entityType: 'Citizen',
-            entityId: v.citizenId,
-            ip: currentIp(),
-          },
-        }),
-      ]);
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
-        throw fieldError('nid', 'Ky numër personal është i lidhur me një llogari tjetër');
-      throw e;
-    }
+    await this.prisma.$transaction([
+      this.prisma.idVerification.update({
+        where: { id: v.id },
+        data: { approved: true, reviewedById: staff.id, reviewedAt: now },
+      }),
+      this.prisma.citizen.update({
+        where: { id: v.citizenId },
+        data: {
+          idStatus: 'E_VERIFIKUAR',
+          idVerifiedAt: now,
+          idDocumentNumber: v.typedDocumentNumber,
+        },
+      }),
+      this.prisma.auditLog.create({
+        data: {
+          actorType: 'PUNONJES',
+          actorId: staff.id,
+          action: 'ID_APPROVED',
+          entityType: 'Citizen',
+          entityId: v.citizenId,
+          ip: currentIp(),
+        },
+      }),
+    ]);
     this.mail.notify(
       v.citizen.email,
       v.citizen.firstName,

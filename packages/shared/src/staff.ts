@@ -240,26 +240,6 @@ export const seesOnlyOwn = (roles: StaffRole[]) =>
 
 export const staffNoteSchema = z.object({ text: message(2, 'shënimin', 'Shënimi') });
 
-/** Miratimi manual i kartës: punonjësi konfirmon numrat që lexon në foto */
-export const approveIdSchema = z.object({
-  nid: z
-    .string()
-    .transform((v) => v.replace(/\s/g, '').toUpperCase())
-    .refine((v) => v.length > 0, emptyMessage('Numri personal'))
-    .refine((v) => !v || /^[A-Z]\d{8}[A-Z]$/.test(v), 'Numri personal ka formatin J00101001A'),
-  documentNumber: z
-    .string()
-    .transform((v) => v.replace(/\s/g, '').toUpperCase())
-    .refine((v) => v.length > 0, emptyMessage('Numri i dokumentit'))
-    .refine((v) => !v || /^[A-Z0-9]{6,12}$/.test(v), 'Numri i dokumentit ka 6–12 shkronja ose shifra'),
-  expiresOn: z
-    .string()
-    .min(1, emptyMessage('Data e skadencës'))
-    .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Data e skadencës nuk është e saktë')
-    .refine((v) => new Date(v) > new Date(), 'Karta ka skaduar'),
-});
-export type ApproveIdInput = z.input<typeof approveIdSchema>;
-
 /* ───────────── Përgjigjet ───────────── */
 
 export interface StaffMe {

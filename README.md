@@ -60,8 +60,7 @@ Shihni [deploy/DEPLOY.md](deploy/DEPLOY.md).
 ## Rregullat e verifikimit të kartës
 
 - Në regjistrim qytetari ngarkon foton e anës së përparme të kartës dhe shkruan numrin e dokumentit.
-- Pas konfirmimit të email-it profili kalon për verifikim te punonjësi i Informacionit, që krahason kartën me të dhënat, plotëson numrin personal (NID) dhe skadencën.
-- Një NID mund të lidhet vetëm me një llogari.
+- Pas konfirmimit të email-it profili kalon për verifikim te punonjësi i Informacionit, që kontrollon nëse numri i kartës në foto është i njëjtë me atë që shkroi qytetari.
 - Pas refuzimit qytetari ngarkon foto të re; 5 përpjekje gjithsej.
 - Fotot ruhen të enkriptuara (AES-256-GCM) në `storage/`.
 

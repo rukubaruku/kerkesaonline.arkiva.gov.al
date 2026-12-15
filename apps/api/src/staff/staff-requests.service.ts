@@ -170,6 +170,7 @@ export class StaffRequestsService {
                   { applicantFirstName: { contains: term } },
                   { applicantLastName: { contains: term } },
                   { citizen: { nid: { contains: term.toUpperCase() } } },
+                  { citizen: { idDocumentNumber: { contains: term.toUpperCase() } } },
                   { citizen: { email: { contains: term.toLowerCase() } } },
                 ],
               },
@@ -357,7 +358,8 @@ export class StaffRequestsService {
         lastName: c.lastName,
         phone: c.phone,
         address: c.address ?? '',
-        nid: c.nid ?? '',
+        // Llogaritë e reja verifikohen me numrin e kartës; numri personal ka vetëm llogaritë e vjetra
+        idRef: c.nid ? `nr. personal ${c.nid}` : `nr. i kartës ${c.idDocumentNumber ?? ''}`,
       },
       idVerified: c.idStatus === 'E_VERIFIKUAR' || r.documents.some((d) => d.type === 'KARTE_IDENTITETI'),
       hasSlip: !!inv.paymentSlip,

@@ -25,7 +25,6 @@ import { z as zod } from 'zod';
 import {
   RESPONSE_FILE_MAX_BYTES,
   ROLE_GROUPS,
-  approveIdSchema,
   assignSchema,
   type AssignInput,
   confirmPaymentSchema,
@@ -263,8 +262,8 @@ export class IdReviewsController {
 
   @Post(':id/approve')
   @HttpCode(204)
-  approve(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(approveIdSchema)) body: z.output<typeof approveIdSchema>) {
-    return this.service.approve(staff, id, body);
+  approve(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
+    return this.service.approve(staff, id);
   }
 
   @Post(':id/reject')

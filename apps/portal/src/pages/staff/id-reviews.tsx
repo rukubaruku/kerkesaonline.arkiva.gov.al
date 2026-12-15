@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, IdCard } from 'lucide-react';
-import { approveIdSchema, type ApproveIdInput, type IdReview } from '@arkiva/shared';
-import { Alert, Button, Field, Input } from '../../components/form';
+import type { IdReview } from '@arkiva/shared';
+import { Alert, Button, Field } from '../../components/form';
 import { Textarea } from '../../components/choice';
-import { ApiError, queryClient } from '../../lib/api';
+import { queryClient } from '../../lib/api';
 import { errorText, staffApi } from '../../lib/staff-api';
 import { formatDate, formatDateTime } from '../request/format';
 import { SafeImg } from './request-detail';
@@ -27,31 +25,17 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
   const [error, setError] = useState<string | null>(null);
   const [messageError, setMessageError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const {
-    register,
-    handleSubmit,
-    setError: setFieldError,
-    formState: { errors, isSubmitting },
-  } = useForm<ApproveIdInput>({
-    resolver: zodResolver(approveIdSchema),
-    defaultValues: {
-      nid: r.mrz.nid ?? r.typedNid ?? '',
-      documentNumber: r.typedDocumentNumber,
-      expiresOn: r.mrz.expiresOn ?? '',
-    },
-  });
-
-  const approve = handleSubmit(async (data) => {
+  const approve = async () => {
     setError(null);
+    setBusy(true);
     try {
-      await staffApi.approveId(r.verificationId, data);
-      onDone(`Karta e ${r.citizen.name} u verifikua.`);
+      await staffApi.approveId(r.verificationId);
+      onDone(`Profili i ${r.citizen.name} u verifikua.`);
     } catch (e) {
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length)
-        for (const [k, v] of Object.entries(e.fieldErrors)) setFieldError(k as keyof ApproveIdInput, { message: v });
-      else setError(errorText(e));
+      setError(errorText(e));
+      setBusy(false);
     }
-  });
+  };
 
   const reject = async () => {
     if (!message.trim()) return setMessageError('Arsyeja për qytetarin nuk mund të jetë bosh');
@@ -105,8 +89,8 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
 
           <div>
             <p className="id-review__ok">
-              <IdCard size={15} aria-hidden /> Krahasoni foton e kartës me të dhënat që shkroi qytetari: emri, atësia,
-              mbiemri dhe numri i kartës.
+              <IdCard size={15} aria-hidden /> Kontrolloni që numri i kartës në foto të jetë i njëjtë me atë që shkroi
+              qytetari.
             </p>
             <table className="compare">
               <thead>
@@ -130,48 +114,19 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
             )}
 
             {mode === 'approve' ? (
-              <form className="action-form" onSubmit={approve} noValidate>
-                <p className="muted" style={{ fontSize: 13.5 }}>
-                  Shkruani numrin personal dhe skadencën ashtu siç janë në kartë. Kontrolloni edhe numrin e kartës.
+              <div className="action-form">
+                <p style={{ fontSize: 14.5 }}>
+                  A është numri i kartës në foto i njëjtë me <strong className="mono">{r.typedDocumentNumber}</strong>?
                 </p>
-                <div className="grid grid--3">
-                  <Field label="Nr. personal" error={errors.nid?.message}>
-                    {({ id, describedBy, invalid }) => (
-                      <Input id={id} mono aria-describedby={describedBy} invalid={invalid} {...register('nid')} />
-                    )}
-                  </Field>
-                  <Field label="Nr. i kartës" error={errors.documentNumber?.message}>
-                    {({ id, describedBy, invalid }) => (
-                      <Input
-                        id={id}
-                        mono
-                        aria-describedby={describedBy}
-                        invalid={invalid}
-                        {...register('documentNumber')}
-                      />
-                    )}
-                  </Field>
-                  <Field label="Skadenca" error={errors.expiresOn?.message}>
-                    {({ id, describedBy, invalid }) => (
-                      <Input
-                        id={id}
-                        type="date"
-                        aria-describedby={describedBy}
-                        invalid={invalid}
-                        {...register('expiresOn')}
-                      />
-                    )}
-                  </Field>
-                </div>
                 <div className="action-form__buttons">
                   <Button type="button" variant="ghost" size="sm" onClick={() => setMode(null)}>
                     Anulo
                   </Button>
-                  <Button type="submit" size="sm" loading={isSubmitting}>
-                    Verifiko kartën
+                  <Button type="button" size="sm" loading={busy} onClick={approve}>
+                    Po, verifiko profilin
                   </Button>
                 </div>
-              </form>
+              </div>
             ) : mode === 'reject' ? (
               <div className="action-form">
                 <Field

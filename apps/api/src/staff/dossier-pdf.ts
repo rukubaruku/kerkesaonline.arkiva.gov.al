@@ -38,7 +38,7 @@ export interface DossierData {
   submittedAt: Date;
   form: BiographicForm;
   /** Mbajtësi i llogarisë: kërkuesi, ose i autorizuari kur aplikohet me prokurë */
-  account: { firstName: string; fatherName: string; lastName: string; phone: string; address: string; nid: string };
+  account: { firstName: string; fatherName: string; lastName: string; phone: string; address: string; idRef: string };
   idVerified: boolean;
   hasSlip: boolean;
   docTypes: string[];
@@ -241,7 +241,7 @@ function renderForm(s: Sheet, data: DossierData) {
     ['Nr. tel.', proxy ? f.applicantPhone : a.phone, 1],
     ['Adresa', proxy ? f.applicantAddress : f.applicantAddress || a.address, 2.2],
   ]);
-  if (!proxy) s.note(`Identifikuar me kartën e identitetit, nr. personal ${a.nid}.`);
+  if (!proxy) s.note(`Identifikuar me kartën e identitetit, ${a.idRef}.`);
 
   s.ensure(70);
   s.doc.font('b').fontSize(9.5).fillColor(INK).text('Nëse nuk jeni kërkuesi, por keni prokurë përfaqësimi të tij, plotësoni EDHE këto të dhëna:', L, s.y);
@@ -256,7 +256,7 @@ function renderForm(s: Sheet, data: DossierData) {
     ['Nr. tel.', proxy ? a.phone : '', 1],
     ['Adresa', proxy ? a.address : '', 2.2],
   ]);
-  if (proxy) s.note(`Identifikuar me kartën e identitetit, nr. personal ${a.nid}. Prokura bashkëngjitur.`);
+  if (proxy) s.note(`Identifikuar me kartën e identitetit, ${a.idRef}. Prokura bashkëngjitur.`);
 
   if (data.service === 'PRONESORE') propertyBody(s, f);
   else biographicBody(s, f);
@@ -278,7 +278,7 @@ function renderForm(s: Sheet, data: DossierData) {
     .fontSize(8.5)
     .fillColor(MUTED)
     .text(
-      `Konfirmuar elektronikisht në Arkiva Online më ${dayTime(data.submittedAt)}, nga llogaria e verifikuar me kartë identiteti (nr. personal ${a.nid}).`,
+      `Konfirmuar elektronikisht në Arkiva Online më ${dayTime(data.submittedAt)}, nga llogaria e verifikuar me kartë identiteti (${a.idRef}).`,
       L + 40,
       s.y,
       { width: W - 80, align: 'center' },

@@ -7,7 +7,6 @@ import type {
   StaffMemberSaved,
   ResponseFileType,
   StaffNotificationItem,
-  ApproveIdInput,
   ConfirmPaymentInput,
   IdReview,
   StaffLoginChallenge,
@@ -88,8 +87,8 @@ export const staffApi = {
   },
 
   idReviews: () => request<IdReview[]>('/staff/id-reviews'),
-  approveId: (verificationId: string, data: ApproveIdInput) =>
-    request<void>(`/staff/id-reviews/${verificationId}/approve`, json('POST', data)),
+  approveId: (verificationId: string) =>
+    request<void>(`/staff/id-reviews/${verificationId}/approve`, json('POST')),
   rejectId: (verificationId: string, message: string) =>
     request<void>(`/staff/id-reviews/${verificationId}/reject`, json('POST', { message })),
 };
