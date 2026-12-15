@@ -1,23 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Paperclip, Search, Undo2, UserCheck, UserPlus, Zap } from 'lucide-react';
-import { can, defaultQueueTab, queueTabLabel, queueTabsFor, seesOnlyOwn, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
+import { Link, useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { AlertCircle, Paperclip, Scale, Search, Zap } from 'lucide-react';
+import { defaultQueueTab, queueTabLabel, queueTabsFor, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
 import { Alert } from '../../components/form';
 import { StatusBadge } from '../request/request-page';
 import { formatDate } from '../request/format';
 import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
-import { tr } from '../../lib/i18n';
 
 /** Teksti kur menuja është bosh */
 const EMPTY: Record<QueueTab, string> = {
   'te-gjitha': 'Nuk ka ende kërkesa.',
-  'te-reja': 'Nuk ka kërkesa të reja me kartë dhe pagesë të verifikuar.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
-  'te-miat': 'Nuk keni kërkesa në punë. Merrni një kërkesë nga „Të reja”, ose prisni që përgjegjësi i Sektorit t’ju caktojë një.',
-  shqyrtim: 'Nuk ka kërkesa në shqyrtim.',
+  trajtim: 'Nuk ka kërkesa në trajtim.',
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
+  'pergjigje-gati': 'Nuk ka përgjigje gati për të vendosur fletët.',
+  'pagese-pergjigje': 'Nuk ka kërkesa në pritje të pagesës për përgjigjen.',
+  'per-dergim': 'Nuk ka përgjigje për t’u dërguar.',
+  ankime: 'Nuk ka ankime.',
   perfunduar: 'Nuk ka kërkesa të përfunduara.',
   refuzuar: 'Nuk ka kërkesa të refuzuara.',
 };
@@ -33,30 +34,6 @@ function Deadline({ row }: { row: StaffRequestRow }) {
       {formatDate(row.deadlineAt)}
       {open && <small>{days < 0 ? `${-days} ditë vonesë` : days === 0 ? 'sot' : `${days} ditë`}</small>}
     </span>
-  );
-}
-
-/** Punonjësi i sektorit e merr kërkesën direkt nga lista dhe hap faqen e saj */
-function TakeButton({ row }: { row: StaffRequestRow }) {
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  const take = useMutation({
-    mutationFn: () => staffApi.take(row.id),
-    onSuccess: (d) => {
-      qc.setQueryData(['staff-request', row.id], d);
-      void qc.invalidateQueries({ queryKey: ['staff-queue'] });
-      navigate(`/staf/kerkesa/${row.id}`);
-    },
-    onError: (e) => {
-      window.alert(tr(errorText(e)));
-      // Ndoshta e mori një koleg ndërkohë: lista rifreskohet
-      void qc.invalidateQueries({ queryKey: ['staff-queue'] });
-    },
-  });
-  return (
-    <button type="button" className="assign-link" disabled={take.isPending} onClick={() => take.mutate()}>
-      {take.isPending ? <span className="spinner spinner--xs" aria-hidden /> : <UserCheck size={14} aria-hidden />} Merre në shqyrtim
-    </button>
   );
 }
 
@@ -124,9 +101,19 @@ export function QueuePage() {
       <div className="tabs" role="tablist" aria-label="Statusi" ref={tabsRef}>
         <span className="tabs__ink" aria-hidden style={ink ?? { opacity: 0 }} />
         {tabs.map((t) => (
-          <button key={t.key} role="tab" aria-selected={!q && tab === t.key} className="tab" onClick={() => select(t.key)}>
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={!q && tab === t.key}
+            className="tab"
+            onClick={() => select(t.key)}
+          >
             {queueTabLabel(t, roles)}
-            {switching && tab === t.key ? <span className="spinner spinner--xs" aria-hidden /> : <span className="tab__count">{counts[t.key] ?? 0}</span>}
+            {switching && tab === t.key ? (
+              <span className="spinner spinner--xs" aria-hidden />
+            ) : (
+              <span className="tab__count">{counts[t.key] ?? 0}</span>
+            )}
           </button>
         ))}
       </div>
@@ -143,7 +130,6 @@ export function QueuePage() {
                 <th>Personi</th>
                 <th className="hide-md">Kërkuesi</th>
                 <th>Statusi</th>
-                <th className="hide-md">Punonjësi</th>
                 <th className="hide-md">Dërguar</th>
                 <th>Afati</th>
               </tr>
@@ -152,8 +138,8 @@ export function QueuePage() {
               {!query.data &&
                 [0, 1, 2, 3].map((i) => (
                   <tr key={i} className="table__skeleton">
-                    {[90, 140, 120, 80, 100, 70, 80].map((w, j) => (
-                      <td key={j} className={j === 2 || j === 4 || j === 5 ? 'hide-md' : undefined}>
+                    {[90, 140, 120, 80, 70, 80].map((w, j) => (
+                      <td key={j} className={j === 2 || j === 4 ? 'hide-md' : undefined}>
                         <span className="skeleton" style={{ width: w }} />
                       </td>
                     ))}
@@ -172,10 +158,7 @@ export function QueuePage() {
                       </span>
                     )}
                   </td>
-                  <td>
-                    {r.subjectName}
-                    {r.assignee && <small className="table__sub show-md">Te {r.assignee}</small>}
-                  </td>
+                  <td>{r.subjectName}</td>
                   <td className="hide-md muted">{r.applicantName}</td>
                   <td>
                     <StatusBadge status={r.status} />
@@ -184,24 +167,12 @@ export function QueuePage() {
                         <Paperclip size={13} aria-hidden />
                       </span>
                     )}
-                    {r.returned && (
-                      <span className="flag flag--warn" title="Kthyer nga përgjegjësi i Sektorit">
-                        <Undo2 size={13} aria-hidden />
-                        <span className="sr-only">Kthyer nga përgjegjësi i Sektorit</span>
+                    {r.appealForwarded && (
+                      <span className="flag flag--warn" title="Rishqyrtim pas ankimit">
+                        <Scale size={13} aria-hidden />
+                        <span className="sr-only">Rishqyrtim pas ankimit</span>
                       </span>
                     )}
-                  </td>
-                  <td className="hide-md muted">
-                    {r.assignee ??
-                      (r.status === 'PRANUAR' && can(roles, 'head') ? (
-                        <Link to={`/staf/kerkesa/${r.id}?cakto=1`} className="assign-link">
-                          <UserPlus size={14} aria-hidden /> Cakto punonjësin
-                        </Link>
-                      ) : r.status === 'PRANUAR' && seesOnlyOwn(roles) ? (
-                        <TakeButton row={r} />
-                      ) : (
-                        '—'
-                      ))}
                   </td>
                   <td className="hide-md muted">{r.submittedAt && formatDate(r.submittedAt)}</td>
                   <td>
@@ -212,11 +183,7 @@ export function QueuePage() {
             </tbody>
           </table>
           {query.data && query.data.rows.length === 0 && (
-            <p className="table__empty">
-              {q
-                ? 'Asnjë kërkesë nuk përputhet me kërkimin.'
-                : EMPTY[tab]}
-            </p>
+            <p className="table__empty">{q ? 'Asnjë kërkesë nuk përputhet me kërkimin.' : EMPTY[tab]}</p>
           )}
         </div>
       )}

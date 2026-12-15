@@ -25,13 +25,10 @@ import { z as zod } from 'zod';
 import {
   RESPONSE_FILE_MAX_BYTES,
   ROLE_GROUPS,
-  assignSchema,
-  type AssignInput,
   confirmPaymentSchema,
   responsePagesSchema,
   staffMessageSchema,
   staffNoteSchema,
-  staffReturnSchema,
   staffMemberSchema,
   type StaffMessageInput,
 } from '@arkiva/shared';
@@ -46,11 +43,14 @@ import { StaffAuthController } from './staff-auth.controller';
 import { CurrentStaff, Roles, StaffGuard } from './staff-http';
 import { StaffRequestsService } from './staff-requests.service';
 
-const responseFileSchema = zod.object({ type: zod.enum(['SHKRESE_PERCJELLESE', 'MATERIAL_PERGJIGJE']) });
+const responseFileSchema = zod.object({ type: zod.literal('MATERIAL_PERGJIGJE').default('MATERIAL_PERGJIGJE') });
 
 const activeSchema = zod.object({ active: zod.boolean() });
 
-const uuid = new ParseUUIDPipe({ version: '4', exceptionFactory: () => new NotFoundException({ message: 'Nuk u gjet' }) });
+const uuid = new ParseUUIDPipe({
+  version: '4',
+  exceptionFactory: () => new NotFoundException({ message: 'Nuk u gjet' }),
+});
 
 @Controller('staff/requests')
 @UseGuards(StaffGuard)
@@ -62,20 +62,18 @@ export class StaffRequestsController {
     return this.service.queue(staff, tab, q);
   }
 
-  /** Punonjësit e sektorit që përgjegjësi mund të caktojë */
-  @Get('assignees')
-  @Roles(...ROLE_GROUPS.head)
-  assignees() {
-    return this.service.assignees();
-  }
-
   @Get(':id')
   get(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
     return this.service.get(id, staff);
   }
 
   @Get(':id/dossier.pdf')
-  async dossier(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Req() req: Request, @Res() res: Response) {
+  async dossier(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
     const { pdf, fileName } = await this.service.dossier(staff, id, req.ip);
     res.set({
       'Content-Type': 'application/pdf',
@@ -91,14 +89,22 @@ export class StaffRequestsController {
   @Post(':id/confirm-payment')
   @HttpCode(200)
   @Roles(...ROLE_GROUPS.payment)
-  confirmPayment(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(confirmPaymentSchema)) body: z.output<typeof confirmPaymentSchema>) {
+  confirmPayment(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(confirmPaymentSchema)) body: z.output<typeof confirmPaymentSchema>,
+  ) {
     return this.service.confirmPayment(staff, id, body);
   }
 
   @Post(':id/reject-slip')
   @HttpCode(200)
   @Roles(...ROLE_GROUPS.payment)
-  rejectSlip(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput) {
+  rejectSlip(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput,
+  ) {
     return this.service.rejectSlip(staff, id, body.message);
   }
 
@@ -106,22 +112,34 @@ export class StaffRequestsController {
 
   @Post(':id/pages')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector)
-  setPages(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(responsePagesSchema)) body: z.output<typeof responsePagesSchema>) {
+  @Roles(...ROLE_GROUPS.payment)
+  setPages(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(responsePagesSchema)) body: z.output<typeof responsePagesSchema>,
+  ) {
     return this.service.setPages(staff, id, body.pages);
   }
 
   @Post(':id/pages/confirm-payment')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector, ...ROLE_GROUPS.head)
-  confirmPagesPayment(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(confirmPaymentSchema)) body: z.output<typeof confirmPaymentSchema>) {
+  @Roles(...ROLE_GROUPS.payment)
+  confirmPagesPayment(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(confirmPaymentSchema)) body: z.output<typeof confirmPaymentSchema>,
+  ) {
     return this.service.confirmPagesPayment(staff, id, body);
   }
 
   @Post(':id/pages/reject-slip')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector, ...ROLE_GROUPS.head)
-  rejectPagesSlip(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput) {
+  @Roles(...ROLE_GROUPS.payment)
+  rejectPagesSlip(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput,
+  ) {
     return this.service.rejectPagesSlip(staff, id, body.message);
   }
 
@@ -137,32 +155,11 @@ export class StaffRequestsController {
     res.end(pdf);
   }
 
-  /* Sektori */
-
-  @Post(':id/take')
-  @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector)
-  take(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
-    return this.service.take(staff, id);
-  }
-
-  @Post(':id/assign')
-  @HttpCode(200)
-  @Roles(...ROLE_GROUPS.head)
-  assign(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(assignSchema)) body: AssignInput) {
-    return this.service.assign(staff, id, body.staffId);
-  }
-
-  @Post(':id/release')
-  @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector)
-  release(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
-    return this.service.release(staff, id);
-  }
+  /* Përgjegjësi i Sektorit */
 
   @Post(':id/return')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector)
+  @Roles(...ROLE_GROUPS.head)
   returnForCompletion(
     @CurrentStaff() staff: Staff,
     @Param('id', uuid) id: string,
@@ -171,10 +168,37 @@ export class StaffRequestsController {
     return this.service.returnForCompletion(staff, id, body.message);
   }
 
+  @Post(':id/ready')
+  @HttpCode(200)
+  @Roles(...ROLE_GROUPS.head)
+  markReady(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
+    return this.service.markReady(staff, id);
+  }
+
+  /* Superadmini, ose përgjegjësi gjatë trajtimit */
+
+  @Post(':id/reject')
+  @HttpCode(200)
+  @Roles(...ROLE_GROUPS.head)
+  reject(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput,
+  ) {
+    return this.service.reject(staff, id, body.message);
+  }
+
+  /* Informacioni: përgjigjja dhe ankimet */
+
   @Post(':id/response/files')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector)
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: RESPONSE_FILE_MAX_BYTES + 1, files: 1, fields: 1 } }))
+  @Roles(...ROLE_GROUPS.payment)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: RESPONSE_FILE_MAX_BYTES + 1, files: 1, fields: 1 },
+    }),
+  )
   addResponseFile(
     @CurrentStaff() staff: Staff,
     @Param('id', uuid) id: string,
@@ -186,46 +210,50 @@ export class StaffRequestsController {
 
   @Delete(':id/response/files/:docId')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector)
+  @Roles(...ROLE_GROUPS.payment)
   removeResponseFile(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Param('docId', uuid) docId: string) {
     return this.service.removeResponseFile(staff, id, docId);
   }
 
-  @Post(':id/response/submit')
+  @Post(':id/response/send')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector)
-  submitResponse(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
-    return this.service.submitResponse(staff, id);
+  @Roles(...ROLE_GROUPS.payment)
+  sendResponse(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
+    return this.service.sendResponse(staff, id);
   }
 
-  /* Përgjegjësi i sektorit */
-
-  @Post(':id/response/approve')
+  @Post(':id/appeal/reject')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.head)
-  approveResponse(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
-    return this.service.approveResponse(staff, id);
+  @Roles(...ROLE_GROUPS.payment)
+  rejectAppeal(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput,
+  ) {
+    return this.service.rejectAppeal(staff, id, body.message);
   }
 
-  @Post(':id/response/return')
+  @Post(':id/appeal/revise')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.head)
-  returnResponse(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffReturnSchema)) body: { message: string }) {
-    return this.service.returnResponse(staff, id, body.message);
+  @Roles(...ROLE_GROUPS.payment)
+  reviseAppeal(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
+    return this.service.reviseAppeal(staff, id);
   }
 
-  /* Superadmini, ose punonjësi i sektorit për kërkesën që ka në shqyrtim */
-
-  @Post(':id/reject')
+  @Post(':id/appeal/forward')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.sector)
-  reject(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput) {
-    return this.service.reject(staff, id, body.message);
+  @Roles(...ROLE_GROUPS.payment)
+  forwardAppeal(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
+    return this.service.forwardAppeal(staff, id);
   }
 
   @Post(':id/notes')
   @HttpCode(200)
-  addNote(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffNoteSchema)) body: { text: string }) {
+  addNote(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(staffNoteSchema)) body: { text: string },
+  ) {
     return this.service.addNote(staff, id, body.text);
   }
 }
@@ -236,7 +264,12 @@ export class StaffDocumentsController {
   constructor(private readonly service: StaffRequestsService) {}
 
   @Get(':docId')
-  async read(@CurrentStaff() staff: Staff, @Param('docId', uuid) docId: string, @Req() req: Request, @Res() res: Response) {
+  async read(
+    @CurrentStaff() staff: Staff,
+    @Param('docId', uuid) docId: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
     const { doc, data } = await this.service.readDocument(staff, docId, req.ip);
     res.set({
       'Content-Type': doc.mimeType,
@@ -268,7 +301,11 @@ export class IdReviewsController {
 
   @Post(':id/reject')
   @HttpCode(204)
-  reject(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput) {
+  reject(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(staffMessageSchema)) body: StaffMessageInput,
+  ) {
     return this.service.reject(staff, id, body.message);
   }
 }
@@ -303,7 +340,12 @@ export class AuditController {
   constructor(private readonly service: AuditService) {}
 
   @Get()
-  list(@Query('staffId') staffId?: string, @Query('action') action?: string, @Query('q') q?: string, @Query('cursor') cursor?: string) {
+  list(
+    @Query('staffId') staffId?: string,
+    @Query('action') action?: string,
+    @Query('q') q?: string,
+    @Query('cursor') cursor?: string,
+  ) {
     return this.service.list({ staffId, action, q, cursor });
   }
 }
@@ -327,13 +369,21 @@ export class StaffMembersController {
 
   @Post(':id')
   @HttpCode(200)
-  update(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(staffMemberSchema)) body: z.output<typeof staffMemberSchema>) {
+  update(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(staffMemberSchema)) body: z.output<typeof staffMemberSchema>,
+  ) {
     return this.service.update(staff, id, body);
   }
 
   @Post(':id/active')
   @HttpCode(200)
-  setActive(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string, @Body(new ZodPipe(activeSchema)) body: { active: boolean }) {
+  setActive(
+    @CurrentStaff() staff: Staff,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(activeSchema)) body: { active: boolean },
+  ) {
     return this.service.setActive(staff, id, body.active);
   }
 
@@ -356,6 +406,14 @@ export class StaffMembersController {
     I18nController,
     StaffTranslationsController,
   ],
-  providers: [StaffGuard, StaffRequestsService, IdReviewsService, StaffNotificationsService, AuditService, StaffMembersService, I18nService],
+  providers: [
+    StaffGuard,
+    StaffRequestsService,
+    IdReviewsService,
+    StaffNotificationsService,
+    AuditService,
+    StaffMembersService,
+    I18nService,
+  ],
 })
 export class StaffModule {}

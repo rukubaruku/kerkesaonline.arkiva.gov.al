@@ -84,6 +84,9 @@ export const api = {
   deleteDocument: (id: string, docId: string) =>
     request<void>(`/requests/${id}/documents/${docId}`, { method: 'DELETE' }),
   documentUrl: (id: string, docId: string) => `/api/requests/${id}/documents/${docId}`,
+  /** Ankimi për përgjigjen */
+  appeal: (id: string, reason: string) =>
+    request<BiographicRequestDetail>(`/requests/${id}/appeal`, json('POST', { reason })),
   /** Mandati i tarifës ose, me kind 'fletet', ai i fletëve të përgjigjes */
   uploadSlip: (id: string, file: File, kind: InvoiceKind = 'tarifa') => {
     const form = new FormData();

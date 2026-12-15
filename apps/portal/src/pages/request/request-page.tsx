@@ -1,10 +1,12 @@
 import { PageSkeleton } from '../../components/loading';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { refreshNotifications } from '../../components/citizen-bell';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, Download, FileText, Paperclip, Stamp } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { AlertCircle, CheckCircle2, Download, FileText, Hourglass, Paperclip, Scale, Stamp } from 'lucide-react';
 import {
+  APPEAL_DAYS,
+  appealDeadline,
   responseFileLabels,
   relationLabel,
   formatLek,
@@ -13,8 +15,9 @@ import {
   requestStatusLabels,
   type BiographicRequestDetail,
 } from '@arkiva/shared';
-import { Alert } from '../../components/form';
-import { ApiError, api, useMe } from '../../lib/api';
+import { Alert, Button, Field } from '../../components/form';
+import { Textarea } from '../../components/choice';
+import { ApiError, api, queryClient, useMe } from '../../lib/api';
 import { Wizard } from './wizard';
 
 export { formatDate } from './format';
@@ -29,10 +32,132 @@ export function StatusBadge({ status }: { status: BiographicRequestDetail['statu
   );
 }
 
+/** Ankimi për përgjigjen: brenda 14 ditëve kalendarike nga dërgimi, një herë për çdo përgjigje */
+function AppealBox({ detail: d }: { detail: BiographicRequestDetail }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const m = useMutation({
+    mutationFn: () => api.appeal(d.id, reason.trim()),
+    onSuccess: (next) => {
+      queryClient.setQueryData(['request', d.id], next);
+      setOpen(false);
+    },
+    onError: (e) =>
+      setError(e instanceof ApiError ? (e.fieldErrors.reason ?? e.message) : 'Ankimi nuk u dërgua. Provoni përsëri.'),
+  });
+  const a = d.appeal;
+  // Ankimi i mëparshëm shfaqet derisa qytetari të mund të ankohet sërish (për përgjigjen e rishikuar)
+  if (a && !(d.canAppeal && a.status !== 'HAPUR')) {
+    return (
+      <div className="appeal-box" data-status={a.status}>
+        <div className="appeal-box__head">
+          {a.status === 'HAPUR' ? (
+            <Hourglass size={18} aria-hidden />
+          ) : a.status === 'PRANUAR' ? (
+            <CheckCircle2 size={18} aria-hidden />
+          ) : (
+            <Scale size={18} aria-hidden />
+          )}
+          <div>
+            <h3>
+              {a.status === 'HAPUR'
+                ? 'Ankimi juaj po shqyrtohet'
+                : a.status === 'PRANUAR'
+                  ? 'Ankimi u pranua: përgjigjja u rishikua'
+                  : 'Ankimi nuk u pranua'}
+            </h3>
+            <p>
+              Bërë më {formatDate(a.createdAt)}
+              {a.decidedAt && ` · Vendosur më ${formatDate(a.decidedAt)}`}
+            </p>
+          </div>
+        </div>
+        <p className="appeal-box__reason">{a.reason}</p>
+        {a.status === 'REFUZUAR' && a.decisionNote && (
+          <p className="appeal-box__decision">
+            <strong>Arsyeja:</strong> {a.decisionNote}
+          </p>
+        )}
+        {a.status === 'HAPUR' && (
+          <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>
+            {a.forwardedAt
+              ? 'Ankimi iu kalua Sektorit të Shërbimit ndaj Qytetarëve për rishqyrtim. Përgjigjja e rishikuar do t’ju dërgohet këtu, pa pagesë shtesë.'
+              : 'Do t’ju njoftojmë me email kur të shqyrtohet.'}
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (!d.canAppeal || !d.response) return null;
+  const until = appealDeadline(d.response.publishedAt);
+
+  return (
+    <div className="appeal-box">
+      {!open ? (
+        <div className="appeal-box__cta">
+          <div>
+            <h3>Nuk jeni dakord me përgjigjen?</h3>
+            <p>
+              Mund të bëni ankim për rishikim të përgjigjes brenda {APPEAL_DAYS} ditëve kalendarike, deri më{' '}
+              {formatDate(until.toISOString())}.
+            </p>
+          </div>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
+            <Scale size={16} aria-hidden /> Bëj ankim
+          </Button>
+        </div>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const t = reason.trim();
+            if (!t) return setError('Arsyeja e ankimit nuk mund të jetë bosh');
+            if (t.length < 20) return setError('Shpjegoni arsyen e ankimit (të paktën 20 karaktere)');
+            setError(null);
+            m.mutate();
+          }}
+          noValidate
+        >
+          <h3>Ankim për rishikim të përgjigjes</h3>
+          <Field
+            label="Arsyeja e ankimit"
+            hint="Shpjegoni pse nuk jeni dakord me përgjigjen dhe çfarë kërkoni të rishikohet. Ankimi bëhet një herë për çdo përgjigje."
+            error={error ?? undefined}
+          >
+            {({ id, describedBy, invalid }) => (
+              <Textarea
+                id={id}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                rows={5}
+                maxLength={3000}
+                value={reason}
+                placeholder="P.sh. Përgjigjja nuk përfshin regjistrin e vitit 1975, ku babai im ka punuar në NB Tiranë."
+                onChange={(e) => setReason(e.target.value)}
+                autoFocus
+              />
+            )}
+          </Field>
+          <div className="appeal-box__buttons">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+              Anulo
+            </Button>
+            <Button type="submit" size="sm" loading={m.isPending}>
+              Dërgo ankimin
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 /** Pamja e kërkesës pas dërgimit */
 function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
   const f = d.form;
-  const just = d.status === 'PRET_PAGESEN' && d.submittedAt && Date.now() - new Date(d.submittedAt).getTime() < 10 * 60_000;
+  const just =
+    d.status === 'PRET_PAGESEN' && d.submittedAt && Date.now() - new Date(d.submittedAt).getTime() < 10 * 60_000;
   const subject =
     f.relation === 'VETE_PERSONI'
       ? `${f.applicantFirstName} ${f.applicantLastName}`
@@ -51,7 +176,8 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
           {d.code} <StatusBadge status={d.status} />
         </h1>
         <p className="page__lead">
-          {d.serviceType === 'PRONESORE' ? 'Pronari' : 'Për'} {subject}. Dërguar më {d.submittedAt && formatDate(d.submittedAt)}.
+          {d.serviceType === 'PRONESORE' ? 'Pronari' : 'Për'} {subject}. Dërguar më{' '}
+          {d.submittedAt && formatDate(d.submittedAt)}.
         </p>
       </div>
 
@@ -74,23 +200,31 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
               </div>
             )}
 
-            {(d.status === 'PRANUAR' || d.status === 'NE_SHQYRTIM') &&
-              (d.pagesInvoice?.status === 'E_KONFIRMUAR' ? (
-                <div style={{ marginBottom: 24 }}>
-                  <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa për përgjigjen u konfirmua">
-                    <p>Përgjigjja do të shfaqet këtu pasi të miratohet nga përgjegjësi i Sektorit. Do t’ju njoftojmë me email.</p>
-                  </Alert>
-                </div>
-              ) : (
-                <div style={{ marginBottom: 24 }}>
-                  <Alert tone="info" icon={<CheckCircle2 size={18} />} title="Pagesa u konfirmua. Kërkesa është në shqyrtim.">
-                    <p>
-                      Kërkesën e shqyrtojnë punonjësit e Sektorit të Shërbimit ndaj Qytetarëve. Nëse nevojiten materiale apo
-                      informacione të tjera, do t’ju shkruajnë me email. Përgjigjja do të shfaqet këtu.
-                    </p>
-                  </Alert>
-                </div>
-              ))}
+            {!d.response && d.status === 'PER_DERGIM' && (
+              <div style={{ marginBottom: 24 }}>
+                <Alert
+                  tone="info"
+                  icon={<CheckCircle2 size={18} />}
+                  title={d.pagesInvoice ? 'Pagesa për përgjigjen u konfirmua' : 'Përgjigjja po dërgohet'}
+                >
+                  <p>Përgjigjja do t’ju dërgohet së shpejti këtu. Do t’ju njoftojmë me email.</p>
+                </Alert>
+              </div>
+            )}
+            {!d.response && d.status === 'PRANUAR' && (
+              <div style={{ marginBottom: 24 }}>
+                <Alert
+                  tone="info"
+                  icon={<CheckCircle2 size={18} />}
+                  title="Pagesa u konfirmua. Kërkesa është në trajtim."
+                >
+                  <p>
+                    Kërkesën e trajton Sektori i Shërbimit ndaj Qytetarëve. Nëse nevojiten dokumente shtesë, do t’ju
+                    shkruajmë me email. Kur përgjigjja të jetë gati, do të merrni faturën për fletët e saj.
+                  </p>
+                </Alert>
+              </div>
+            )}
 
             {d.response && (
               <div className="answer">
@@ -98,7 +232,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                   <Stamp size={20} aria-hidden />
                   <div>
                     <h2>Përgjigjja e arkivit</h2>
-                    <p>Publikuar më {formatDate(d.response.publishedAt)}. Shkresa është e vulosur elektronikisht.</p>
+                    <p>Dërguar më {formatDate(d.response.publishedAt)}. E skanuar dhe e vulosur elektronikisht.</p>
                   </div>
                 </div>
                 <ul className="answer__files">
@@ -117,6 +251,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                       </li>
                     ))}
                 </ul>
+                <AppealBox detail={d} />
               </div>
             )}
 
@@ -223,11 +358,16 @@ export function RequestPage() {
   if (meLoading) return <PageSkeleton kind="form" />;
   if (!me) return <Navigate to="/hyrje" replace />;
   // Drafti hapet vetëm me të dhënat më të fundit nga serveri, jo nga kopja në memorie
-  if (q.isLoading || (q.isFetching && !q.isFetchedAfterMount)) return <PageSkeleton kind="form" label="Po hapet kërkesa…" />;
+  if (q.isLoading || (q.isFetching && !q.isFetchedAfterMount))
+    return <PageSkeleton kind="form" label="Po hapet kërkesa…" />;
   if (q.error || !q.data)
     return (
       <div className="page">
-        <Alert tone="error" icon={<AlertCircle size={18} />} title={q.error instanceof ApiError ? q.error.message : 'Kërkesa nuk u hap'}>
+        <Alert
+          tone="error"
+          icon={<AlertCircle size={18} />}
+          title={q.error instanceof ApiError ? q.error.message : 'Kërkesa nuk u hap'}
+        >
           <Link to="/llogaria">Kthehuni te llogaria</Link>
         </Alert>
       </div>

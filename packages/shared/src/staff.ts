@@ -5,6 +5,7 @@ import type {
   InvoiceStatus,
   Priority,
   RequestDocType,
+  RequestAppeal,
   RequestStatus,
   ResponseFileType,
   ServiceType,
@@ -27,9 +28,9 @@ export const staffRoleLabels: Record<StaffRole, string> = {
 
 /**
  * Kush bën çfarë. Superadmini (ADMIN) lejohet kudo, pa u shtuar këtu.
- * - payment: konfirmon pagesën, refuzon mandatin, verifikon kartat
- * - sector: merr kërkesën në shqyrtim, e kthen për plotësim, përgatit përgjigjen
- * - head: miraton ose kthen përgjigjen
+ * - payment: Informacioni: verifikon profilet dhe pagesat, vendos fletët, dërgon përgjigjen, shqyrton ankimet
+ * - sector: Sektori: vetëm shikon kërkesat
+ * - head: Përgjegjësi i Sektorit: trajton kërkesën, kërkon dokumente shtesë, refuzon, përgatit përgjigjen
  */
 export const ROLE_GROUPS = {
   payment: ['INFORMACION'],
@@ -48,9 +49,11 @@ export const RESPONSE_MATERIALS_MAX = 30;
 /** Çfarë bën secili rol, siç shfaqet te faqja e punonjësve */
 export const staffRoleDescriptions: Record<StaffRole, string> = {
   ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe auditimi i veprimeve.',
-  INFORMACION: 'Konfirmon ose refuzon pagesën, printon kërkesën, verifikon kartat e identitetit.',
-  SEKTORI: 'Shqyrton kërkesat që i caktohen, kërkon materiale shtesë, përgatit përgjigjen.',
-  PERGJEGJES: 'Cakton punonjësin për çdo kërkesë, miraton përgjigjen ose ia kthen me arsye.',
+  INFORMACION:
+    'Verifikon profilet dhe pagesat, vendos numrin e fletëve të përgjigjes, ngarkon dhe i dërgon përgjigjen qytetarit, shqyrton ankimet.',
+  SEKTORI: 'Shikon kërkesat dhe ecurinë e tyre.',
+  PERGJEGJES:
+    'Trajton kërkesat e pranuara: i printon, kërkon dokumente shtesë, i refuzon me arsye dhe njofton kur përgjigjja është gati.',
 };
 
 export const STAFF_PASSWORD_MIN = 8;
@@ -170,58 +173,46 @@ export const responsePagesSchema = z.object({
 });
 export type ResponsePagesInput = z.input<typeof responsePagesSchema>;
 
-/** Arsyeja kur përgjegjësi e kthen përgjigjen te punonjësi */
-export const staffReturnSchema = z.object({ message: message(5, 'arsyen e kthimit', 'Arsyeja e kthimit') });
-
 /** Mesazh për qytetarin: refuzim mandati, kthim për plotësim, refuzim kërkese */
 export const staffMessageSchema = z.object({
   message: message(10, 'shpjegimin për qytetarin', 'Shpjegimi për qytetarin'),
 });
 export type StaffMessageInput = z.infer<typeof staffMessageSchema>;
 
-/** Përgjegjësi i kalon kërkesën një punonjësi të sektorit */
-export const assignSchema = z.object({ staffId: z.string().uuid('Zgjidhni punonjësin') });
-export type AssignInput = z.infer<typeof assignSchema>;
-
-/** Punonjësi i sektorit që mund të caktohet, me numrin e kërkesave që ka në punë */
-export interface StaffAssignee {
-  id: string;
-  name: string;
-  open: number;
-}
-
 /* ───────────── Radhët e kërkesave ───────────── */
 
 export type QueueTab =
   | 'te-gjitha'
-  | 'te-reja'
   | 'verifikim'
   | 'pret-pagesen'
-  | 'te-miat'
-  | 'shqyrtim'
+  | 'trajtim'
   | 'plotesim'
+  | 'pergjigje-gati'
+  | 'pagese-pergjigje'
+  | 'per-dergim'
+  | 'ankime'
   | 'perfunduar'
   | 'refuzuar';
 
-/** Menutë e faqes së kërkesave; superadmini i sheh të gjitha përveç "Të miat" */
+/** Menutë e faqes së kërkesave; superadmini i sheh të gjitha */
 export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] = [
-  { key: 'te-gjitha', label: 'Të gjitha', roles: ['PERGJEGJES'] },
-  // Kërkesat me kartë dhe pagesë të verifikuara nga Informacioni, ende pa punonjës
-  { key: 'te-reja', label: 'Të reja', roles: ['SEKTORI', 'PERGJEGJES'] },
+  { key: 'te-gjitha', label: 'Të gjitha', roles: ['PERGJEGJES', 'SEKTORI', 'INFORMACION'] },
   { key: 'verifikim', label: 'Mandat i ngarkuar', roles: ['INFORMACION', 'PERGJEGJES'] },
   { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['INFORMACION', 'PERGJEGJES'] },
-  { key: 'te-miat', label: 'Të miat', roles: ['SEKTORI'] },
-  // Punonjësi i sektorit sheh këtu edhe kërkesat e kolegëve, me emrin e atij që i ka marrë
-  { key: 'shqyrtim', label: 'Në shqyrtim', roles: ['SEKTORI', 'PERGJEGJES'] },
-  { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['SEKTORI', 'PERGJEGJES'] },
-  { key: 'perfunduar', label: 'Përfunduar', roles: ['SEKTORI', 'PERGJEGJES'] },
-  { key: 'refuzuar', label: 'Refuzuar', roles: ['SEKTORI', 'PERGJEGJES'] },
+  // Kërkesat me pagesë të konfirmuar: i trajton përgjegjësi i Sektorit
+  { key: 'trajtim', label: 'Në trajtim', roles: ['PERGJEGJES', 'SEKTORI'] },
+  { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['PERGJEGJES', 'SEKTORI', 'INFORMACION'] },
+  // Përgjigjja u përgatit: Informacioni vendos fletët dhe lëshon faturën
+  { key: 'pergjigje-gati', label: 'Përgjigje gati', roles: ['INFORMACION', 'PERGJEGJES'] },
+  { key: 'pagese-pergjigje', label: 'Pagesa e përgjigjes', roles: ['INFORMACION', 'PERGJEGJES'] },
+  { key: 'per-dergim', label: 'Për dërgim', roles: ['INFORMACION', 'PERGJEGJES'] },
+  { key: 'ankime', label: 'Ankime', roles: ['INFORMACION', 'PERGJEGJES'] },
+  { key: 'perfunduar', label: 'Përfunduar', roles: ['PERGJEGJES', 'SEKTORI', 'INFORMACION'] },
+  { key: 'refuzuar', label: 'Refuzuar', roles: ['PERGJEGJES', 'SEKTORI', 'INFORMACION'] },
 ];
 
 export const queueTabsFor = (roles: StaffRole[]) =>
-  QUEUE_TABS.filter((t) =>
-    t.key === 'te-miat' ? roles.includes('SEKTORI') : roles.includes('ADMIN') || t.roles.some((r) => roles.includes(r)),
-  );
+  QUEUE_TABS.filter((t) => roles.includes('ADMIN') || t.roles.some((r) => roles.includes(r)));
 
 /** Informacioni e sheh mandatin si punë për verifikim; të tjerët si gjendje të kërkesës */
 export const queueTabLabel = (t: { key: QueueTab; label: string }, roles: StaffRole[]) =>
@@ -229,14 +220,11 @@ export const queueTabLabel = (t: { key: QueueTab; label: string }, roles: StaffR
 
 /** Menuja që hapet e para, sipas rolit */
 export function defaultQueueTab(roles: StaffRole[]): QueueTab {
-  if (roles.includes('ADMIN') || roles.includes('PERGJEGJES')) return 'te-gjitha';
-  if (roles.includes('SEKTORI')) return 'te-reja';
-  return 'verifikim';
+  if (roles.includes('ADMIN')) return 'te-gjitha';
+  if (roles.includes('PERGJEGJES')) return 'trajtim';
+  if (roles.includes('INFORMACION')) return 'verifikim';
+  return 'te-gjitha';
 }
-
-/** Punonjësi i sektorit (pa rol drejtues) sheh vetëm kërkesat e veta te të mbyllurat */
-export const seesOnlyOwn = (roles: StaffRole[]) =>
-  roles.includes('SEKTORI') && !roles.includes('PERGJEGJES') && !roles.includes('ADMIN');
 
 export const staffNoteSchema = z.object({ text: message(2, 'shënimin', 'Shënimi') });
 
@@ -278,8 +266,8 @@ export interface StaffRequestRow {
   invoiceStatus: InvoiceStatus | null;
   hasSlip: boolean;
   assignee: string | null;
-  /** Përgjegjësi e ka kthyer dhe punonjësi ende nuk e ka ridërguar */
-  returned: boolean;
+  /** Kërkesa është te përgjegjësi për shkak të një ankimi */
+  appealForwarded: boolean;
 }
 
 export interface StaffQueueResponse {
@@ -325,6 +313,8 @@ export interface StaffResponse {
   returnReason: string | null;
   approvedBy: string | null;
   approvedAt: string | null;
+  publishedAt: string | null;
+  version: number;
   coverLetter: StaffResponseFile | null;
   materials: StaffResponseFile[];
 }
@@ -388,6 +378,10 @@ export interface StaffRequestDetail {
   pagesFound: number | null;
   /** Fatura e fletëve të përgjigjes */
   pagesInvoice: StaffInvoice | null;
+  /** Ankimi i fundit i qytetarit për përgjigjen */
+  appeal: (RequestAppeal & { decidedBy: string | null }) | null;
+  /** Ankimi iu kalua përgjegjësit: përgjigjja e rishikuar dërgohet pa pagesë të re */
+  appealForwarded: boolean;
   history: StaffHistoryEntry[];
   notes: StaffNote[];
 }

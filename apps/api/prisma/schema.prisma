@@ -57,12 +57,20 @@ enum RequestStatus {
   NE_VERIFIKIM
   PER_PLOTESIM
   REFUZUAR
-  PRANUAR // pagesa u konfirmua, pret punonjësin e sektorit
-  NE_SHQYRTIM // te një punonjës i sektorit
-  NE_MIRATIM // përgjigjja pret përgjegjësin e sektorit
+  PRANUAR // pagesa u konfirmua, kërkesa është te përgjegjësi i Sektorit
+  NE_SHQYRTIM // rrjedha e vjetër: te një punonjës i sektorit
+  NE_MIRATIM // rrjedha e vjetër: përgjigjja pret përgjegjësin
+  PERGJIGJE_GATI // përgjegjësi e përgatiti përgjigjen; Informacioni vendos fletët
   PRET_FOTOKOPJET
+  PER_DERGIM // fletët u paguan; Informacioni ngarkon përgjigjen dhe ia dërgon qytetarit
   PERFUNDUAR
-  RISHIKIM
+  RISHIKIM // qytetari ka bërë ankim për përgjigjen
+}
+
+enum AppealStatus {
+  HAPUR
+  REFUZUAR
+  PRANUAR
 }
 
 enum ApplicantRole {
@@ -240,10 +248,10 @@ model IdVerification {
   citizenId String  @db.Char(36)
   citizen   Citizen @relation(fields: [citizenId], references: [id], onDelete: Cascade)
 
-  frontDocumentId String?   @unique @db.Char(36)
-  frontDocument   Document? @relation("IdFront", fields: [frontDocumentId], references: [id])
-  backDocumentId  String?   @unique @db.Char(36)
-  backDocument    Document? @relation("IdBack", fields: [backDocumentId], references: [id])
+  frontDocumentId  String?   @unique @db.Char(36)
+  frontDocument    Document? @relation("IdFront", fields: [frontDocumentId], references: [id])
+  backDocumentId   String?   @unique @db.Char(36)
+  backDocument     Document? @relation("IdBack", fields: [backDocumentId], references: [id])
   selfieDocumentId String?   @unique @db.Char(36)
   selfieDocument   Document? @relation("IdSelfie", fields: [selfieDocumentId], references: [id])
 
@@ -305,6 +313,7 @@ model Staff {
   notes             RequestNote[]
   uploadedDocuments Document[]
   notifications     StaffNotification[]
+  decidedAppeals    Appeal[]            @relation("AppealDecider")
 }
 
 // ─────────────────────────────── Kërkesa ───────────────────────────────
@@ -363,6 +372,9 @@ model Request {
   notifications        Notification[]
   staffNotifications   StaffNotification[]
   citizenNotifications CitizenNotification[]
+  appeals              Appeal[]
+  // Ankimi i përcjellë te përgjegjësi: përgjigjja e rishikuar dërgohet pa pagesë të re
+  appealForwarded      Boolean               @default(false)
 
   @@index([status, deadlineAt])
   @@index([citizenId])
@@ -559,6 +571,24 @@ model Response {
   files Document[]
 
   @@unique([requestId, version])
+}
+
+// Ankimi i qytetarit për një përgjigje, brenda 14 ditëve kalendarike nga dërgimi
+model Appeal {
+  id              String       @id @default(uuid()) @db.Char(36)
+  requestId       String       @db.Char(36)
+  request         Request      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  responseVersion Int
+  reason          String       @db.Text
+  status          AppealStatus @default(HAPUR)
+  forwardedAt     DateTime? // Informacioni ia kaloi përgjegjësit
+  decidedById     String?      @db.Char(36)
+  decidedBy       Staff?       @relation("AppealDecider", fields: [decidedById], references: [id])
+  decidedAt       DateTime?
+  decisionNote    String?      @db.Text
+  createdAt       DateTime     @default(now())
+
+  @@unique([requestId, responseVersion])
 }
 
 // ─────────────────────────── Historiku dhe shënimet ───────────────────────────

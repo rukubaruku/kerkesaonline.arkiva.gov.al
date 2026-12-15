@@ -763,7 +763,8 @@
 }
 
 .badge[data-status='PRANUAR'],
-.badge[data-status='NE_SHQYRTIM'] {
+.badge[data-status='NE_SHQYRTIM'],
+.badge[data-status='PER_DERGIM'] {
   background: var(--teal-soft);
   color: var(--teal-ink);
 }
@@ -780,7 +781,9 @@
   color: var(--warn);
 }
 
-.badge[data-status='NE_MIRATIM'] {
+.badge[data-status='NE_MIRATIM'],
+.badge[data-status='PERGJIGJE_GATI'],
+.badge[data-status='RISHIKIM'] {
   background: var(--violet-soft);
   color: var(--violet-ink);
 }
@@ -1032,4 +1035,81 @@
 .answer__dl {
   color: var(--muted);
   flex: none;
+}
+
+/* Ankimi për përgjigjen */
+.appeal-box {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.appeal-box h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.appeal-box p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.appeal-box__cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.appeal-box__cta > div {
+  flex: 1 1 260px;
+}
+
+.appeal-box form h3 {
+  margin-bottom: 12px;
+}
+
+.appeal-box__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.appeal-box__head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--violet-ink);
+}
+
+.appeal-box[data-status='PRANUAR'] .appeal-box__head {
+  color: var(--ok);
+}
+
+.appeal-box[data-status='REFUZUAR'] .appeal-box__head {
+  color: var(--err);
+}
+
+.appeal-box__head svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.appeal-box__reason {
+  margin: 12px 0 10px !important;
+  padding: 10px 12px;
+  border-left: 3px solid var(--line-strong, var(--line));
+  background: var(--surface);
+  color: var(--ink-2) !important;
+  white-space: pre-line;
+}
+
+.appeal-box__decision {
+  color: var(--ink) !important;
 }

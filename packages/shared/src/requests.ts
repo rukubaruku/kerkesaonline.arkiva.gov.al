@@ -18,7 +18,9 @@ export type RequestStatus =
   | 'PRANUAR'
   | 'NE_SHQYRTIM'
   | 'NE_MIRATIM'
+  | 'PERGJIGJE_GATI'
   | 'PRET_FOTOKOPJET'
+  | 'PER_DERGIM'
   | 'PERFUNDUAR'
   | 'RISHIKIM';
 
@@ -28,12 +30,14 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
   NE_VERIFIKIM: 'Në verifikim',
   PER_PLOTESIM: 'Për plotësim',
   REFUZUAR: 'E refuzuar',
-  PRANUAR: 'Pranuar',
+  PRANUAR: 'Në trajtim',
   NE_SHQYRTIM: 'Në shqyrtim',
   NE_MIRATIM: 'Në miratim',
+  PERGJIGJE_GATI: 'Përgjigjja gati',
   PRET_FOTOKOPJET: 'Pret pagesën për përgjigjen',
+  PER_DERGIM: 'Për dërgim',
   PERFUNDUAR: 'E përfunduar',
-  RISHIKIM: 'Në rishikim',
+  RISHIKIM: 'Ankim në shqyrtim',
 };
 
 export const serviceLabels: Record<ServiceType, string> = {
@@ -568,8 +572,40 @@ export interface RequestSummary {
 export type ResponseFileType = 'SHKRESE_PERCJELLESE' | 'MATERIAL_PERGJIGJE';
 export const responseFileLabels: Record<ResponseFileType, string> = {
   SHKRESE_PERCJELLESE: 'Shkresa',
-  MATERIAL_PERGJIGJE: 'Material',
+  MATERIAL_PERGJIGJE: 'Përgjigjja',
 };
+
+/* ───────────── Ankimi ───────────── */
+
+/** Qytetari mund të ankohet për përgjigjen brenda kësaj kohe nga dërgimi (ditë kalendarike) */
+export const APPEAL_DAYS = 14;
+export type AppealStatus = 'HAPUR' | 'REFUZUAR' | 'PRANUAR';
+export const appealStatusLabels: Record<AppealStatus, string> = {
+  HAPUR: 'Në shqyrtim',
+  REFUZUAR: 'Nuk u pranua',
+  PRANUAR: 'U pranua: përgjigjja u rishikua',
+};
+export const appealSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, emptyMessage('Arsyeja e ankimit'))
+    .min(20, 'Shpjegoni arsyen e ankimit (të paktën 20 karaktere)')
+    .max(3000, 'Maksimumi 3000 karaktere'),
+});
+export type AppealInput = z.infer<typeof appealSchema>;
+export interface RequestAppeal {
+  id: string;
+  reason: string;
+  status: AppealStatus;
+  createdAt: string;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  forwardedAt: string | null;
+}
+/** Afati i fundit i ankimit për një përgjigje të dërguar */
+export const appealDeadline = (publishedAt: string | Date) =>
+  new Date(new Date(publishedAt).getTime() + APPEAL_DAYS * 86_400_000);
 export interface ResponseFile {
   id: string;
   type: ResponseFileType;
@@ -587,7 +623,11 @@ export interface BiographicRequestDetail extends RequestSummary {
   /** Mesazhi i punonjësit për statusin aktual (p.sh. çfarë duhet plotësuar) */
   staffMessage: string | null;
   /** Përgjigjja e miratuar; bosh deri sa përgjegjësi i Sektorit ta miratojë */
-  response: { publishedAt: string; files: ResponseFile[] } | null;
+  response: { publishedAt: string; version: number; files: ResponseFile[] } | null;
+  /** Ankimi i fundit për përgjigjen (nëse ka) */
+  appeal: RequestAppeal | null;
+  /** A mund të ankohet tani qytetari për përgjigjen */
+  canAppeal: boolean;
   /** Kërkuesi kur aplikon vetë: të dhënat nga llogaria e verifikuar */
   account: {
     firstName: string;

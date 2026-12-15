@@ -21,14 +21,24 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import { z } from 'zod';
-import { REQUEST_DOC_MAX_BYTES, REQUEST_DOC_TYPE_KEYS, biographicFormSchema, type BiographicForm, type CitizenNotificationItem } from '@arkiva/shared';
+import {
+  REQUEST_DOC_MAX_BYTES,
+  REQUEST_DOC_TYPE_KEYS,
+  appealSchema,
+  biographicFormSchema,
+  type BiographicForm,
+  type CitizenNotificationItem,
+} from '@arkiva/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { CitizenGuard, CitizenId, ZodPipe } from '../common/http';
 import { RequestsService } from './requests.service';
 
 const createSchema = z.object({ serviceType: z.enum(['BIOGRAFIKE', 'PRONESORE']) });
 const docTypeSchema = z.object({ type: z.enum(REQUEST_DOC_TYPE_KEYS, { message: 'Lloj dokumenti i panjohur' }) });
-const uuid = new ParseUUIDPipe({ version: '4', exceptionFactory: () => new NotFoundException({ message: 'Nuk u gjet' }) });
+const uuid = new ParseUUIDPipe({
+  version: '4',
+  exceptionFactory: () => new NotFoundException({ message: 'Nuk u gjet' }),
+});
 
 @Controller('requests')
 @UseGuards(CitizenGuard)
@@ -53,7 +63,10 @@ export class RequestsController {
   async get(@CitizenId() citizenId: string, @Param('id', uuid) id: string) {
     const detail = await this.service.get(citizenId, id);
     // Qytetari e hapi kërkesën: njoftimet e saj quhen të lexuara
-    await this.prisma.citizenNotification.updateMany({ where: { citizenId, requestId: id, readAt: null }, data: { readAt: new Date() } });
+    await this.prisma.citizenNotification.updateMany({
+      where: { citizenId, requestId: id, readAt: null },
+      data: { readAt: new Date() },
+    });
     return detail;
   }
 
@@ -80,10 +93,24 @@ export class RequestsController {
     return this.service.submit(citizenId, id);
   }
 
+  /** Ankimi për përgjigjen, brenda 14 ditëve kalendarike */
+  @Post(':id/appeal')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  appeal(
+    @CitizenId() citizenId: string,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(appealSchema)) body: z.infer<typeof appealSchema>,
+  ) {
+    return this.service.appeal(citizenId, id, body.reason);
+  }
+
   @Post(':id/documents')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @UseInterceptors(
-    FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: REQUEST_DOC_MAX_BYTES + 1, files: 1, fields: 2 } }),
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: REQUEST_DOC_MAX_BYTES + 1, files: 1, fields: 2 },
+    }),
   )
   addDocument(
     @CitizenId() citizenId: string,
@@ -102,7 +129,12 @@ export class RequestsController {
     @Query('fatura') kind: string | undefined,
     @Res() res: Response,
   ) {
-    const { pdf, filename } = await this.service.invoicePdf(citizenId, id, lang === 'en' ? 'en' : 'sq', kind === 'fletet' ? 'fletet' : 'tarifa');
+    const { pdf, filename } = await this.service.invoicePdf(
+      citizenId,
+      id,
+      lang === 'en' ? 'en' : 'sq',
+      kind === 'fletet' ? 'fletet' : 'tarifa',
+    );
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Length': String(pdf.length),
@@ -115,7 +147,10 @@ export class RequestsController {
   @Post(':id/payment-slip')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(
-    FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: REQUEST_DOC_MAX_BYTES + 1, files: 1, fields: 1 } }),
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: REQUEST_DOC_MAX_BYTES + 1, files: 1, fields: 1 },
+    }),
   )
   uploadSlip(
     @CitizenId() citizenId: string,
@@ -178,13 +213,19 @@ export class CitizenNotificationsController {
   @Post('read-all')
   @HttpCode(204)
   async readAll(@CitizenId() citizenId: string) {
-    await this.prisma.citizenNotification.updateMany({ where: { citizenId, readAt: null }, data: { readAt: new Date() } });
+    await this.prisma.citizenNotification.updateMany({
+      where: { citizenId, readAt: null },
+      data: { readAt: new Date() },
+    });
   }
 
   @Post(':id/read')
   @HttpCode(204)
   async read(@CitizenId() citizenId: string, @Param('id', uuid) id: string) {
-    await this.prisma.citizenNotification.updateMany({ where: { id, citizenId, readAt: null }, data: { readAt: new Date() } });
+    await this.prisma.citizenNotification.updateMany({
+      where: { id, citizenId, readAt: null },
+      data: { readAt: new Date() },
+    });
   }
 }
 

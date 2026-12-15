@@ -13,7 +13,6 @@ import type {
   StaffLoginInput,
   StaffLoginResult,
   StaffMe,
-  StaffAssignee,
   StaffQueueResponse,
   StaffRequestDetail,
   TranslationInput,
@@ -35,8 +34,10 @@ export const staffApi = {
 
   members: () => request<StaffMember[]>('/staff/members'),
   createMember: (data: StaffMemberInput) => request<StaffMemberSaved>('/staff/members', json('POST', data)),
-  updateMember: (id: string, data: StaffMemberInput) => request<StaffMemberSaved>(`/staff/members/${id}`, json('POST', data)),
-  setMemberActive: (id: string, active: boolean) => request<StaffMemberSaved>(`/staff/members/${id}/active`, json('POST', { active })),
+  updateMember: (id: string, data: StaffMemberInput) =>
+    request<StaffMemberSaved>(`/staff/members/${id}`, json('POST', data)),
+  setMemberActive: (id: string, active: boolean) =>
+    request<StaffMemberSaved>(`/staff/members/${id}/active`, json('POST', { active })),
   resetMemberPassword: (id: string) => request<StaffMemberSaved>(`/staff/members/${id}/reset-password`, json('POST')),
 
   queue: (tab: string, q: string) => {
@@ -45,21 +46,23 @@ export const staffApi = {
     if (q.trim()) params.set('q', q.trim());
     return request<StaffQueueResponse>(`/staff/requests?${params}`);
   },
-  assignees: () => request<StaffAssignee[]>('/staff/requests/assignees'),
-  assign: (id: string, staffId: string) => request<StaffRequestDetail>(`/staff/requests/${id}/assign`, json('POST', { staffId })),
   get: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}`),
   confirmPayment: (id: string, data: ConfirmPaymentInput) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/confirm-payment`, json('POST', data)),
-  rejectSlip: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/reject-slip`, json('POST', { message })),
+  rejectSlip: (id: string, message: string) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/reject-slip`, json('POST', { message })),
   /** Fletët e përgjigjes: lëshon (ose korrigjon) faturën; 0 = pa fletë për pagesë */
-  setPages: (id: string, pages: number) => request<StaffRequestDetail>(`/staff/requests/${id}/pages`, json('POST', { pages })),
+  setPages: (id: string, pages: number) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/pages`, json('POST', { pages })),
   confirmPagesPayment: (id: string, data: ConfirmPaymentInput) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/pages/confirm-payment`, json('POST', data)),
-  rejectPagesSlip: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/pages/reject-slip`, json('POST', { message })),
-  pagesInvoiceUrl: (id: string, lang: 'sq' | 'en' = 'sq') => `/api/staff/requests/${id}/pages/invoice.pdf${lang === 'en' ? '?lang=en' : ''}`,
-  returnRequest: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/return`, json('POST', { message })),
-  take: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/take`, json('POST')),
-  release: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/release`, json('POST')),
+  rejectPagesSlip: (id: string, message: string) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/pages/reject-slip`, json('POST', { message })),
+  pagesInvoiceUrl: (id: string, lang: 'sq' | 'en' = 'sq') =>
+    `/api/staff/requests/${id}/pages/invoice.pdf${lang === 'en' ? '?lang=en' : ''}`,
+  returnRequest: (id: string, message: string) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/return`, json('POST', { message })),
+  markReady: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/ready`, json('POST')),
   uploadResponseFile: (id: string, type: ResponseFileType, file: File) => {
     const form = new FormData();
     form.append('type', type);
@@ -68,12 +71,15 @@ export const staffApi = {
   },
   removeResponseFile: (id: string, docId: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/response/files/${docId}`, { method: 'DELETE' }),
-  submitResponse: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/response/submit`, json('POST')),
-  approveResponse: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/response/approve`, json('POST')),
-  returnResponse: (id: string, message: string) =>
-    request<StaffRequestDetail>(`/staff/requests/${id}/response/return`, json('POST', { message })),
-  reject: (id: string, message: string) => request<StaffRequestDetail>(`/staff/requests/${id}/reject`, json('POST', { message })),
-  addNote: (id: string, text: string) => request<StaffRequestDetail>(`/staff/requests/${id}/notes`, json('POST', { text })),
+  sendResponse: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/response/send`, json('POST')),
+  rejectAppeal: (id: string, message: string) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/appeal/reject`, json('POST', { message })),
+  reviseAppeal: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/appeal/revise`, json('POST')),
+  forwardAppeal: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/appeal/forward`, json('POST')),
+  reject: (id: string, message: string) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/reject`, json('POST', { message })),
+  addNote: (id: string, text: string) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/notes`, json('POST', { text })),
   documentUrl: (docId: string) => `/api/staff/documents/${docId}`,
   dossierUrl: (id: string) => `/api/staff/requests/${id}/dossier.pdf`,
 
@@ -87,8 +93,7 @@ export const staffApi = {
   },
 
   idReviews: () => request<IdReview[]>('/staff/id-reviews'),
-  approveId: (verificationId: string) =>
-    request<void>(`/staff/id-reviews/${verificationId}/approve`, json('POST')),
+  approveId: (verificationId: string) => request<void>(`/staff/id-reviews/${verificationId}/approve`, json('POST')),
   rejectId: (verificationId: string, message: string) =>
     request<void>(`/staff/id-reviews/${verificationId}/reject`, json('POST', { message })),
 };

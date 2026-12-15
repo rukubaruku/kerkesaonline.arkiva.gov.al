@@ -1,4 +1,11 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Prisma, type Priority, type ServiceType } from '@prisma/client';
 import {
   FEES,
@@ -17,6 +24,8 @@ import {
   type RequestInvoice,
   type RequestSummary,
   type ResponseFileType,
+  APPEAL_DAYS,
+  appealDeadline,
 } from '@arkiva/shared';
 import { env } from '../common/env';
 import { notifyStaff, staffIdsWithRoles } from '../staff/staff-notify';
@@ -37,7 +46,10 @@ export const FORM_INCLUDE = {
 } satisfies Prisma.RequestInclude;
 
 /** Dokumentet që ngarkon qytetari me kërkesën (pa mandatin, kartën dhe skedarët e përgjigjes) */
-export const REQUEST_DOCS_WHERE = { deletedAt: null, type: { in: [...REQUEST_DOC_TYPE_KEYS] } } satisfies Prisma.DocumentWhereInput;
+export const REQUEST_DOCS_WHERE = {
+  deletedAt: null,
+  type: { in: [...REQUEST_DOC_TYPE_KEYS] },
+} satisfies Prisma.DocumentWhereInput;
 
 const DETAIL_INCLUDE = {
   ...FORM_INCLUDE,
@@ -52,6 +64,7 @@ const DETAIL_INCLUDE = {
   // Fatura e tarifës dhe ajo e fletëve të përgjigjes
   invoices: { orderBy: { issuedAt: 'desc' }, include: { paymentSlip: true } },
   citizen: true,
+  appeals: { orderBy: { createdAt: 'desc' }, take: 1 },
   // Mesazhi i fundit i punonjësit (p.sh. çfarë duhet plotësuar)
   statusHistory: { where: { changedByActor: 'PUNONJES' }, orderBy: { createdAt: 'desc' }, take: 1 },
 } satisfies Prisma.RequestInclude;
@@ -155,7 +168,8 @@ export class RequestsService {
       applicantAddress: form.applicantAddress || null,
       // Lidhjet e pronësoreve nuk pranohen te biografiket
       relation:
-        request.serviceType === 'BIOGRAFIKE' && (form.relation === 'TRASHEGIMTAR_TJETER' || form.relation === 'INSTITUCION')
+        request.serviceType === 'BIOGRAFIKE' &&
+        (form.relation === 'TRASHEGIMTAR_TJETER' || form.relation === 'INSTITUCION')
           ? null
           : form.relation,
       subjectFirstName: form.subjectFirstName || null,
@@ -185,12 +199,23 @@ export class RequestsService {
       };
       const [updated] = await this.prisma.$transaction([
         this.prisma.request.update({ where: { id }, data: requestData }),
-        this.prisma.propertyDetails.upsert({ where: { requestId: id }, create: { requestId: id, ...property }, update: property }),
+        this.prisma.propertyDetails.upsert({
+          where: { requestId: id },
+          create: { requestId: id, ...property },
+          update: property,
+        }),
         this.prisma.archiveIndication.deleteMany({ where: { requestId: id } }),
         this.prisma.archiveIndication.createMany({
           data:
             prev && form.previousIndications === 'DISA'
-              ? form.indications.map((x, i) => ({ requestId: id, fond: x.fond, year: x.year, file: x.file, sheet: x.sheet, sortOrder: i }))
+              ? form.indications.map((x, i) => ({
+                  requestId: id,
+                  fond: x.fond,
+                  year: x.year,
+                  file: x.file,
+                  sheet: x.sheet,
+                  sortOrder: i,
+                }))
               : [],
         }),
       ]);
@@ -243,7 +268,8 @@ export class RequestsService {
 
   async remove(citizenId: string, id: string): Promise<void> {
     const request = await this.load(citizenId, id);
-    if (request.status !== 'DRAFT') throw new ConflictException({ message: 'Vetëm kërkesat e padërguara mund të fshihen' });
+    if (request.status !== 'DRAFT')
+      throw new ConflictException({ message: 'Vetëm kërkesat e padërguara mund të fshihen' });
     await this.prisma.$transaction([
       this.prisma.document.deleteMany({ where: { requestId: id } }),
       this.prisma.request.delete({ where: { id } }),
@@ -260,7 +286,9 @@ export class RequestsService {
     if (request.documents.length >= REQUEST_DOCS_MAX)
       throw new BadRequestException({ message: `Një kërkesë mund të ketë deri në ${REQUEST_DOCS_MAX} skedarë` });
     if (request.documents.filter((d) => d.type === type).length >= PER_TYPE_MAX)
-      throw new BadRequestException({ message: `Deri në ${PER_TYPE_MAX} skedarë për çdo dokument. Bashkojini faqet në një PDF.` });
+      throw new BadRequestException({
+        message: `Deri në ${PER_TYPE_MAX} skedarë për çdo dokument. Bashkojini faqet në një PDF.`,
+      });
 
     const { storageKey, sha256 } = await this.storage.put('kerkesa', f.buffer);
     const doc = await this.prisma.document.create({
@@ -315,7 +343,10 @@ export class RequestsService {
       request.serviceType,
     );
     if (Object.keys(issues).length)
-      throw new BadRequestException({ message: 'Kërkesa nuk është e plotë. Kontrolloni fushat e shënuara.', fieldErrors: issues });
+      throw new BadRequestException({
+        message: 'Kërkesa nuk është e plotë. Kontrolloni fushat e shënuara.',
+        fieldErrors: issues,
+      });
 
     if (request.status === 'PER_PLOTESIM') return this.resubmit(request);
 
@@ -349,7 +380,13 @@ export class RequestsService {
         },
       });
       await tx.auditLog.create({
-        data: { actorType: 'QYTETAR', actorId: citizenId, action: 'REQUEST_SUBMITTED', entityType: 'Request', entityId: id },
+        data: {
+          actorType: 'QYTETAR',
+          actorId: citizenId,
+          action: 'REQUEST_SUBMITTED',
+          entityType: 'Request',
+          entityId: id,
+        },
       });
       await notifyStaff(
         tx,
@@ -368,14 +405,8 @@ export class RequestsService {
   private async resubmit(request: RequestWithDetails): Promise<BiographicRequestDetail> {
     const inv = feeInvoice(request);
     const paid = inv?.status === 'E_KONFIRMUAR';
-    // Pas pagesës, kërkesa kthehet te punonjësi i sektorit që e kishte (ose në radhën e sektorit)
-    const to = paid
-      ? request.assignedToId
-        ? 'NE_SHQYRTIM'
-        : 'PRANUAR'
-      : inv?.status === 'MANDAT_I_NGARKUAR'
-        ? 'NE_VERIFIKIM'
-        : 'PRET_PAGESEN';
+    // Pas pagesës, kërkesa kthehet te përgjegjësi i Sektorit
+    const to = paid ? 'PRANUAR' : inv?.status === 'MANDAT_I_NGARKUAR' ? 'NE_VERIFIKIM' : 'PRET_PAGESEN';
     const now = new Date();
     let deadlineAt: Date | undefined;
     if (paid) {
@@ -386,7 +417,14 @@ export class RequestsService {
           orderBy: { validFrom: 'desc' },
         }),
       ]);
-      deadlineAt = deadlineFrom(now, request.serviceType, request.priority as Priority, onlySchool(requestToForm(request)), holidaySet(holidays), cfg);
+      deadlineAt = deadlineFrom(
+        now,
+        request.serviceType,
+        request.priority as Priority,
+        onlySchool(requestToForm(request)),
+        holidaySet(holidays),
+        cfg,
+      );
     }
     await this.prisma.$transaction(async (tx) => {
       const moved = await tx.request.updateMany({
@@ -404,16 +442,78 @@ export class RequestsService {
         },
       });
       await tx.auditLog.create({
-        data: { actorType: 'QYTETAR', actorId: request.citizenId, action: 'REQUEST_RESUBMITTED', entityType: 'Request', entityId: request.id },
+        data: {
+          actorType: 'QYTETAR',
+          actorId: request.citizenId,
+          action: 'REQUEST_RESUBMITTED',
+          entityType: 'Request',
+          entityId: request.id,
+        },
       });
       await notifyStaff(
         tx,
-        paid && request.assignedToId ? [request.assignedToId] : await staffIdsWithRoles(tx, paid ? ['PERGJEGJES'] : ['INFORMACION']),
+        await staffIdsWithRoles(tx, paid ? ['PERGJEGJES'] : ['INFORMACION']),
         request.id,
         `Qytetari e plotësoi dhe e ridërgoi kërkesën ${request.code}.`,
       );
     });
     return this.get(request.citizenId, request.id);
+  }
+
+  /* ───────────── Ankimi ───────────── */
+
+  /** Ankimi lejohet një herë për çdo përgjigje, brenda 14 ditëve kalendarike nga dërgimi */
+  private canAppeal(r: RequestWithDetails) {
+    const resp = r.responses[0];
+    if (r.status !== 'PERFUNDUAR' || !resp?.publishedAt) return false;
+    if (r.appeals.some((a) => a.responseVersion === resp.version)) return false;
+    return appealDeadline(resp.publishedAt) > new Date();
+  }
+
+  async appeal(citizenId: string, id: string, reason: string): Promise<BiographicRequestDetail> {
+    const r = await this.load(citizenId, id);
+    if (!this.canAppeal(r)) {
+      const resp = r.responses[0];
+      throw new ConflictException({
+        message:
+          resp && r.appeals.some((a) => a.responseVersion === resp.version)
+            ? 'Keni bërë tashmë ankim për këtë përgjigje'
+            : `Ankimi bëhet brenda ${APPEAL_DAYS} ditëve kalendarike nga dërgimi i përgjigjes`,
+      });
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.request.updateMany({
+        where: { id: r.id, status: 'PERFUNDUAR' },
+        data: { status: 'RISHIKIM' },
+      });
+      if (moved.count !== 1) throw new ConflictException({ message: 'Kërkesa u ndryshua. Rifreskoni faqen.' });
+      await tx.appeal.create({ data: { requestId: r.id, responseVersion: r.responses[0]!.version, reason } });
+      await tx.statusHistory.create({
+        data: {
+          requestId: r.id,
+          fromStatus: 'PERFUNDUAR',
+          toStatus: 'RISHIKIM',
+          changedByActor: 'QYTETAR',
+          messageToCitizen: `Ankim për përgjigjen: ${reason}`,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorType: 'QYTETAR',
+          actorId: citizenId,
+          action: 'APPEAL_SUBMITTED',
+          entityType: 'Request',
+          entityId: r.id,
+        },
+      });
+      await notifyStaff(
+        tx,
+        await staffIdsWithRoles(tx, ['INFORMACION']),
+        r.id,
+        `Qytetari bëri ankim për përgjigjen e kërkesës ${r.code}.`,
+      );
+    });
+    return this.get(citizenId, id);
   }
 
   /* ───────────── Pagesa ───────────── */
@@ -427,7 +527,8 @@ export class RequestsService {
       throw new ServiceUnavailableException({
         message: 'Fatura nuk është ende e disponueshme: llogaria bankare e arkivit po konfigurohet. Provoni më vonë.',
       });
-    if (kind === 'fletet') return { pdf: await renderPagesInvoice(request, inv, lang), filename: pagesFileName(inv.referenceCode, lang) };
+    if (kind === 'fletet')
+      return { pdf: await renderPagesInvoice(request, inv, lang), filename: pagesFileName(inv.referenceCode, lang) };
     const c = request.citizen;
     const pdf = await renderInvoice({
       referenceCode: inv.referenceCode,
@@ -450,7 +551,12 @@ export class RequestsService {
   }
 
   /** Mandati i pagesës: kalon kërkesën në verifikim; mund të zëvendësohet derisa të konfirmohet */
-  async uploadSlip(citizenId: string, id: string, file?: Express.Multer.File, kind: InvoiceKind = 'tarifa'): Promise<BiographicRequestDetail> {
+  async uploadSlip(
+    citizenId: string,
+    id: string,
+    file?: Express.Multer.File,
+    kind: InvoiceKind = 'tarifa',
+  ): Promise<BiographicRequestDetail> {
     if (kind === 'fletet') return this.uploadPagesSlip(citizenId, id, file);
     const request = await this.load(citizenId, id);
     const inv = feeInvoice(request);
@@ -490,17 +596,32 @@ export class RequestsService {
             messageToCitizen: 'Mandati u ngarkua. Punonjësi do të verifikojë pagesën dhe dokumentet.',
           },
         });
-        await notifyStaff(tx, await staffIdsWithRoles(tx, ['INFORMACION']), id, `Mandati i pagesës për kërkesën ${request.code} u ngarkua dhe pret verifikimin.`);
+        await notifyStaff(
+          tx,
+          await staffIdsWithRoles(tx, ['INFORMACION']),
+          id,
+          `Mandati i pagesës për kërkesën ${request.code} u ngarkua dhe pret verifikimin.`,
+        );
       }
       await tx.auditLog.create({
-        data: { actorType: 'QYTETAR', actorId: citizenId, action: 'PAYMENT_SLIP_UPLOADED', entityType: 'Invoice', entityId: inv.id },
+        data: {
+          actorType: 'QYTETAR',
+          actorId: citizenId,
+          action: 'PAYMENT_SLIP_UPLOADED',
+          entityType: 'Invoice',
+          entityId: inv.id,
+        },
       });
     });
     return this.get(citizenId, id);
   }
 
   /** Mandati për fletët e përgjigjes: punonjësi që e ka kërkesën e verifikon */
-  private async uploadPagesSlip(citizenId: string, id: string, file?: Express.Multer.File): Promise<BiographicRequestDetail> {
+  private async uploadPagesSlip(
+    citizenId: string,
+    id: string,
+    file?: Express.Multer.File,
+  ): Promise<BiographicRequestDetail> {
     const request = await this.load(citizenId, id);
     const inv = pagesInvoice(request);
     if (!inv || request.status !== 'PRET_FOTOKOPJET' || inv.status === 'E_KONFIRMUAR')
@@ -510,9 +631,19 @@ export class RequestsService {
     const { storageKey, sha256 } = await this.storage.put('mandat', f.buffer);
     await this.prisma.$transaction(async (tx) => {
       const doc = await tx.document.create({
-        data: { type: 'MANDAT_PAGESE', storageKey, sha256, mimeType, sizeBytes: f.size, originalName: uploadName(f, 'mandat'), citizenId, requestId: id },
+        data: {
+          type: 'MANDAT_PAGESE',
+          storageKey,
+          sha256,
+          mimeType,
+          sizeBytes: f.size,
+          originalName: uploadName(f, 'mandat'),
+          citizenId,
+          requestId: id,
+        },
       });
-      if (inv.paymentSlipId) await tx.document.update({ where: { id: inv.paymentSlipId }, data: { deletedAt: new Date() } });
+      if (inv.paymentSlipId)
+        await tx.document.update({ where: { id: inv.paymentSlipId }, data: { deletedAt: new Date() } });
       await tx.invoice.update({
         where: { id: inv.id },
         data: { paymentSlipId: doc.id, slipUploadedAt: new Date(), status: 'MANDAT_I_NGARKUAR', rejectionNote: null },
@@ -527,9 +658,21 @@ export class RequestsService {
         },
       });
       const to = request.assignedToId ? [request.assignedToId] : await staffIdsWithRoles(tx, ['PERGJEGJES']);
-      await notifyStaff(tx, to, id, `Mandati i pagesës për përgjigjen e kërkesës ${request.code} u ngarkua dhe pret verifikimin.`);
+      await notifyStaff(
+        tx,
+        to,
+        id,
+        `Mandati i pagesës për përgjigjen e kërkesës ${request.code} u ngarkua dhe pret verifikimin.`,
+      );
       await tx.auditLog.create({
-        data: { actorType: 'QYTETAR', actorId: citizenId, action: 'PAYMENT_SLIP_UPLOADED', entityType: 'Invoice', entityId: inv.id, metadata: { kodi: request.code, fatura: inv.referenceCode } },
+        data: {
+          actorType: 'QYTETAR',
+          actorId: citizenId,
+          action: 'PAYMENT_SLIP_UPLOADED',
+          entityType: 'Invoice',
+          entityId: inv.id,
+          metadata: { kodi: request.code, fatura: inv.referenceCode },
+        },
       });
     });
     return this.get(citizenId, id);
@@ -555,7 +698,8 @@ export class RequestsService {
 
   /** Ndryshohet si draft, ose kur punonjësi e ka kthyer për plotësim */
   private assertEditable(r: { status: string }) {
-    if (r.status !== 'DRAFT' && r.status !== 'PER_PLOTESIM') throw new ConflictException({ message: 'Kërkesa është dërguar dhe nuk mund të ndryshohet më' });
+    if (r.status !== 'DRAFT' && r.status !== 'PER_PLOTESIM')
+      throw new ConflictException({ message: 'Kërkesa është dërguar dhe nuk mund të ndryshohet më' });
   }
 
   private summary(r: Prisma.RequestGetPayload<object>): RequestSummary {
@@ -567,8 +711,9 @@ export class RequestsService {
       id: r.id,
       code: r.code,
       serviceType: r.serviceType,
-      // "Në miratim" është hap i brendshëm i sektorit; qytetari sheh "Në shqyrtim"
-      status: r.status === 'NE_MIRATIM' ? 'NE_SHQYRTIM' : r.status,
+      // Hapat e brendshëm: qytetari sheh "Në trajtim" derisa të lëshohet fatura e përgjigjes
+      status:
+        r.status === 'NE_MIRATIM' || r.status === 'NE_SHQYRTIM' || r.status === 'PERGJIGJE_GATI' ? 'PRANUAR' : r.status,
       priority: r.priority,
       subjectName: subject.trim(),
       createdAt: r.createdAt.toISOString(),
@@ -577,7 +722,14 @@ export class RequestsService {
     };
   }
 
-  private docDto(d: { id: string; type: string; originalName: string; mimeType: string; sizeBytes: number; createdAt: Date }) {
+  private docDto(d: {
+    id: string;
+    type: string;
+    originalName: string;
+    mimeType: string;
+    sizeBytes: number;
+    createdAt: Date;
+  }) {
     return {
       id: d.id,
       type: d.type as RequestDocType,
@@ -598,7 +750,11 @@ export class RequestsService {
           issuedAt: inv.issuedAt.toISOString(),
           slip:
             inv.paymentSlip && inv.slipUploadedAt
-              ? { id: inv.paymentSlip.id, originalName: inv.paymentSlip.originalName, uploadedAt: inv.slipUploadedAt.toISOString() }
+              ? {
+                  id: inv.paymentSlip.id,
+                  originalName: inv.paymentSlip.originalName,
+                  uploadedAt: inv.slipUploadedAt.toISOString(),
+                }
               : null,
           rejectionNote: inv.rejectionNote,
         }
@@ -615,6 +771,7 @@ export class RequestsService {
       response: r.responses[0]?.publishedAt
         ? {
             publishedAt: r.responses[0].publishedAt.toISOString(),
+            version: r.responses[0].version,
             files: r.responses[0].files.map((f) => ({
               id: f.id,
               type: f.type as ResponseFileType,
@@ -624,6 +781,18 @@ export class RequestsService {
             })),
           }
         : null,
+      appeal: r.appeals[0]
+        ? {
+            id: r.appeals[0].id,
+            reason: r.appeals[0].reason,
+            status: r.appeals[0].status,
+            createdAt: r.appeals[0].createdAt.toISOString(),
+            forwardedAt: r.appeals[0].forwardedAt?.toISOString() ?? null,
+            decidedAt: r.appeals[0].decidedAt?.toISOString() ?? null,
+            decisionNote: r.appeals[0].decisionNote,
+          }
+        : null,
+      canAppeal: this.canAppeal(r),
       staffMessage:
         r.statusHistory[0] && r.statusHistory[0].toStatus === r.status ? r.statusHistory[0].messageToCitizen : null,
       account: {

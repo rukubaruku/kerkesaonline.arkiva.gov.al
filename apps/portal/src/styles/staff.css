@@ -1640,3 +1640,31 @@ button.assign-link:disabled {
   flex: none;
   margin-top: 2px;
 }
+
+/* Ankimi i qytetarit */
+.appeal[data-open] {
+  border-color: var(--violet-ink);
+  box-shadow: inset 3px 0 0 var(--violet-ink);
+}
+
+.appeal .panel__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.appeal__reason {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--violet-ink);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--violet-soft);
+  color: var(--ink);
+  font-size: 14px;
+  white-space: pre-line;
+}
+
+.appeal__decision {
+  font-size: 13.5px;
+  margin: 0 0 12px;
+}
