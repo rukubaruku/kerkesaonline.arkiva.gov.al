@@ -65,7 +65,13 @@ const personName = (label: string) =>
 
 /** Superadmini krijon ose ndryshon një punonjës */
 export const staffMemberSchema = z.object({
-  email: z.string().trim().toLowerCase().min(1, emptyMessage('Email')).email('Adresa e email-it nuk është e saktë').max(120),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, emptyMessage('Email'))
+    .email('Adresa e email-it nuk është e saktë')
+    .max(120),
   firstName: personName('Emri'),
   lastName: personName('Mbiemri'),
   roles: z
@@ -168,7 +174,9 @@ export type ResponsePagesInput = z.input<typeof responsePagesSchema>;
 export const staffReturnSchema = z.object({ message: message(5, 'arsyen e kthimit', 'Arsyeja e kthimit') });
 
 /** Mesazh për qytetarin: refuzim mandati, kthim për plotësim, refuzim kërkese */
-export const staffMessageSchema = z.object({ message: message(10, 'shpjegimin për qytetarin', 'Shpjegimi për qytetarin') });
+export const staffMessageSchema = z.object({
+  message: message(10, 'shpjegimin për qytetarin', 'Shpjegimi për qytetarin'),
+});
 export type StaffMessageInput = z.infer<typeof staffMessageSchema>;
 
 /** Përgjegjësi i kalon kërkesën një punonjësi të sektorit */
@@ -211,7 +219,9 @@ export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] 
 ];
 
 export const queueTabsFor = (roles: StaffRole[]) =>
-  QUEUE_TABS.filter((t) => (t.key === 'te-miat' ? roles.includes('SEKTORI') : roles.includes('ADMIN') || t.roles.some((r) => roles.includes(r))));
+  QUEUE_TABS.filter((t) =>
+    t.key === 'te-miat' ? roles.includes('SEKTORI') : roles.includes('ADMIN') || t.roles.some((r) => roles.includes(r)),
+  );
 
 /** Informacioni e sheh mandatin si punë për verifikim; të tjerët si gjendje të kërkesës */
 export const queueTabLabel = (t: { key: QueueTab; label: string }, roles: StaffRole[]) =>
@@ -404,9 +414,18 @@ export interface StaffRequestDetail {
 
 export interface IdReview {
   verificationId: string;
-  citizen: { id: string; name: string; fatherName: string; email: string; registeredAt: string };
+  citizen: {
+    id: string;
+    name: string;
+    firstName: string;
+    fatherName: string;
+    lastName: string;
+    email: string;
+    registeredAt: string;
+  };
   typedDocumentNumber: string;
-  typedNid: string;
+  /** Vetëm te verifikimet e vjetra (me selfie dhe lexim MRZ) */
+  typedNid: string | null;
   mrz: {
     documentNumber: string | null;
     nid: string | null;

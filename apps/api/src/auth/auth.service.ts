@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { env } from '../common/env';
 import { fieldError } from '../common/http';
+import { IdVerificationService } from '../id-verification/id-verification.service';
 
 // Hash i llogaritur një herë, që koha e përgjigjes të jetë e njëjtë edhe kur email-i nuk ekziston
 const DUMMY_HASH = argon2.hash('fjalekalim-qe-nuk-perdoret');
@@ -24,9 +25,11 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly cards: IdVerificationService,
   ) {}
 
-  async register(data: RegisterData): Promise<Citizen> {
+  /** Regjistrimi me kartën e identitetit; profili shkon te Informacioni pasi konfirmohet email-i */
+  async register(data: RegisterData, front: Express.Multer.File | undefined): Promise<Citizen> {
     const existing = await this.prisma.citizen.findUnique({ where: { email: data.email } });
     if (existing?.emailVerifiedAt) {
       throw new ConflictException({
@@ -34,6 +37,15 @@ export class AuthService {
         fieldErrors: { email: 'Ky email është i regjistruar. Hyni në llogari ose rivendosni fjalëkalimin.' },
       });
     }
+
+    // Kur qytetari ndryshon të dhënat para konfirmimit të email-it, karta e ngarkuar më parë mbetet
+    const pendingCard = existing
+      ? await this.prisma.idVerification.findFirst({
+          where: { citizenId: existing.id, reviewedAt: null },
+          orderBy: { createdAt: 'desc' },
+        })
+      : null;
+    if (front || !pendingCard) await this.cards.checkImage(front);
 
     const profile = {
       firstName: data.firstName,
@@ -47,6 +59,17 @@ export class AuthService {
     const citizen = existing
       ? await this.prisma.citizen.update({ where: { id: existing.id }, data: profile })
       : await this.prisma.citizen.create({ data: { email: data.email, ...profile } });
+
+    if (front) {
+      if (pendingCard)
+        await this.prisma.idVerification.deleteMany({ where: { citizenId: citizen.id, reviewedAt: null } });
+      await this.cards.saveCard(citizen.id, data.documentNumber, front);
+    } else if (pendingCard) {
+      await this.prisma.idVerification.update({
+        where: { id: pendingCard.id },
+        data: { typedDocumentNumber: data.documentNumber },
+      });
+    }
 
     await this.issueCode(citizen);
     return citizen;
@@ -83,7 +106,15 @@ export class AuthService {
       );
     }
 
-    await this.prisma.citizen.update({ where: { id: citizenId }, data: { emailVerifiedAt: new Date() } });
+    // Me email-in e konfirmuar, karta shkon për verifikim te Informacioni
+    const card =
+      env.CITIZEN_ID_CHECK === 'on' && citizen.idStatus === 'E_PAVERIFIKUAR'
+        ? await this.prisma.idVerification.findFirst({ where: { citizenId, reviewedAt: null } })
+        : null;
+    await this.prisma.citizen.update({
+      where: { id: citizenId },
+      data: { emailVerifiedAt: new Date(), ...(card && { idStatus: 'PER_KONTROLL_MANUAL' }) },
+    });
   }
 
   async resendCode(citizenId: string): Promise<void> {
@@ -92,7 +123,10 @@ export class AuthService {
     const availableAt = await this.resendAvailableAt(citizenId);
     if (availableAt && availableAt > new Date()) {
       const seconds = Math.ceil((availableAt.getTime() - Date.now()) / 1000);
-      throw new HttpException({ message: `Prisni ${seconds} sekonda para se të kërkoni një kod të ri` }, HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        { message: `Prisni ${seconds} sekonda para se të kërkoni një kod të ri` },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     await this.issueCode(citizen);
   }
@@ -125,7 +159,9 @@ export class AuthService {
   }
 
   private async issueCode(citizen: Citizen) {
-    const code = randomInt(0, 10 ** EMAIL_CODE_LENGTH).toString().padStart(EMAIL_CODE_LENGTH, '0');
+    const code = randomInt(0, 10 ** EMAIL_CODE_LENGTH)
+      .toString()
+      .padStart(EMAIL_CODE_LENGTH, '0');
     await this.prisma.$transaction([
       // Kodet e vjetra nuk vlejnë më
       this.prisma.emailCode.updateMany({

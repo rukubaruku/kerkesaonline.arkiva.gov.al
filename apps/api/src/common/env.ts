@@ -25,8 +25,8 @@ const schema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   // Verifikimi me dy hapa i punonjësve (kodi me email). "off" vetëm në emergjencë, kur SMTP nuk punon.
   STAFF_2FA: z.enum(['on', 'off']).default('on'),
-  // Verifikimi i kartës së identitetit të qytetarit në regjistrim (dy anët + selfie + MRZ + kontroll manual).
-  // "off" e çaktivizon: qytetari verifikon vetëm email-in.
+  // Verifikimi i profilit të qytetarit nga Informacioni (karta e identitetit e ngarkuar në regjistrim).
+  // "off" e çaktivizon: mjafton konfirmimi i email-it.
   CITIZEN_ID_CHECK: z.enum(['on', 'off']).default('on'),
   MAIL_FROM: z.string().default('Arkiva Online <no-reply@example.al>'),
   // Fatura: përfituesi dhe të dhënat bankare ku paguan qytetari.
@@ -42,7 +42,6 @@ const schema = z.object({
   INVOICE_ACCOUNTS_FOREIGN: z.string().optional().default(''),
   INVOICE_NOTE: z.string().optional().default(''),
   INVOICE_NOTE_EN: z.string().optional().default(''),
-  TESSDATA_DIR: z.string().default(resolve(__dirname, '../../assets/tessdata')),
 });
 
 // Një rresht bosh në api.env (p.sh. INVOICE_ADDRESS=) merr vlerën e paracaktuar

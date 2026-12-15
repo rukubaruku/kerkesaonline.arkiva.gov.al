@@ -54,7 +54,7 @@ export const api = {
   notifications: () => request<CitizenNotificationItem[]>('/notifications'),
   readNotification: (id: string) => request<void>(`/notifications/${id}/read`, json('POST')),
   readAllNotifications: () => request<void>('/notifications/read-all', json('POST')),
-  register: (data: unknown) => request<MeResponse>('/auth/register', json('POST', data)),
+  register: (form: FormData) => request<MeResponse>('/auth/register', { method: 'POST', body: form }),
   verifyEmail: (code: string) => request<MeResponse>('/auth/verify-email', json('POST', { code })),
   resendCode: () => request<MeResponse>('/auth/resend-code', json('POST')),
   login: (data: unknown) => request<MeResponse>('/auth/login', json('POST', data)),
@@ -66,7 +66,8 @@ export const api = {
   createRequest: (serviceType: 'BIOGRAFIKE' | 'PRONESORE') =>
     request<BiographicRequestDetail>('/requests', json('POST', { serviceType })),
   getRequest: (id: string) => request<BiographicRequestDetail>(`/requests/${id}`),
-  saveRequest: (id: string, form: BiographicForm) => request<{ updatedAt: string }>(`/requests/${id}`, json('PUT', form)),
+  saveRequest: (id: string, form: BiographicForm) =>
+    request<{ updatedAt: string }>(`/requests/${id}`, json('PUT', form)),
   deleteRequest: (id: string) => request<void>(`/requests/${id}`, { method: 'DELETE' }),
   submitRequest: (id: string) => request<BiographicRequestDetail>(`/requests/${id}/submit`, json('POST')),
   uploadDocument: (id: string, type: RequestDocType, file: File) => {
@@ -75,13 +76,17 @@ export const api = {
     form.append('file', file);
     return request<RequestDocument>(`/requests/${id}/documents`, { method: 'POST', body: form });
   },
-  deleteDocument: (id: string, docId: string) => request<void>(`/requests/${id}/documents/${docId}`, { method: 'DELETE' }),
+  deleteDocument: (id: string, docId: string) =>
+    request<void>(`/requests/${id}/documents/${docId}`, { method: 'DELETE' }),
   documentUrl: (id: string, docId: string) => `/api/requests/${id}/documents/${docId}`,
   /** Mandati i tarifës ose, me kind 'fletet', ai i fletëve të përgjigjes */
   uploadSlip: (id: string, file: File, kind: InvoiceKind = 'tarifa') => {
     const form = new FormData();
     form.append('file', file);
-    return request<BiographicRequestDetail>(`/requests/${id}/payment-slip${kind === 'fletet' ? '?fatura=fletet' : ''}`, { method: 'POST', body: form });
+    return request<BiographicRequestDetail>(
+      `/requests/${id}/payment-slip${kind === 'fletet' ? '?fatura=fletet' : ''}`,
+      { method: 'POST', body: form },
+    );
   },
   /** Shkarkon faturën; gabimet e serverit kthehen si mesazh, jo si faqe JSON */
   downloadInvoice: async (id: string, filename: string, lang: 'sq' | 'en' = 'sq', kind: InvoiceKind = 'tarifa') => {
@@ -96,7 +101,10 @@ export const api = {
     }
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      throw new ApiError(res.status, typeof body?.message === 'string' ? body.message : 'Fatura nuk u shkarkua. Provoni përsëri.');
+      throw new ApiError(
+        res.status,
+        typeof body?.message === 'string' ? body.message : 'Fatura nuk u shkarkua. Provoni përsëri.',
+      );
     }
     const url = URL.createObjectURL(await res.blob());
     const a = Object.assign(document.createElement('a'), { href: url, download: filename });

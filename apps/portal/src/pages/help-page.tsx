@@ -23,8 +23,16 @@ export const MANUAL_URL = '/manuali-i-perdorimit.pdf';
 const VIDEO_URL = '/video-udhezues-qytetaret.mp4';
 
 const STEPS = [
-  { icon: UserPlus, title: 'Hapni llogarinë', text: 'Email, celular, karta e identitetit dhe një selfie me kamerë.' },
-  { icon: BadgeCheck, title: 'Verifikimi i profilit', text: 'Punonjësi i Informacionit krahason kartën me selfien.' },
+  {
+    icon: UserPlus,
+    title: 'Hapni llogarinë',
+    text: 'Të dhënat tuaja, email, celular dhe foto e kartës së identitetit.',
+  },
+  {
+    icon: BadgeCheck,
+    title: 'Verifikimi i profilit',
+    text: 'Punonjësi i Informacionit krahason kartën me të dhënat tuaja.',
+  },
   {
     icon: FileSearch,
     title: 'Plotësoni kërkesën',
@@ -53,21 +61,21 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Çfarë më duhet për të hapur llogarinë?',
         a: [
-          'Një adresë email dhe numrin e celularit, kartën e identitetit (foto të qarta të të dyja anëve) dhe një kamerë në telefon ose kompjuter për selfie.',
-          'Regjistrimi ka tre hapa: të dhënat e llogarisë, konfirmimi i email-it me kodin me 6 shifra dhe karta e identitetit me selfie.',
+          'Një adresë email, numrin e celularit dhe një foto të qartë të anës së përparme të kartës së identitetit, bashkë me numrin e dokumentit (p.sh. AA1234567).',
+          'Regjistrimi ka tre hapa: plotësimi i të dhënave me kartën e identitetit, konfirmimi i email-it me kodin me 6 shifra dhe verifikimi i profilit nga punonjësi i Informacionit.',
         ],
       },
       {
-        q: 'Pse kërkohet selfie dhe si bëhet?',
+        q: 'Si ta fotografoj kartën e identitetit?',
         a: [
-          'Selfie vërteton që karta e identitetit është e juaja. Ajo bëhet drejtpërdrejt me kamerë në momentin e regjistrimit dhe nuk mund të ngarkohet nga galeria.',
-          'Vendoseni fytyrën brenda ovalit, qëndroni në vend me dritë dhe hiqni syzet e diellit, kapelën ose maskën.',
+          'Vendoseni kartën mbi një sipërfaqe të errët, me dritë të mirë dhe pa reflektim. E gjithë karta duhet të jetë brenda fotos dhe shkrimet të lexohen qartë.',
+          'Pranohen foto JPG, PNG ose WEBP deri në 10 MB. Në telefon mund ta fotografoni drejtpërdrejt me butonin „Bëni foto”.',
         ],
       },
       {
         q: 'Kush e verifikon profilin tim dhe sa zgjat?',
         a: [
-          'Një punonjës i Informacionit krahason kartën e identitetit me selfien. Sapo profili verifikohet, merrni njoftim me email.',
+          'Pasi konfirmoni email-in, një punonjës i Informacionit krahason kartën e identitetit me të dhënat që keni shkruar. Sapo profili verifikohet, merrni njoftim me email.',
           'Ndërkohë mund të filloni të plotësoni kërkesën. Ajo dërgohet pasi të verifikohet profili.',
         ],
       },
@@ -80,7 +88,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Profili im nuk u verifikua. Çfarë bëj?',
         a: [
-          'Në email dhe në llogari shihni arsyen. Zakonisht fotot e kartës nuk lexohen qartë ose selfie nuk përputhet. Ngarkoni foto të reja të kartës dhe bëni një selfie të re.',
+          'Në email dhe në llogari shihni arsyen. Zakonisht fotoja e kartës nuk lexohet qartë ose të dhënat nuk përputhen me kartën. Hyni në llogari dhe ngarkoni një foto të re të kartës.',
         ],
       },
       {

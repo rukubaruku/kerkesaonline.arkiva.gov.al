@@ -11,23 +11,12 @@ import { errorText, staffApi } from '../../lib/staff-api';
 import { formatDate, formatDateTime } from '../request/format';
 import { SafeImg } from './request-detail';
 
-const fieldNames: Record<string, string> = {
-  documentNumber: 'Nr. i kartës',
-  nid: 'Nr. personal',
-  firstName: 'Emri',
-  lastName: 'Mbiemri',
-  expired: 'Karta ka skaduar',
-  nidTaken: 'Nr. personal është në një llogari tjetër',
-  checkDigits: 'Shifrat e kontrollit',
-};
-
-function Compare({ label, typed, mrz, exact = true }: { label: string; typed: string | null; mrz: string | null; exact?: boolean }) {
-  const differs = exact && !!typed && !!mrz && typed.toUpperCase() !== mrz.toUpperCase();
+/** Të dhënat e shkruara nga qytetari në regjistrim, për t'i krahasuar me foton e kartës */
+function Typed({ label, value, mono }: { label: string; value: string | null; mono?: boolean }) {
   return (
-    <tr data-differs={differs || undefined}>
+    <tr>
       <th scope="row">{label}</th>
-      <td className="mono">{typed || '—'}</td>
-      <td className="mono">{mrz || <span className="muted">nuk u lexua</span>}</td>
+      <td className={mono ? 'mono' : undefined}>{value || '—'}</td>
     </tr>
   );
 }
@@ -46,8 +35,8 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
   } = useForm<ApproveIdInput>({
     resolver: zodResolver(approveIdSchema),
     defaultValues: {
-      nid: r.mrz.nid ?? r.typedNid,
-      documentNumber: r.mrz.documentNumber ?? r.typedDocumentNumber,
+      nid: r.mrz.nid ?? r.typedNid ?? '',
+      documentNumber: r.typedDocumentNumber,
       expiresOn: r.mrz.expiresOn ?? '',
     },
   });
@@ -72,7 +61,7 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
     setBusy(true);
     try {
       await staffApi.rejectId(r.verificationId, message);
-      onDone(`Karta e ${r.citizen.name} u refuzua. Qytetari u njoftua të ngarkojë foto të reja.`);
+      onDone(`Karta e ${r.citizen.name} u refuzua. Qytetari u njoftua të ngarkojë një foto të re.`);
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -97,7 +86,11 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
         <div className="id-review__grid">
           <div className="id-review__photos">
             {[
-              r.frontId && { id: r.frontId, label: 'Para', alt: 'Karta, para' },
+              r.frontId && {
+                id: r.frontId,
+                label: r.backId ? 'Para' : 'Karta e identitetit',
+                alt: 'Karta e identitetit, ana e përparme',
+              },
               r.backId && { id: r.backId, label: 'Mbrapa', alt: 'Karta, mbrapa' },
               r.selfieId && { id: r.selfieId, label: 'Selfie', alt: 'Selfie e qytetarit' },
             ]
@@ -111,36 +104,22 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
           </div>
 
           <div>
-            {r.mismatchedFields.length > 0 && (
-              <p className="id-review__why">
-                Nuk përputhet: {r.mismatchedFields.map((m) => fieldNames[m] ?? m).join(', ')}
-              </p>
-            )}
-            {!r.mrz.documentNumber && !r.mrz.nid && <p className="id-review__why">Zona MRZ në pjesën e pasme nuk u lexua.</p>}
-            {r.result === 'PERPUTHET' && (
-              <p className="id-review__ok">
-                <CheckCircle2 size={15} aria-hidden /> Numrat e kartës përputhen me të dhënat. Kontrolloni që selfie është e
-                të njëjtit person si fotoja e kartës.
-              </p>
-            )}
+            <p className="id-review__ok">
+              <IdCard size={15} aria-hidden /> Krahasoni foton e kartës me të dhënat që shkroi qytetari: emri, atësia,
+              mbiemri dhe numri i kartës.
+            </p>
             <table className="compare">
               <thead>
                 <tr>
                   <th />
                   <th>Shkruar nga qytetari</th>
-                  <th>Lexuar nga karta</th>
                 </tr>
               </thead>
               <tbody>
-                <Compare label="Nr. personal" typed={r.typedNid} mrz={r.mrz.nid} />
-                <Compare label="Nr. i kartës" typed={r.typedDocumentNumber} mrz={r.mrz.documentNumber} />
-                <Compare
-                  label="Emri, mbiemri"
-                  typed={r.citizen.name}
-                  mrz={r.mrz.lastName ? `${r.mrz.firstName ?? ''} ${r.mrz.lastName}` : null}
-                  exact={false}
-                />
-                <Compare label="Skadenca" typed={null} mrz={r.mrz.expiresOn && formatDate(r.mrz.expiresOn)} />
+                <Typed label="Emri" value={r.citizen.firstName} />
+                <Typed label="Atësia" value={r.citizen.fatherName} />
+                <Typed label="Mbiemri" value={r.citizen.lastName} />
+                <Typed label="Nr. i kartës" value={r.typedDocumentNumber} mono />
               </tbody>
             </table>
 
@@ -153,17 +132,35 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
             {mode === 'approve' ? (
               <form className="action-form" onSubmit={approve} noValidate>
                 <p className="muted" style={{ fontSize: 13.5 }}>
-                  Kontrolloni numrat me foton e kartës dhe korrigjojini nëse duhet.
+                  Shkruani numrin personal dhe skadencën ashtu siç janë në kartë. Kontrolloni edhe numrin e kartës.
                 </p>
                 <div className="grid grid--3">
                   <Field label="Nr. personal" error={errors.nid?.message}>
-                    {({ id, describedBy, invalid }) => <Input id={id} mono aria-describedby={describedBy} invalid={invalid} {...register('nid')} />}
+                    {({ id, describedBy, invalid }) => (
+                      <Input id={id} mono aria-describedby={describedBy} invalid={invalid} {...register('nid')} />
+                    )}
                   </Field>
                   <Field label="Nr. i kartës" error={errors.documentNumber?.message}>
-                    {({ id, describedBy, invalid }) => <Input id={id} mono aria-describedby={describedBy} invalid={invalid} {...register('documentNumber')} />}
+                    {({ id, describedBy, invalid }) => (
+                      <Input
+                        id={id}
+                        mono
+                        aria-describedby={describedBy}
+                        invalid={invalid}
+                        {...register('documentNumber')}
+                      />
+                    )}
                   </Field>
                   <Field label="Skadenca" error={errors.expiresOn?.message}>
-                    {({ id, describedBy, invalid }) => <Input id={id} type="date" aria-describedby={describedBy} invalid={invalid} {...register('expiresOn')} />}
+                    {({ id, describedBy, invalid }) => (
+                      <Input
+                        id={id}
+                        type="date"
+                        aria-describedby={describedBy}
+                        invalid={invalid}
+                        {...register('expiresOn')}
+                      />
+                    )}
                   </Field>
                 </div>
                 <div className="action-form__buttons">
@@ -179,7 +176,7 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
               <div className="action-form">
                 <Field
                   label="Arsyeja për qytetarin"
-                  hint="Qytetari e merr me email dhe ngarkon foto të reja."
+                  hint="Qytetari e merr me email dhe ngarkon një foto të re të kartës."
                   error={messageError}
                 >
                   {({ id, describedBy, invalid }) => (
@@ -190,7 +187,7 @@ function ReviewCard({ review: r, onDone }: { review: IdReview; onDone: (msg: str
                       rows={3}
                       value={message}
                       autoFocus
-                      placeholder="P.sh. Fotoja e pjesës së pasme është e paqartë. Fotografojeni në dritë të mirë, pa reflekse."
+                      placeholder="P.sh. Fotoja e kartës është e paqartë. Fotografojeni në dritë të mirë, pa reflekse."
                       onChange={(e) => {
                         setMessage(e.target.value);
                         setMessageError(undefined);
@@ -241,8 +238,7 @@ export function IdReviewsPage() {
         <div>
           <h1 className="page__title">Verifikimi i profilit</h1>
           <p className="page__lead">
-            Krahasoni kartën dhe selfien me të dhënat e qytetarit. Pas verifikimit qytetari mund të
-            dërgojë kërkesat.
+            Krahasoni kartën e identitetit me të dhënat e qytetarit. Pas verifikimit qytetari mund të dërgojë kërkesat.
           </p>
         </div>
       </div>
@@ -260,7 +256,9 @@ export function IdReviewsPage() {
         </div>
       ) : (
         <div className="id-reviews">
-          {q.data?.map((r) => <ReviewCard key={r.verificationId} review={r} onDone={onDone} />)}
+          {q.data?.map((r) => (
+            <ReviewCard key={r.verificationId} review={r} onDone={onDone} />
+          ))}
         </div>
       )}
     </div>

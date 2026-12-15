@@ -40,7 +40,11 @@ export const formatMobile = (national: string) =>
 /* ───────────── Fjalëkalimi ───────────── */
 
 export const passwordRules = [
-  { id: 'length', label: `Të paktën ${PASSWORD_MIN_LENGTH} karaktere`, test: (p: string) => p.length >= PASSWORD_MIN_LENGTH },
+  {
+    id: 'length',
+    label: `Të paktën ${PASSWORD_MIN_LENGTH} karaktere`,
+    test: (p: string) => p.length >= PASSWORD_MIN_LENGTH,
+  },
   { id: 'letter', label: 'Të paktën një shkronjë', test: (p: string) => /[A-Za-zËëÇç]/.test(p) },
   { id: 'digit', label: 'Të paktën një shifër', test: (p: string) => /\d/.test(p) },
 ] as const;
@@ -64,17 +68,20 @@ const personName = (label: string) =>
     .max(60, `${label} është shumë i gjatë`)
     .regex(NAME_REGEX, 'Përdorni vetëm shkronja');
 
+/** Numri i dokumentit të kartës së identitetit, p.sh. AA1234567 */
+const documentNumber = () =>
+  z
+    .string()
+    .transform(normalizeCode)
+    .refine((v) => v.length > 0, emptyMessage('Numri i dokumentit'))
+    .refine((v) => v.length === 0 || DOCUMENT_NUMBER_REGEX.test(v), 'Numri i dokumentit ka 6–12 shkronja ose shifra');
+
 export const registerSchema = z
   .object({
     firstName: personName('Emri'),
     fatherName: personName('Atësia'),
     lastName: personName('Mbiemri'),
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .min(1, emptyMessage('Email'))
-      .email('Adresa e email-it nuk është e saktë'),
+    email: z.string().trim().toLowerCase().min(1, emptyMessage('Email')).email('Adresa e email-it nuk është e saktë'),
     phone: z
       .string()
       .min(1, emptyMessage('Numri i celularit'))
@@ -85,9 +92,12 @@ export const registerSchema = z
       .min(1, emptyMessage('Fjalëkalimi'))
       .refine((p) => passwordRules.every((r) => r.test(p)), 'Fjalëkalimi nuk i plotëson kërkesat'),
     confirmPassword: z.string().min(1, emptyMessage('Përsëritja e fjalëkalimit')),
-    acceptPrivacy: z.literal(true, {
-      errorMap: () => ({ message: 'Duhet të pranoni njoftimin për privatësinë' }),
-    }),
+    documentNumber: documentNumber(),
+    // Formulari dërgohet si multipart (bashkë me foton e kartës), ku vlera vjen si tekst
+    acceptPrivacy: z.preprocess(
+      (v) => v === true || v === 'true',
+      z.literal(true, { errorMap: () => ({ message: 'Duhet të pranoni njoftimin për privatësinë' }) }),
+    ),
   })
   .refine((d) => d.password === d.confirmPassword, {
     path: ['confirmPassword'],
@@ -106,29 +116,15 @@ export const verifyEmailSchema = z.object({
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 
 export const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(1, emptyMessage('Email'))
-    .email('Adresa e email-it nuk është e saktë'),
+  email: z.string().trim().toLowerCase().min(1, emptyMessage('Email')).email('Adresa e email-it nuk është e saktë'),
   password: z.string().min(1, emptyMessage('Fjalëkalimi')),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const idDetailsSchema = z.object({
-  documentNumber: z
-    .string()
-    .transform(normalizeCode)
-    .refine((v) => v.length > 0, emptyMessage('Numri i dokumentit'))
-    .refine((v) => v.length === 0 || DOCUMENT_NUMBER_REGEX.test(v), 'Numri i dokumentit ka 6–12 shkronja ose shifra'),
-  nid: z
-    .string()
-    .transform(normalizeCode)
-    .refine((v) => v.length > 0, emptyMessage('Numri personal'))
-    .refine((v) => v.length === 0 || NID_REGEX.test(v), 'Numri personal ka formatin J00101001A'),
-});
+/** Ringarkimi i kartës pas refuzimit nga Informacioni */
+export const idDetailsSchema = z.object({ documentNumber: documentNumber() });
 export type IdDetailsInput = z.input<typeof idDetailsSchema>;
+export type IdDetailsData = z.output<typeof idDetailsSchema>;
 
 /* ───────────── Përgjigjet e API-t ───────────── */
 

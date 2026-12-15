@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Module, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Module,
+  Post,
+  Req,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import {
@@ -11,6 +22,7 @@ import {
 } from '@arkiva/shared';
 import { AuthService } from './auth.service';
 import { CitizenGuard, CitizenId, ZodPipe, endSession, startSession } from '../common/http';
+import { IdVerificationModule, cardUpload } from '../id-verification/id-verification.controller';
 
 @Controller('auth')
 export class AuthController {
@@ -18,8 +30,13 @@ export class AuthController {
 
   @Post('register')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  async register(@Body(new ZodPipe(registerSchema)) body: RegisterData, @Req() req: Request) {
-    const citizen = await this.auth.register(body);
+  @UseInterceptors(cardUpload(12))
+  async register(
+    @Body(new ZodPipe(registerSchema)) body: RegisterData,
+    @UploadedFile() front: Express.Multer.File | undefined,
+    @Req() req: Request,
+  ) {
+    const citizen = await this.auth.register(body, front);
     await startSession(req, citizen.id);
     return this.auth.me(citizen.id);
   }
@@ -64,5 +81,10 @@ export class AuthController {
   }
 }
 
-@Module({ controllers: [AuthController], providers: [AuthService], exports: [AuthService] })
+@Module({
+  imports: [IdVerificationModule],
+  controllers: [AuthController],
+  providers: [AuthService],
+  exports: [AuthService],
+})
 export class AuthModule {}

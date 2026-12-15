@@ -226,19 +226,17 @@ export function AccountPage() {
               </li>
               {!me.idCheckRequired ? null : verified ? (
                 <li data-ok>
-                  <CheckCircle2 size={16} aria-hidden /> Karta dhe selfie të
-                  verifikuara
+                  <CheckCircle2 size={16} aria-hidden /> Profili i verifikuar
                 </li>
               ) : me.idStatus === "PER_KONTROLL_MANUAL" ||
                 me.idStatus === "NE_PERPUNIM" ? (
                 <li>
-                  <Clock size={16} aria-hidden /> Karta dhe selfie në
-                  verifikim nga Informacioni
+                  <Clock size={16} aria-hidden /> Profili në verifikim nga Informacioni
                 </li>
               ) : (
                 <li>
                   <Clock size={16} aria-hidden />{" "}
-                  <Link to="/regjistrim">Verifikoni kartën dhe selfien</Link>
+                  <Link to="/regjistrim">Ngarkoni foton e kartës</Link>
                 </li>
               )}
             </ul>

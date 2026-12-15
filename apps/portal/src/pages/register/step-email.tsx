@@ -83,7 +83,12 @@ export function StepEmail({ me, onChangeEmail, total }: { me: MeResponse; onChan
             <p style={{ fontSize: 13.5, color: 'var(--muted)' }}>Kodi u dërgua te</p>
             <p className="sent-to__email">{me.email}</p>
           </div>
-          <button type="button" className="linklike" style={{ marginLeft: 'auto', fontSize: 14 }} onClick={onChangeEmail}>
+          <button
+            type="button"
+            className="linklike"
+            style={{ marginLeft: 'auto', fontSize: 14 }}
+            onClick={onChangeEmail}
+          >
             Ndrysho
           </button>
         </div>
@@ -127,7 +132,10 @@ export function StepEmail({ me, onChangeEmail, total }: { me: MeResponse; onChan
           <span>Nuk ju erdhi kodi?</span>
           {wait > 0 ? (
             <span>
-              Mund të kërkoni një të ri pas <span className="resend__timer">{mm}:{ss}</span>
+              Mund të kërkoni një të ri pas{' '}
+              <span className="resend__timer">
+                {mm}:{ss}
+              </span>
             </span>
           ) : (
             <button type="button" className="linklike" onClick={resend} disabled={resending}>

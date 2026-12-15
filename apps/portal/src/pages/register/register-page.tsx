@@ -1,7 +1,7 @@
 import { PageSkeleton } from '../../components/loading';
 import { useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Camera, Check, IdCard, Lock, Mail, Smartphone } from 'lucide-react';
+import { Check, IdCard, Lock, Mail, Smartphone } from 'lucide-react';
 import { useMe, usePublicConfig } from '../../lib/api';
 import { StepAccount } from './step-account';
 import { StepEmail } from './step-email';
@@ -9,9 +9,9 @@ import { StepId } from './step-id';
 import '../../styles/register.css';
 
 const allSteps = [
-  { title: 'Të dhënat e llogarisë', meta: 'Emri, kontakti, fjalëkalimi' },
+  { title: 'Të dhënat dhe karta e identitetit', meta: 'Emri, kontakti, karta, fjalëkalimi' },
   { title: 'Konfirmimi i email-it', meta: 'Kod me 6 shifra' },
-  { title: 'Karta e identitetit', meta: 'Të dyja anët dhe një selfie' },
+  { title: 'Verifikimi i profilit', meta: 'Nga punonjësi i Informacionit' },
 ];
 
 export function RegisterPage() {
@@ -48,7 +48,12 @@ export function RegisterPage() {
             {steps.map((s, i) => {
               const state = i < current ? 'done' : i === current ? 'current' : 'upcoming';
               return (
-                <li key={s.title} className="step" data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
+                <li
+                  key={s.title}
+                  className="step"
+                  data-state={state}
+                  aria-current={state === 'current' ? 'step' : undefined}
+                >
                   <span className="step__dot" aria-hidden>
                     {state === 'done' ? <Check size={16} strokeWidth={2.5} /> : i + 1}
                   </span>
@@ -71,16 +76,9 @@ export function RegisterPage() {
               <li>
                 <Smartphone size={15} aria-hidden /> Numri i celularit
               </li>
-              {idStep && (
-                <li>
-                  <IdCard size={15} aria-hidden /> Karta e identitetit
-                </li>
-              )}
-              {idStep && (
-                <li>
-                  <Camera size={15} aria-hidden /> Kamera e telefonit ose e kompjuterit
-                </li>
-              )}
+              <li>
+                <IdCard size={15} aria-hidden /> Foto e kartës së identitetit
+              </li>
             </ul>
           </div>
           <div className="aside-note" style={{ marginTop: 12 }}>
@@ -95,17 +93,26 @@ export function RegisterPage() {
           {current === 0 && (
             <StepAccount
               key={me?.email ?? 'new'}
+              hasCard={!!me}
               onSaved={() => setEditingAccount(false)}
               total={steps.length}
               defaults={
                 me
-                  ? { firstName: me.firstName, fatherName: me.fatherName, lastName: me.lastName, email: me.email, phone: me.phone }
+                  ? {
+                      firstName: me.firstName,
+                      fatherName: me.fatherName,
+                      lastName: me.lastName,
+                      email: me.email,
+                      phone: me.phone,
+                    }
                   : undefined
               }
             />
           )}
-          {current === 1 && me && <StepEmail me={me} onChangeEmail={() => setEditingAccount(true)} total={steps.length} />}
-          {current >= 2 && me && idStep && <StepId me={me} />}
+          {current === 1 && me && (
+            <StepEmail me={me} onChangeEmail={() => setEditingAccount(true)} total={steps.length} />
+          )}
+          {current >= 2 && me && idStep && <StepId me={me} total={steps.length} />}
         </section>
       </div>
     </div>

@@ -226,7 +226,7 @@ Komandat pyesin për fjalëkalimin pa e shfaqur në ekran.
 
 Nëse serveri i email-it nuk punon dhe askush nuk hyn dot, kodi me email mund të çaktivizohet përkohësisht: shtoni `STAFF_2FA=off` në `/etc/kerkesaonline/api.env` dhe rinisni shërbimin (`systemctl restart kerkesaonline-api`). Hiqeni sapo email-i të punojë sërish.
 
-Në regjistrim qytetari ngarkon të dyja anët e kartës së identitetit dhe bën një selfie me kamerën e pajisjes (selfie nuk mund të ngarkohet nga skedarët). Sistemi lexon rreshtat MRZ të kartës; kur nuk përputhen, karta shkon për kontroll manual te punonjësi, që sheh edhe selfien. Qytetarëve pa kartë të verifikuar u kërkohet karta para se të dërgojnë kërkesën. Kamera funksionon vetëm në HTTPS.
+Në regjistrim qytetari plotëson emrin, atësinë, mbiemrin, email-in, celularin, ngarkon foton e anës së përparme të kartës së identitetit dhe shkruan numrin e dokumentit. Pasi konfirmon email-in me kod, profili shkon te punonjësi i Informacionit (Verifikimi i profilit), që krahason kartën me të dhënat, plotëson numrin personal dhe skadencën dhe e verifikon ose e refuzon me arsye. Pas refuzimit qytetari ngarkon foto të re. Qytetarëve pa kartë të verifikuar u kërkohet karta para se të dërgojnë kërkesën.
 
 Për ta çaktivizuar verifikimin e kartës, shtoni `CITIZEN_ID_CHECK=off` në `/etc/kerkesaonline/api.env` dhe rinisni shërbimin. Nëse skedari ka ende rreshtin `CITIZEN_ID_CHECK=off` nga më parë, hiqeni që verifikimi të jetë aktiv.
 

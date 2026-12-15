@@ -244,9 +244,9 @@ model IdVerification {
   selfieDocumentId String?   @unique @db.Char(36)
   selfieDocument   Document? @relation("IdSelfie", fields: [selfieDocumentId], references: [id])
 
-  // Të shkruara nga qytetari
+  // Të shkruara nga qytetari në regjistrim
   typedDocumentNumber String
-  typedNid            String
+  typedNid            String? // vetëm te verifikimet e vjetra; tani numrin personal e shkruan Informacioni
 
   // Të lexuara nga MRZ
   mrzRaw            String?   @db.VarChar(100)

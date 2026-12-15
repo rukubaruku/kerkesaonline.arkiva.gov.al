@@ -9,4 +9,3 @@ onlyBuiltDependencies:
   - sharp
   - esbuild
   - "@nestjs/core"
-  - tesseract.js

@@ -4,9 +4,9 @@ Portali ku qytetarët aplikojnë online për të dhëna biografike dhe pronësor
 
 Kjo fazë përmban **regjistrimin e qytetarit**:
 
-1. Të dhënat e llogarisë (emri, atësia, mbiemri, email, celulari, fjalëkalimi).
+1. Të dhënat (emri, atësia, mbiemri, email, celulari, foto e anës së përparme të kartës së identitetit, numri i dokumentit, fjalëkalimi).
 2. Konfirmimi i email-it me kod me 6 shifra.
-3. Verifikimi i kartës së identitetit: qytetari ngarkon të dyja anët dhe shkruan numrin e dokumentit dhe NID-in. Sistemi lexon rreshtat MRZ në anën e pasme dhe i krahason.
+3. Verifikimi i profilit nga punonjësi i Informacionit.
 
 ## Struktura
 
@@ -59,11 +59,11 @@ Shihni [deploy/DEPLOY.md](deploy/DEPLOY.md).
 
 ## Rregullat e verifikimit të kartës
 
-- Krahasohen: numri i dokumentit, NID-i, emri dhe mbiemri (pa dallim Ë/E, Ç/C), skadenca, si dhe shifrat kontrolluese të MRZ.
+- Në regjistrim qytetari ngarkon foton e anës së përparme të kartës dhe shkruan numrin e dokumentit.
+- Pas konfirmimit të email-it profili kalon për verifikim te punonjësi i Informacionit, që krahason kartën me të dhënat, plotëson numrin personal (NID) dhe skadencën.
 - Një NID mund të lidhet vetëm me një llogari.
-- 5 përpjekje gjithsej. Pas 3 fotove të palexueshme, ose kur mbarojnë përpjekjet, karta kalon për kontroll manual te një punonjës.
+- Pas refuzimit qytetari ngarkon foto të re; 5 përpjekje gjithsej.
 - Fotot ruhen të enkriptuara (AES-256-GCM) në `storage/`.
-- Leximi i MRZ bëhet në server me Tesseract (modeli OCR-B në `apps/api/assets/tessdata`). Nuk përdoret asnjë shërbim i jashtëm.
 
 ## Gjuha (AL | EN)
 
