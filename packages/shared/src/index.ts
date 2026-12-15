@@ -104,6 +104,44 @@ export const registerSchema = z
     message: 'Fjalëkalimet nuk përputhen',
   });
 
+/* ───────────── Profili i qytetarit ───────────── */
+
+const emailField = () =>
+  z.string().trim().toLowerCase().min(1, emptyMessage('Email')).email('Adresa e email-it nuk është e saktë');
+const mobileField = () =>
+  z
+    .string()
+    .min(1, emptyMessage('Numri i celularit'))
+    .transform(normalizeMobile)
+    .refine((v) => MOBILE_REGEX.test(v), 'Shkruani një numër celulari shqiptar, p.sh. 069 123 4567');
+const newPassword = () =>
+  z
+    .string()
+    .min(1, emptyMessage('Fjalëkalimi'))
+    .refine((p) => passwordRules.every((r) => r.test(p)), 'Fjalëkalimi nuk i plotëson kërkesat');
+
+export const profilePhoneSchema = z.object({ phone: mobileField() });
+export type ProfilePhoneInput = z.input<typeof profilePhoneSchema>;
+
+/** Email-i i ri konfirmohet me kod; kërkohet edhe fjalëkalimi aktual */
+export const profileEmailSchema = z.object({
+  email: emailField(),
+  password: z.string().min(1, emptyMessage('Fjalëkalimi aktual')),
+});
+export type ProfileEmailInput = z.input<typeof profileEmailSchema>;
+
+export const profilePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, emptyMessage('Fjalëkalimi aktual')),
+    password: newPassword(),
+    confirmPassword: z.string().min(1, emptyMessage('Përsëritja e fjalëkalimit')),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Fjalëkalimet nuk përputhen',
+  });
+export type ProfilePasswordInput = z.input<typeof profilePasswordSchema>;
+
 export type RegisterInput = z.input<typeof registerSchema>;
 export type RegisterData = z.output<typeof registerSchema>;
 
@@ -157,6 +195,10 @@ export interface MeResponse {
   unreadNotifications: number;
   /** Kur mund të kërkohet një kod i ri (vetëm kur email-i nuk është konfirmuar) */
   codeResendAvailableAt: string | null;
+  /** Email-i i ri që pret konfirmimin me kod */
+  pendingEmail: string | null;
+  /** Numri i kartës së identitetit të verifikuar */
+  idDocumentNumber: string | null;
 }
 
 /** Njoftim në llogarinë e qytetarit (p.sh. përgjigjja është gati) */

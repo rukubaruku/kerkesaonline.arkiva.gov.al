@@ -1,0 +1,123 @@
+/* ───────── Profili i qytetarit ───────── */
+
+.profile {
+  max-width: 860px;
+}
+
+.profile__list {
+  padding: 0;
+}
+
+.profile-row {
+  padding: 22px 28px;
+  border-top: 1px solid var(--line);
+}
+
+.profile-row:first-child {
+  border-top: 0;
+}
+
+.profile-row__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profile-row__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.profile-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-row__title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin: 0;
+  font-family: inherit;
+}
+
+.profile-row__value {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.profile-row__note {
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.profile-row__body {
+  margin-top: 20px;
+  padding-left: 56px;
+}
+
+.profile-row__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.profile-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.profile-status[data-tone='ok'] {
+  color: var(--ok);
+}
+
+.profile-status[data-tone='warn'] {
+  color: var(--warn);
+}
+
+.profile-status .mono {
+  font-family: var(--mono);
+  color: var(--ink);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+  margin-bottom: 12px;
+}
+
+.back-link:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .profile-row {
+    padding: 18px 16px;
+  }
+  .profile-row__head {
+    flex-wrap: wrap;
+  }
+  .profile-row__head .btn {
+    width: 100%;
+  }
+  .profile-row__body {
+    padding-left: 0;
+  }
+}

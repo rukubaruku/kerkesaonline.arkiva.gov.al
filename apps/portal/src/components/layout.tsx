@@ -40,9 +40,20 @@ export function Layout({ children }: { children: ReactNode }) {
             {me && (
               <>
                 {me.emailVerified && <CitizenBell unread={me.unreadNotifications} />}
-                <span className="header-user hide-sm">
-                  {me.firstName} {me.lastName}
-                </span>
+                {me.emailVerified ? (
+                  <Link
+                    to="/profili"
+                    className="header-user header-user--link hide-sm"
+                    title="Profili im"
+                    aria-current={pathname === '/profili' ? 'page' : undefined}
+                  >
+                    {me.firstName} {me.lastName}
+                  </Link>
+                ) : (
+                  <span className="header-user hide-sm">
+                    {me.firstName} {me.lastName}
+                  </span>
+                )}
                 <button className="btn btn--secondary btn--sm" onClick={logout}>
                   <LogOut size={15} aria-hidden />
                   Dilni

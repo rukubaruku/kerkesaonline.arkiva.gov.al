@@ -1,4 +1,5 @@
 import type { Priority, ServiceType } from '@prisma/client';
+import { NORMAL_WORK_DAYS } from '@arkiva/shared';
 
 const key = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -16,7 +17,7 @@ export function addWorkDays(from: Date, days: number, holidays: Set<string>): Da
 
 /**
  * Afati i përgjigjes, nga momenti i konfirmimit të pagesës.
- * Normal 23 ditë pune; i përshpejtuar: biografike 3 ditë pune (24 orë për dokumentet shkollore), pronësore 5.
+ * Normal: biografike 15 ditë pune, pronësore 23; i përshpejtuar: biografike 3 ditë pune (24 orë për dokumentet shkollore), pronësore 5.
  */
 export function deadlineFrom(
   start: Date,
@@ -28,7 +29,8 @@ export function deadlineFrom(
 ): Date {
   if (priority === 'PERSHPEJTUAR' && service === 'BIOGRAFIKE' && onlySchool)
     return new Date(start.getTime() + (config?.deadlineHours ?? 24) * 3600_000);
-  const days = config?.deadlineWorkDays ?? (priority === 'NORMAL' ? 23 : service === 'BIOGRAFIKE' ? 3 : 5);
+  const days =
+    config?.deadlineWorkDays ?? (priority === 'NORMAL' ? NORMAL_WORK_DAYS[service] : service === 'BIOGRAFIKE' ? 3 : 5);
   return addWorkDays(start, days, holidays);
 }
 

@@ -11,6 +11,8 @@ import {
   type MeResponse,
   type RegisterData,
 } from '@arkiva/shared';
+import type { CodePurpose } from '@prisma/client';
+import { currentIp } from '../common/request-context';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { env } from '../common/env';
@@ -155,23 +157,129 @@ export class AuthService {
       idCheckRequired: env.CITIZEN_ID_CHECK === 'on',
       unreadNotifications: await this.prisma.citizenNotification.count({ where: { citizenId: c.id, readAt: null } }),
       codeResendAvailableAt: resendAt ? resendAt.toISOString() : null,
+      pendingEmail: c.pendingEmail,
+      idDocumentNumber: c.idStatus === 'E_VERIFIKUAR' ? c.idDocumentNumber : null,
     };
   }
 
-  private async issueCode(citizen: Citizen) {
+  /* ───────────── Profili ───────────── */
+
+  async changePhone(citizenId: string, phone: string): Promise<void> {
+    await this.prisma.citizen.update({ where: { id: citizenId }, data: { phone } });
+    await this.audit(citizenId, 'PROFILE_PHONE_CHANGED');
+  }
+
+  async changePassword(citizenId: string, current: string, password: string): Promise<void> {
+    const c = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
+    if (!(await argon2.verify(c.passwordHash, current)))
+      throw fieldError('currentPassword', 'Fjalëkalimi aktual nuk është i saktë');
+    await this.prisma.citizen.update({ where: { id: citizenId }, data: { passwordHash: await argon2.hash(password) } });
+    await this.audit(citizenId, 'PROFILE_PASSWORD_CHANGED');
+    this.mail.notify(c.email, c.firstName, 'Fjalëkalimi juaj u ndryshua', [
+      'Fjalëkalimi i llogarisë suaj në Arkiva Online u ndryshua.',
+      'Nëse nuk e keni bërë ju këtë ndryshim, na kontaktoni menjëherë.',
+    ]);
+  }
+
+  /** Hapi 1: kodi dërgohet te email-i i ri; email-i ndryshon vetëm pasi konfirmohet */
+  async requestEmailChange(citizenId: string, email: string, password: string): Promise<void> {
+    const c = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
+    if (!(await argon2.verify(c.passwordHash, password)))
+      throw fieldError('password', 'Fjalëkalimi aktual nuk është i saktë');
+    if (email === c.email) throw fieldError('email', 'Ky është email-i juaj aktual');
+    if (await this.prisma.citizen.findUnique({ where: { email } }))
+      throw fieldError('email', 'Ky email përdoret nga një llogari tjetër');
+    const availableAt = await this.resendAvailableAt(citizenId, 'NDRYSHIM_EMAILI');
+    if (c.pendingEmail === email && availableAt && availableAt > new Date()) {
+      const seconds = Math.ceil((availableAt.getTime() - Date.now()) / 1000);
+      throw new HttpException(
+        { message: `Prisni ${seconds} sekonda para se të kërkoni një kod të ri` },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    await this.prisma.citizen.update({ where: { id: citizenId }, data: { pendingEmail: email } });
+    await this.issueCode({ ...c, email }, 'NDRYSHIM_EMAILI');
+  }
+
+  /** Hapi 2: kodi i saktë e bën email-in e ri email-in e llogarisë */
+  async confirmEmailChange(citizenId: string, code: string): Promise<void> {
+    const c = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
+    if (!c.pendingEmail) throw fieldError('code', 'Nuk ka asnjë ndryshim email-i në pritje');
+    await this.checkCode(citizenId, 'NDRYSHIM_EMAILI', code);
+    if (await this.prisma.citizen.findUnique({ where: { email: c.pendingEmail } }))
+      throw fieldError('code', 'Ky email përdoret tashmë nga një llogari tjetër');
+    await this.prisma.citizen.update({
+      where: { id: citizenId },
+      data: { email: c.pendingEmail, pendingEmail: null },
+    });
+    await this.audit(citizenId, 'PROFILE_EMAIL_CHANGED');
+    // Njoftim te adresa e vjetër, në rast se ndryshimin nuk e ka bërë qytetari
+    this.mail.notify(c.email, c.firstName, 'Email-i i llogarisë u ndryshua', [
+      `Email-i i llogarisë suaj në Arkiva Online u ndryshua në ${c.pendingEmail}.`,
+      'Nëse nuk e keni bërë ju këtë ndryshim, na kontaktoni menjëherë.',
+    ]);
+  }
+
+  async cancelEmailChange(citizenId: string): Promise<void> {
+    await this.prisma.citizen.update({ where: { id: citizenId }, data: { pendingEmail: null } });
+    await this.prisma.emailCode.updateMany({
+      where: { citizenId, purpose: 'NDRYSHIM_EMAILI', usedAt: null },
+      data: { usedAt: new Date() },
+    });
+  }
+
+  private audit(citizenId: string, action: string) {
+    return this.prisma.auditLog.create({
+      data: {
+        actorType: 'QYTETAR',
+        actorId: citizenId,
+        action,
+        entityType: 'Citizen',
+        entityId: citizenId,
+        ip: currentIp(),
+      },
+    });
+  }
+
+  /** Kontrollon kodin e fundit të dërguar për këtë qëllim dhe e shënon të përdorur */
+  private async checkCode(citizenId: string, purpose: CodePurpose, code: string): Promise<void> {
+    const latest = await this.prisma.emailCode.findFirst({
+      where: { citizenId, purpose, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!latest || latest.expiresAt < new Date()) throw fieldError('code', 'Kodi ka skaduar. Kërkoni një kod të ri.');
+    if (latest.attempts >= EMAIL_CODE_MAX_ATTEMPTS)
+      throw fieldError('code', 'Keni provuar shumë herë. Kërkoni një kod të ri.');
+    const ok = safeEqual(latest.codeHash, this.hashCode(code));
+    await this.prisma.emailCode.update({
+      where: { id: latest.id },
+      data: ok ? { usedAt: new Date() } : { attempts: { increment: 1 } },
+    });
+    if (!ok) {
+      const left = EMAIL_CODE_MAX_ATTEMPTS - latest.attempts - 1;
+      throw fieldError(
+        'code',
+        left > 0
+          ? `Kodi nuk është i saktë. Ju ${left === 1 ? 'mbetet 1 përpjekje' : `mbeten ${left} përpjekje`}.`
+          : 'Kodi nuk është i saktë. Kërkoni një kod të ri.',
+      );
+    }
+  }
+
+  private async issueCode(citizen: Citizen, purpose: CodePurpose = 'REGJISTRIM') {
     const code = randomInt(0, 10 ** EMAIL_CODE_LENGTH)
       .toString()
       .padStart(EMAIL_CODE_LENGTH, '0');
     await this.prisma.$transaction([
       // Kodet e vjetra nuk vlejnë më
       this.prisma.emailCode.updateMany({
-        where: { citizenId: citizen.id, purpose: 'REGJISTRIM', usedAt: null },
+        where: { citizenId: citizen.id, purpose, usedAt: null },
         data: { usedAt: new Date() },
       }),
       this.prisma.emailCode.create({
         data: {
           citizenId: citizen.id,
-          purpose: 'REGJISTRIM',
+          purpose,
           codeHash: this.hashCode(code),
           expiresAt: new Date(Date.now() + EMAIL_CODE_TTL_MINUTES * 60_000),
         },
@@ -180,9 +288,9 @@ export class AuthService {
     await this.mail.sendVerificationCode(citizen.email, citizen.firstName, code);
   }
 
-  private async resendAvailableAt(citizenId: string): Promise<Date | null> {
+  private async resendAvailableAt(citizenId: string, purpose: CodePurpose = 'REGJISTRIM'): Promise<Date | null> {
     const last = await this.prisma.emailCode.findFirst({
-      where: { citizenId, purpose: 'REGJISTRIM' },
+      where: { citizenId, purpose },
       orderBy: { createdAt: 'desc' },
     });
     return last ? new Date(last.createdAt.getTime() + EMAIL_CODE_RESEND_SECONDS * 1000) : null;

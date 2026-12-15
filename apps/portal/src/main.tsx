@@ -27,6 +27,7 @@ import { PageSkeleton, TopProgress } from './components/loading';
 // Faqet ngarkohen kur hapen: qytetari nuk shkarkon panelin e stafit, faqja e parë hapet më shpejt
 const RegisterPage = lazy(() => import('./pages/register/register-page').then((m) => ({ default: m.RegisterPage })));
 const AccountPage = lazy(() => import('./pages/account-page').then((m) => ({ default: m.AccountPage })));
+const ProfilePage = lazy(() => import('./pages/profile-page').then((m) => ({ default: m.ProfilePage })));
 const RequestPage = lazy(() => import('./pages/request/request-page').then((m) => ({ default: m.RequestPage })));
 const HelpPage = lazy(() => import('./pages/help-page').then((m) => ({ default: m.HelpPage })));
 const StaffApp = lazy(() => import('./pages/staff/staff-app').then((m) => ({ default: m.StaffApp })));
@@ -81,6 +82,14 @@ createRoot(document.getElementById('root')!).render(
               element={
                 <Suspense fallback={<PageSkeleton kind="account" />}>
                   <AccountPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/profili"
+              element={
+                <Suspense fallback={<PageSkeleton kind="account" />}>
+                  <ProfilePage />
                 </Suspense>
               }
             />

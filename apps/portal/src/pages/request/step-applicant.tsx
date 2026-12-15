@@ -102,26 +102,17 @@ export function StepApplicant({ form, values, err, detail }: StepProps) {
             label: r.value === 'VETE_PERSONI' && property ? 'Vetë pronari' : r.label,
             desc: 'desc' in r ? r.desc : undefined,
           })),
-          { value: 'TJETER', label: 'Tjetër (xhaxha, dajë, teze, hallë…)' },
+          // Te biografiket pranohen vetëm vetë personi, prindi dhe gjyshi
+          ...(property ? [{ value: 'TJETER' as const, label: 'Tjetër (xhaxha, dajë, teze, hallë…)' }] : []),
         ]}
       />
 
       {other && (
         <div style={{ marginTop: 16 }}>
           <Alert tone="warn" icon={<Ban size={18} />} title="Kjo lidhje nuk pranohet">
-            {property ? (
-              <>
-                Të dhënat pronësore u jepen trashëgimtarëve të pronës dhe përfaqësuesve të tyre ligjorë. Nipat dhe mbesat
-                nuk mund të aplikojnë për pronën e xhaxhait, dajës, tezes ose hallës, përveçse kur janë trashëgimtarë me akt
-                trashëgimie: atëherë zgjidhni „Trashëgimtar tjetër”.
-              </>
-            ) : (
-              <>
-                Të dhënat biografike jepen vetëm për vetë personin dhe për paraardhësit e tij në vijë të drejtë: prindër,
-                gjyshër, stërgjyshër, katragjyshër. Nipat dhe mbesat nuk mund të aplikojnë për xhaxhain, dajën, tezen ose
-                hallën. Mund të aplikojë një pasardhës në vijë të drejtë i personit, ose ju me prokurë prej tij.
-              </>
-            )}
+            Të dhënat pronësore u jepen trashëgimtarëve të pronës dhe përfaqësuesve të tyre ligjorë. Nipat dhe mbesat
+            nuk mund të aplikojnë për pronën e xhaxhait, dajës, tezes ose hallës, përveçse kur janë trashëgimtarë me akt
+            trashëgimie: atëherë zgjidhni „Trashëgimtar tjetër”.
           </Alert>
         </div>
       )}

@@ -38,6 +38,7 @@ enum IdCheckResult {
 enum CodePurpose {
   REGJISTRIM
   RIKUPERIM_FJALEKALIMI
+  NDRYSHIM_EMAILI
 }
 
 enum ServiceType {
@@ -192,6 +193,8 @@ model Citizen {
   id              String    @id @default(uuid()) @db.Char(36)
   email           String    @unique
   emailVerifiedAt DateTime?
+  // Email-i i ri, derisa qytetari ta konfirmojë me kod
+  pendingEmail    String?
   passwordHash    String
   firstName       String
   fatherName      String

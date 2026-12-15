@@ -59,7 +59,7 @@ export class IdVerificationService {
     });
   }
 
-  /** Karta e re pas refuzimit nga Informacioni: shkon direkt për verifikim */
+  /** Karta e re (pas refuzimit, ose kur e vjetra ka skaduar): shkon direkt për verifikim te Informacioni */
   async resubmit(
     citizenId: string,
     documentNumber: string,
@@ -67,8 +67,6 @@ export class IdVerificationService {
   ): Promise<IdVerificationResponse> {
     const citizen = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
     if (!citizen.emailVerifiedAt) throw new ForbiddenException({ message: 'Konfirmoni fillimisht email-in' });
-    if (citizen.idStatus === 'E_VERIFIKUAR')
-      throw new ConflictException({ message: 'Karta juaj është verifikuar tashmë' });
     if (citizen.idStatus === 'PER_KONTROLL_MANUAL') {
       throw new ConflictException({ message: 'Karta juaj është në verifikim nga një punonjës' });
     }

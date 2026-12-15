@@ -59,9 +59,12 @@ export const MAX_RESPONSE_PAGES = 5000;
 
 export const formatLek = (n: number) => `${n.toLocaleString('de-DE')} lekë`;
 
+/** Afati i shërbimit normal, në ditë pune */
+export const NORMAL_WORK_DAYS: Record<ServiceType, number> = { BIOGRAFIKE: 15, PRONESORE: 23 };
+
 /** Afati i përgjigjes, si tekst për qytetarin */
 export function deadlineText(service: ServiceType, priority: Priority, onlySchool = false) {
-  if (priority === 'NORMAL') return '23 ditë pune';
+  if (priority === 'NORMAL') return `${NORMAL_WORK_DAYS[service]} ditë pune`;
   if (service === 'PRONESORE') return '5 ditë pune';
   return onlySchool ? '24 orë' : '3 ditë pune';
 }
@@ -88,16 +91,17 @@ export type BiographicRelation = 'VETE_PERSONI' | 'PRIND' | 'GJYSH' | 'STERGJYSH
 /** Te kërkesat pronësore pranohen edhe trashëgimtarët e tjerë dhe kërkesat për llogari të një institucioni */
 export type RequestRelation = BiographicRelation | 'TRASHEGIMTAR_TJETER' | 'INSTITUCION';
 
+/** Te kërkesat biografike pranohen vetëm vetë personi, prindi dhe gjyshi */
 export const biographicRelations: { value: BiographicRelation; label: string }[] = [
   { value: 'VETE_PERSONI', label: 'Vetë personi' },
   { value: 'PRIND', label: 'Prind (nëna ose babai)' },
   { value: 'GJYSH', label: 'Gjysh / gjyshe' },
-  { value: 'STERGJYSH', label: 'Stërgjysh / stërgjyshe' },
-  { value: 'KATRAGJYSH', label: 'Katragjysh / katragjyshe' },
 ];
 
 export const propertyRelations: { value: RequestRelation; label: string; desc?: string }[] = [
   ...biographicRelations,
+  { value: 'STERGJYSH', label: 'Stërgjysh / stërgjyshe' },
+  { value: 'KATRAGJYSH', label: 'Katragjysh / katragjyshe' },
   {
     value: 'TRASHEGIMTAR_TJETER',
     label: 'Trashëgimtar tjetër',
@@ -110,8 +114,7 @@ export const propertyRelations: { value: RequestRelation; label: string; desc?: 
   },
 ];
 
-export const relationLabel = (r: RequestRelation | null) =>
-  propertyRelations.find((x) => x.value === r)?.label ?? '';
+export const relationLabel = (r: RequestRelation | null) => propertyRelations.find((x) => x.value === r)?.label ?? '';
 
 export const personalDocLabels = {
   PAGEZIM: 'Akt pagëzimi / lindjeje',
@@ -194,7 +197,8 @@ export const PROPERTY_PERIOD_MAX_YEARS = 5;
 export type RequestDocType = keyof typeof requestDocLabels;
 export const REQUEST_DOC_TYPE_KEYS = Object.keys(requestDocLabels) as [RequestDocType, ...RequestDocType[]];
 
-const keysOf = <T extends Record<string, string>>(o: T) => Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
+const keysOf = <T extends Record<string, string>>(o: T) =>
+  Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
 
 /* ───────────── Formulari biografik ───────────── */
 
@@ -324,7 +328,12 @@ const hasObject = (f: BiographicForm) =>
 
 /** Dokumentet e detyrueshme sipas përgjigjeve në formular */
 export function requiredDocs(f: Pick<BiographicForm, 'relation' | 'applicantRole' | 'hasNameChange'>) {
-  const docs: { key: 'karta' | 'lidhja' | 'prokura' | 'gjeneralitete'; types: RequestDocType[]; label: string; why: string }[] = [
+  const docs: {
+    key: 'karta' | 'lidhja' | 'prokura' | 'gjeneralitete';
+    types: RequestDocType[];
+    label: string;
+    why: string;
+  }[] = [
     {
       key: 'karta',
       types: ['KARTE_IDENTITETI'],
@@ -416,8 +425,8 @@ export function biographicIssues(
 
   // Lidhja dhe personi (te pronësoret: pronari)
   req('relation');
-  if (!property && (f.relation === 'TRASHEGIMTAR_TJETER' || f.relation === 'INSTITUCION'))
-    e.relation = 'Kjo lidhje pranohet vetëm te kërkesat pronësore';
+  if (!property && f.relation && !biographicRelations.some((r) => r.value === f.relation))
+    e.relation = 'Të dhënat biografike jepen vetëm për vetë personin, prindin ose gjyshin';
   if (f.relation !== 'VETE_PERSONI') {
     req('subjectFirstName');
     req('subjectLastName');
@@ -580,7 +589,14 @@ export interface BiographicRequestDetail extends RequestSummary {
   /** Përgjigjja e miratuar; bosh deri sa përgjegjësi i Sektorit ta miratojë */
   response: { publishedAt: string; files: ResponseFile[] } | null;
   /** Kërkuesi kur aplikon vetë: të dhënat nga llogaria e verifikuar */
-  account: { firstName: string; fatherName: string; lastName: string; phone: string; idVerified: boolean; idCheckRequired: boolean };
+  account: {
+    firstName: string;
+    fatherName: string;
+    lastName: string;
+    phone: string;
+    idVerified: boolean;
+    idCheckRequired: boolean;
+  };
 }
 
 /* ───────────── Përmbledhja e të dhënave të kërkuara ───────────── */
@@ -598,12 +614,20 @@ export function biographicObjectRows(v: BiographicForm, full = false): [string, 
     rows.push(['Dokumente personale', withPeriod(names(v.personalDocs, personalDocLabels), v.personalDocsPeriod)]);
   if (v.schoolLevels.length) {
     const parts = [names(v.schoolLevels, schoolLevelLabels), v.schoolName, v.schoolPeriod];
-    if (full) parts.push(v.schoolBranch, v.schoolMode ? schoolModeLabels[v.schoolMode] : '', v.registryNumber && `amza ${v.registryNumber}`);
+    if (full)
+      parts.push(
+        v.schoolBranch,
+        v.schoolMode ? schoolModeLabels[v.schoolMode] : '',
+        v.registryNumber && `amza ${v.registryNumber}`,
+      );
     if (v.studyRightGrant) parts.push('e drejtë studimi');
     rows.push(['Dokumente shkollore', parts.filter(Boolean).join(' · ')]);
   }
   if (v.workPeriods.length)
-    rows.push(['Vite pune', v.workPeriods.map((w) => `${w.institution} (${w.fromYear ?? '?'}–${w.toYear ?? '…'})`).join('; ')]);
+    rows.push([
+      'Vite pune',
+      v.workPeriods.map((w) => `${w.institution} (${w.fromYear ?? '?'}–${w.toYear ?? '…'})`).join('; '),
+    ]);
   if (v.appointmentDismissal)
     rows.push([
       'Emërim / largim / pushim',
@@ -638,7 +662,8 @@ export function propertyObjectRows(v: BiographicForm): [string, string][] {
             'Po',
             v.previousProtNumber && `nr. prot. ${v.previousProtNumber}`,
             v.previousDate && `datë ${v.previousDate.split('-').reverse().join('.')}`,
-            v.previousIndications && `rimerr: ${previousIndicationLabels[v.previousIndications].replace(', konkretisht', '').toLowerCase()}`,
+            v.previousIndications &&
+              `rimerr: ${previousIndicationLabels[v.previousIndications].replace(', konkretisht', '').toLowerCase()}`,
           ]
             .filter(Boolean)
             .join(' · ')

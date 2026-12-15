@@ -59,6 +59,11 @@ export const api = {
   resendCode: () => request<MeResponse>('/auth/resend-code', json('POST')),
   login: (data: unknown) => request<MeResponse>('/auth/login', json('POST', data)),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  changePhone: (data: unknown) => request<MeResponse>('/auth/profile/phone', json('POST', data)),
+  changePassword: (data: unknown) => request<MeResponse>('/auth/profile/password', json('POST', data)),
+  changeEmail: (data: unknown) => request<MeResponse>('/auth/profile/email', json('POST', data)),
+  confirmEmail: (code: string) => request<MeResponse>('/auth/profile/email/confirm', json('POST', { code })),
+  cancelEmailChange: () => request<MeResponse>('/auth/profile/email/cancel', json('POST')),
   submitId: (form: FormData) => request<IdVerificationResponse>('/id-verification', { method: 'POST', body: form }),
   latestId: () => request<IdVerificationResponse | null>('/id-verification/latest'),
 

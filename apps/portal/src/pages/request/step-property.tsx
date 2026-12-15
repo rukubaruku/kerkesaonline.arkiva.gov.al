@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 import { AlertCircle, History, Plus, Trash2 } from 'lucide-react';
 import {
@@ -20,6 +21,10 @@ export function StepProperty({ form, values, err }: StepProps) {
   const set = setter(form);
   const rows = useFieldArray({ control, name: 'indications' });
   const emptyRow = { fond: '', year: '', file: '', sheet: '' };
+  // „Tjetër” është buton si të tjerët; kur zgjidhet shfaqet fusha e tekstit
+  const [other, setOther] = useState(() => !!values.propertyOther.trim());
+  const docOptions = { ...propertyDocLabels, TJETER: 'Tjetër' };
+  type DocChoice = keyof typeof docOptions;
 
   return (
     <>
@@ -78,12 +83,27 @@ export function StepProperty({ form, values, err }: StepProps) {
           {err('objects')}
         </p>
       )}
-      <Chips legend="Zgjidhni një ose më shumë" options={propertyDocLabels} value={values.propertyDocs} onChange={(v) => set('propertyDocs', v)} />
-      <div style={{ marginTop: 18 }}>
-        <Field label="Tjetër, specifikoni" optional hint="Çdo hollësi ndihmon kërkimin: numri i pasurisë, emri i ndërtesës, viti i aktit.">
-          {(p) => <Textarea id={p.id} aria-describedby={p.describedBy} rows={3} maxLength={2000} {...register('propertyOther')} />}
-        </Field>
-      </div>
+      <Chips<DocChoice>
+        legend="Zgjidhni një ose më shumë"
+        options={docOptions}
+        value={[...values.propertyDocs, ...(other ? (['TJETER'] as const) : [])]}
+        onChange={(v) => {
+          const on = v.includes('TJETER');
+          setOther(on);
+          if (!on) set('propertyOther', '');
+          set(
+            'propertyDocs',
+            v.filter((x): x is Exclude<DocChoice, 'TJETER'> => x !== 'TJETER'),
+          );
+        }}
+      />
+      {other && (
+        <div style={{ marginTop: 18 }}>
+          <Field label="Specifikoni dokumentacionin" hint="Çdo hollësi ndihmon kërkimin: numri i pasurisë, emri i ndërtesës, viti i aktit.">
+            {(p) => <Textarea id={p.id} aria-describedby={p.describedBy} rows={3} maxLength={2000} autoFocus {...register('propertyOther')} />}
+          </Field>
+        </div>
+      )}
 
       <h3 className="section-label">Kërkesa të mëparshme</h3>
       <ChoiceCards<'PO' | 'JO'>

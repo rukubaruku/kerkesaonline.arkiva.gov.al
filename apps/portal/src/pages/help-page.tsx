@@ -54,7 +54,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Kush mund të aplikojë në Arkiva Online?',
         a: [
-          'Çdo person me kartë identiteti dhe adresë email. Për të dhëna biografike aplikon vetë personi ose një i afërm i tij (prind, gjysh, stërgjysh, katragjysh), ose një person i autorizuar me prokurë.',
+          'Çdo person me kartë identiteti dhe adresë email. Të dhëna biografike mund të kërkoni për veten, për prindin ose për gjyshin tuaj; ose si person i autorizuar me prokurë.',
           'Për të dhëna pronësore aplikojnë trashëgimtarët e pronës, përfaqësuesit e tyre ligjorë dhe institucionet shtetërore që kanë kompetenca për trashëgiminë e pronave.',
         ],
       },
@@ -151,7 +151,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Kur fillon afati i përgjigjes?',
         a: [
-          'Afati fillon kur konfirmohet pagesa. Shërbimi normal: 23 ditë pune. Shërbimi i përshpejtuar: 3 ditë pune për të dhëna biografike (24 orë kur kërkohen vetëm dokumente shkollore) dhe 5 ditë pune për të dhëna pronësore.',
+          'Afati fillon kur konfirmohet pagesa. Shërbimi normal: 15 ditë pune për të dhëna biografike dhe 23 ditë pune për të dhëna pronësore. Shërbimi i përshpejtuar: 3 ditë pune për të dhëna biografike (24 orë kur kërkohen vetëm dokumente shkollore) dhe 5 ditë pune për të dhëna pronësore.',
         ],
       },
       {
@@ -300,7 +300,7 @@ export function HelpPage() {
             <tr>
               <th scope="row">Normal</th>
               <td>
-                {formatLek(FEES.BIOGRAFIKE.NORMAL)} <small>23 ditë pune</small>
+                {formatLek(FEES.BIOGRAFIKE.NORMAL)} <small>15 ditë pune</small>
               </td>
               <td>
                 {formatLek(FEES.PRONESORE.NORMAL)} <small>23 ditë pune</small>

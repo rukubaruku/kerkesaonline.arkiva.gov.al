@@ -319,6 +319,19 @@ button {
   color: var(--ink-2);
 }
 
+.header-user--link {
+  text-decoration: none;
+  color: var(--ink-2);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.header-user--link:hover,
+.header-user--link[aria-current='page'] {
+  background: var(--hover);
+  color: var(--ink);
+}
+
 .theme-btn {
   display: inline-grid;
   place-items: center;

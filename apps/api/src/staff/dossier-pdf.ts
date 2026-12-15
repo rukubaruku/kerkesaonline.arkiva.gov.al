@@ -305,8 +305,6 @@ function biographicBody(s: Sheet, f: BiographicForm) {
     ['Vetë personi', f.relation === 'VETE_PERSONI'],
     ['I ati / e ëma', f.relation === 'PRIND'],
     ['Gjysh(e)', f.relation === 'GJYSH'],
-    ['Stërgjysh(e)', f.relation === 'STERGJYSH'],
-    ['Katragjysh(e)', f.relation === 'KATRAGJYSH'],
   ]);
 
   s.section('III. OBJEKTI I KËRKESËS');
@@ -447,7 +445,7 @@ const BIO_RULES: [string, boolean][] = [
   ['Çdo fletë fotokopje është 50 (pesëdhjetë) lekë. Fotokopjet e shërbyera nuk mund të kthehen mbrapsht, dhe do të paguhen përpara se të tërhiqen.', false],
   ['Në rast se ka indicie të vërtetuara me shkresat përkatëse se DPA disponon dokumente të cilat janë pjesë e kërkesave specifike të formularit dhe nuk janë vendosur në dispozicion të kërkuesit, mund të kërkohet rishikimi i kërkesës pranë zyrave të DPA jo më vonë se 15 (pesëmbëdhjetë) ditë pune nga marrja e përgjigjes, e vërtetuar me mandatin e pagesës.', false],
   ['DPA nuk mban përgjegjësi për plotësimin jo të saktë të formularit të aplikimit për të dhëna biografike. Nëse pas verifikimit, dokumentacioni bashkëlidhur kërkesës nuk është i plotë, ai do të kthehet për plotësim dhe kërkesa do të përpunohet vetëm pas dorëzimit të plotë të dokumentacionit të kërkuar.', true],
-  ['Afati për kthimin e përgjigjes normale është 23 ditë pune nga aplikimi. Afati për kthimin e përgjigjes së përshpejtuar është deri në 3 ditë pune për dokumenta joshkollore dhe brenda 24 orëve për dokumenta shkollore. Në rastin e kthimit të aplikimit për pasaktësi plotësimi ose dokumentacioni, ky afat rivendoset në momentin e plotësimit të saktë të kërkesës.', false],
+  ['Afati për kthimin e përgjigjes normale është 15 ditë pune nga aplikimi. Afati për kthimin e përgjigjes së përshpejtuar është deri në 3 ditë pune për dokumenta joshkollore dhe brenda 24 orëve për dokumenta shkollore. Në rastin e kthimit të aplikimit për pasaktësi plotësimi ose dokumentacioni, ky afat rivendoset në momentin e plotësimit të saktë të kërkesës.', false],
   ['Kërkimi i dokumentacionit bëhet në bazë të kërkesës specifike të kërkuesit; sa më saktësi të ketë kjo kërkesë, aq më i thelluar dhe i saktë bëhet kërkimi, gjithmonë në varësi të dokumentacionit që disponojmë.', true],
 ];
 

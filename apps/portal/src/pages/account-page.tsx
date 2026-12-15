@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   Landmark,
+  UserCog,
 } from "lucide-react";
 import { citizenReady, formatMobile, serviceLabels } from "@arkiva/shared";
 import { Alert, Button } from "../components/form";
@@ -177,7 +178,7 @@ export function AccountPage() {
                     politikë, veteranë.
                   </p>
                   <p className="service__fee">
-                    500 lekë · normal <span>23 ditë pune</span>
+                    500 lekë · normal <span>15 ditë pune</span>
                     <br />
                     4.000 lekë · i përshpejtuar <span>deri në 3 ditë pune</span>
                   </p>
@@ -254,6 +255,9 @@ export function AccountPage() {
                 </li>
               )}
             </ul>
+            <Link to="/profili" className="btn btn--secondary btn--sm btn--block" style={{ marginTop: 18 }}>
+              <UserCog size={15} aria-hidden /> Menaxho profilin
+            </Link>
           </div>
         </aside>
       </div>

@@ -14,6 +14,9 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import {
   loginSchema,
+  profileEmailSchema,
+  profilePasswordSchema,
+  profilePhoneSchema,
   registerSchema,
   verifyEmailSchema,
   type LoginInput,
@@ -77,6 +80,57 @@ export class AuthController {
   @Get('me')
   @UseGuards(CitizenGuard)
   me(@CitizenId() id: string) {
+    return this.auth.me(id);
+  }
+
+  /* ───────────── Profili ───────────── */
+
+  @Post('profile/phone')
+  @HttpCode(200)
+  @UseGuards(CitizenGuard)
+  async changePhone(@CitizenId() id: string, @Body(new ZodPipe(profilePhoneSchema)) body: { phone: string }) {
+    await this.auth.changePhone(id, body.phone);
+    return this.auth.me(id);
+  }
+
+  @Post('profile/password')
+  @HttpCode(200)
+  @UseGuards(CitizenGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async changePassword(
+    @CitizenId() id: string,
+    @Body(new ZodPipe(profilePasswordSchema)) body: { currentPassword: string; password: string },
+  ) {
+    await this.auth.changePassword(id, body.currentPassword, body.password);
+    return this.auth.me(id);
+  }
+
+  @Post('profile/email')
+  @HttpCode(200)
+  @UseGuards(CitizenGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async requestEmailChange(
+    @CitizenId() id: string,
+    @Body(new ZodPipe(profileEmailSchema)) body: { email: string; password: string },
+  ) {
+    await this.auth.requestEmailChange(id, body.email, body.password);
+    return this.auth.me(id);
+  }
+
+  @Post('profile/email/confirm')
+  @HttpCode(200)
+  @UseGuards(CitizenGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async confirmEmailChange(@CitizenId() id: string, @Body(new ZodPipe(verifyEmailSchema)) body: VerifyEmailInput) {
+    await this.auth.confirmEmailChange(id, body.code);
+    return this.auth.me(id);
+  }
+
+  @Post('profile/email/cancel')
+  @HttpCode(200)
+  @UseGuards(CitizenGuard)
+  async cancelEmailChange(@CitizenId() id: string) {
+    await this.auth.cancelEmailChange(id);
     return this.auth.me(id);
   }
 }
