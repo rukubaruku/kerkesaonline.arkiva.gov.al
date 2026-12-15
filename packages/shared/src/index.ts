@@ -14,7 +14,7 @@ export const MOBILE_REGEX = /^6[6-9]\d{7}$/;
 
 const NAME_REGEX = /^[A-Za-zËëÇç]+(?:[ '\-][A-Za-zËëÇç]+)*$/;
 
-export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MIN_LENGTH = 8;
 export const EMAIL_CODE_LENGTH = 6;
 export const EMAIL_CODE_TTL_MINUTES = 15;
 export const EMAIL_CODE_MAX_ATTEMPTS = 5;
