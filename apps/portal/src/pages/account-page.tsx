@@ -49,6 +49,8 @@ export function AccountPage() {
   }
 
   const verified = me.idStatus === "E_VERIFIKUAR";
+  // Kërkesat bëhen vetëm pasi Informacioni të verifikojë profilin
+  const locked = me.idCheckRequired && !verified;
 
   const start = async (service: "BIOGRAFIKE" | "PRONESORE") => {
     setStartError(null);
@@ -145,6 +147,18 @@ export function AccountPage() {
               <p className="panel__desc">
                 Zgjidhni llojin e të dhënave që kërkoni.
               </p>
+              {locked && (
+                <div style={{ marginTop: 16 }}>
+                  <Alert
+                    tone="info"
+                    icon={<Clock size={18} />}
+                    title="Profili juaj po verifikohet"
+                  >
+                    Kërkesat mund të bëhen pasi punonjësi i Informacionit të
+                    verifikojë profilin tuaj. Do t'ju njoftojmë me email.
+                  </Alert>
+                </div>
+              )}
               {startError && (
                 <div style={{ marginTop: 16 }}>
                   <Alert
@@ -171,7 +185,7 @@ export function AccountPage() {
                     size="sm"
                     onClick={() => start("BIOGRAFIKE")}
                     loading={starting === "BIOGRAFIKE"}
-                    disabled={!!starting}
+                    disabled={!!starting || locked}
                   >
                     Fillo kërkesën
                   </Button>
@@ -193,7 +207,7 @@ export function AccountPage() {
                     size="sm"
                     onClick={() => start("PRONESORE")}
                     loading={starting === "PRONESORE"}
-                    disabled={!!starting}
+                    disabled={!!starting || locked}
                   >
                     Fillo kërkesën
                   </Button>

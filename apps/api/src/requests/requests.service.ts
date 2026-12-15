@@ -110,6 +110,10 @@ export class RequestsService {
   async create(citizenId: string, serviceType: ServiceType): Promise<BiographicRequestDetail> {
     const citizen = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
     if (!citizen.emailVerifiedAt) throw new ForbiddenException({ message: 'Konfirmoni fillimisht email-in' });
+    if (env.CITIZEN_ID_CHECK === 'on' && citizen.idStatus !== 'E_VERIFIKUAR')
+      throw new ForbiddenException({
+        message: 'Kërkesat mund të bëhen pasi punonjësi i Informacionit të verifikojë profilin tuaj.',
+      });
 
     const drafts = await this.prisma.request.count({ where: { citizenId, status: 'DRAFT' } });
     if (drafts >= MAX_DRAFTS)

@@ -76,7 +76,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         q: 'Kush e verifikon profilin tim dhe sa zgjat?',
         a: [
           'Pasi konfirmoni email-in, një punonjës i Informacionit krahason kartën e identitetit me të dhënat që keni shkruar. Sapo profili verifikohet, merrni njoftim me email.',
-          'Ndërkohë mund të filloni të plotësoni kërkesën. Ajo dërgohet pasi të verifikohet profili.',
+          'Kërkesat mund të bëhen vetëm pasi të verifikohet profili.',
         ],
       },
       {

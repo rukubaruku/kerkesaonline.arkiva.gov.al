@@ -28,7 +28,7 @@ function InReview() {
         <h2 className="panel__title">Profili juaj po verifikohet</h2>
         <p className="panel__desc">
           Një punonjës i Informacionit do të krahasojë kartën e identitetit me të dhënat tuaja dhe do t'ju njoftojë me
-          email. Ndërkohë mund të filloni të plotësoni kërkesën; ajo dërgohet pasi të verifikohet profili juaj.
+          email. Kërkesat mund të bëhen pasi të verifikohet profili juaj.
         </p>
       </div>
       <div className="panel__footer">
