@@ -163,6 +163,8 @@ export const requestDocLabels = {
   KARTE_IDENTITETI: 'Karta e identitetit e kërkuesit',
   TRUNG_FAMILJAR: 'Certifikata e trungut familjar',
   AKT_TRASHEGIMIE: 'Akti i trashëgimisë',
+  CERTIFIKATE: 'Certifikatë (familjare, martese, trungu, vdekje)',
+  DOKUMENT_ZYRTAR: 'Dokument zyrtar (dëshmi trashëgimie, vendim gjykate)',
   PROKURE: 'Prokura',
   NDRYSHIM_GJENERALITETESH: 'Dokumenti i ndryshimit të gjeneraliteteve',
   KONTRATE: 'Kontratë dhurimi, pjesëtimi ose shitblerjeje',
@@ -331,7 +333,10 @@ const hasObject = (f: BiographicForm) =>
   f.notes.trim().length > 0;
 
 /** Dokumentet e detyrueshme sipas përgjigjeve në formular */
-export function requiredDocs(f: Pick<BiographicForm, 'relation' | 'applicantRole' | 'hasNameChange'>) {
+export function requiredDocs(
+  f: Pick<BiographicForm, 'relation' | 'applicantRole' | 'hasNameChange'>,
+  service: ServiceType = 'BIOGRAFIKE',
+) {
   const docs: {
     key: 'karta' | 'lidhja' | 'prokura' | 'gjeneralitete';
     types: RequestDocType[];
@@ -358,6 +363,13 @@ export function requiredDocs(f: Pick<BiographicForm, 'relation' | 'applicantRole
       types: ['AKT_INSTITUCIONI'],
       label: 'Shkresa e institucionit që kërkon origjinën e pronës',
       why: 'Institucioni shtetëror që ju ka kërkuar dokumentin.',
+    });
+  else if (f.relation && f.relation !== 'VETE_PERSONI' && service === 'PRONESORE')
+    docs.push({
+      key: 'lidhja',
+      types: ['CERTIFIKATE', 'DOKUMENT_ZYRTAR'],
+      label: 'Certifikatë ose dokument zyrtar',
+      why: 'Certifikatë familjare, martese, trungu ose vdekjeje, ose dokument zyrtar (dëshmi trashëgimie, vendim gjykate) që vërteton lidhjen tuaj me pronarin.',
     });
   else if (f.relation && f.relation !== 'VETE_PERSONI')
     docs.push({
@@ -447,7 +459,7 @@ export function biographicIssues(
   }
 
   // Dokumentet
-  for (const d of requiredDocs(f)) {
+  for (const d of requiredDocs(f, service)) {
     if (!d.types.some((t) => docTypes.includes(t))) e[`doc.${d.key}`] = `Ngarkoni: ${d.label.toLowerCase()}`;
   }
 

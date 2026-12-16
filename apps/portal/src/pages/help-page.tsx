@@ -112,8 +112,8 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Çfarë dokumentesh duhet të ngarkoj me kërkesën?',
         a: [
-          'Për çdo kërkesë: kartën e identitetit të kërkuesit. Nëse kërkoni për një të afërm: certifikatën e trungut familjar ose aktin e trashëgimisë. Nëse aplikoni për dikë tjetër: prokurën. Nëse personi ka ndryshuar emrin: dokumentin e ndryshimit të gjeneraliteteve.',
-          'Te kërkesat pronësore, trashëgimtarët e tjerë ngarkojnë aktin e trashëgimisë, kontratën ose vendimin e gjykatës, ndërsa institucionet ngarkojnë shkresën e tyre.',
+          'Për çdo kërkesë: kartën e identitetit të kërkuesit. Nëse kërkoni të dhëna biografike për një të afërm: certifikatën e trungut familjar ose aktin e trashëgimisë. Nëse aplikoni për dikë tjetër: prokurën. Nëse personi ka ndryshuar emrin: dokumentin e ndryshimit të gjeneraliteteve.',
+          'Te kërkesat pronësore, për lidhjen me pronarin ngarkoni një certifikatë (familjare, martese, trungu, vdekje) ose një dokument zyrtar (dëshmi trashëgimie, vendim gjykate). Trashëgimtarët e tjerë ngarkojnë aktin e trashëgimisë, kontratën ose vendimin e gjykatës, ndërsa institucionet ngarkojnë shkresën e tyre.',
           `Pranohen PDF, JPG ose PNG deri në 10 MB secili, deri në ${REQUEST_DOCS_MAX} skedarë për kërkesë. Sistemi ju tregon vetë cilat dokumente duhen sipas përgjigjeve tuaja.`,
         ],
       },

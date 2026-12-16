@@ -151,7 +151,7 @@ function DocSlot({
 }
 
 export function StepDocuments({ values, err, detail, docs, setDocs }: DocsProps) {
-  const required = requiredDocs(values);
+  const required = requiredDocs(values, detail.serviceType);
   // Dokumente të ngarkuara më parë që nuk kërkohen më pas ndryshimit të përgjigjeve
   const shown = new Set<RequestDocType>(['FLETE_SHTESE', ...required.flatMap((d) => d.types)]);
   const orphans = docs.filter((d) => !shown.has(d.type));

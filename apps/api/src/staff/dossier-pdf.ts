@@ -71,7 +71,12 @@ const day = (d: Date) => `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFull
 const dayTime = (d: Date) => `${day(d)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 
 function newDoc(title: string) {
-  const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false, info: { Title: title, Author: 'Drejtoria e Përgjithshme e Arkivave' } });
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: 0,
+    autoFirstPage: false,
+    info: { Title: title, Author: 'Drejtoria e Përgjithshme e Arkivave' },
+  });
   doc.registerFont('r', FONTS.r);
   doc.registerFont('i', FONTS.i);
   doc.registerFont('b', FONTS.b);
@@ -102,8 +107,13 @@ class Sheet {
   private header() {
     const d = this.doc;
     d.image(LOGO_PNG, L, this.y - 2, { fit: [92, 50], align: 'center' });
-    d.font('b').fontSize(13).fillColor(INK).text('DREJTORIA E PËRGJITHSHME E ARKIVAVE', L + 106, this.y + 6, { width: W - 106, align: 'center' });
-    d.font('b').fontSize(11).text(this.title, L + 106, this.y + 25, { width: W - 106, align: 'center' });
+    d.font('b')
+      .fontSize(13)
+      .fillColor(INK)
+      .text('DREJTORIA E PËRGJITHSHME E ARKIVAVE', L + 106, this.y + 6, { width: W - 106, align: 'center' });
+    d.font('b')
+      .fontSize(11)
+      .text(this.title, L + 106, this.y + 25, { width: W - 106, align: 'center' });
     this.y += 56;
     this.rule(1.2);
   }
@@ -113,17 +123,30 @@ class Sheet {
   }
 
   rule(width = 0.7) {
-    this.doc.moveTo(L, this.y).lineTo(L + W, this.y).lineWidth(width).strokeColor(INK).stroke();
+    this.doc
+      .moveTo(L, this.y)
+      .lineTo(L + W, this.y)
+      .lineWidth(width)
+      .strokeColor(INK)
+      .stroke();
   }
 
   section(title: string, sub?: string) {
     this.ensure(sub ? 60 : 44);
     this.y += 8;
     this.doc.rect(L, this.y, W, 20).fill(SOFT);
-    this.doc.font('b').fontSize(10.5).fillColor(INK).text(title, L, this.y + 4.5, { width: W, align: 'center' });
+    this.doc
+      .font('b')
+      .fontSize(10.5)
+      .fillColor(INK)
+      .text(title, L, this.y + 4.5, { width: W, align: 'center' });
     this.y += 20;
     if (sub) {
-      this.doc.font('i').fontSize(8.5).fillColor(MUTED).text(sub, L, this.y + 3, { width: W, align: 'center' });
+      this.doc
+        .font('i')
+        .fontSize(8.5)
+        .fillColor(MUTED)
+        .text(sub, L, this.y + 3, { width: W, align: 'center' });
       this.y += 14;
     }
     this.y += 8;
@@ -132,7 +155,10 @@ class Sheet {
   /** Kuti zgjedhjeje me etiketë; kthen x-in e radhës */
   check(x: number, y: number, on: boolean, label: string, size = 9.5) {
     const d = this.doc;
-    d.lineWidth(0.8).strokeColor(INK).rect(x, y + 1.5, 9, 9).stroke();
+    d.lineWidth(0.8)
+      .strokeColor(INK)
+      .rect(x, y + 1.5, 9, 9)
+      .stroke();
     if (on) {
       d.lineWidth(1.4)
         .moveTo(x + 1.8, y + 3.3)
@@ -141,7 +167,9 @@ class Sheet {
         .lineTo(x + 1.8, y + 8.7)
         .stroke();
     }
-    d.font(on ? 'b' : 'r').fontSize(size).fillColor(on ? INK : MUTED);
+    d.font(on ? 'b' : 'r')
+      .fontSize(size)
+      .fillColor(on ? INK : MUTED);
     d.text(label, x + 14, y, { lineBreak: false });
     return x + 14 + d.widthOfString(label) + 16;
   }
@@ -165,8 +193,17 @@ class Sheet {
   field(label: string, value: string, x: number, w: number, y = this.y) {
     const d = this.doc;
     d.font('r').fontSize(8).fillColor(MUTED).text(label, x, y, { width: w, lineBreak: false });
-    d.font('b').fontSize(10).fillColor(INK).text(value || ' ', x, y + 10, { width: w, height: 13, ellipsis: true });
-    d.moveTo(x, y + 25).lineTo(x + w, y + 25).lineWidth(0.5).strokeColor(LINE).dash(1.5, { space: 1.5 }).stroke().undash();
+    d.font('b')
+      .fontSize(10)
+      .fillColor(INK)
+      .text(value || ' ', x, y + 10, { width: w, height: 13, ellipsis: true });
+    d.moveTo(x, y + 25)
+      .lineTo(x + w, y + 25)
+      .lineWidth(0.5)
+      .strokeColor(LINE)
+      .dash(1.5, { space: 1.5 })
+      .stroke()
+      .undash();
   }
 
   fields(cols: [string, string, number][], gap = 12) {
@@ -190,7 +227,11 @@ class Sheet {
   }
 
   note(text: string, x = L + 14) {
-    this.doc.font('i').fontSize(8).fillColor(MUTED).text(text, x, this.y, { width: L + W - x });
+    this.doc
+      .font('i')
+      .fontSize(8)
+      .fillColor(MUTED)
+      .text(text, x, this.y, { width: L + W - x });
     this.y = this.doc.y + 6;
   }
 
@@ -219,9 +260,22 @@ function renderForm(s: Sheet, data: DossierData) {
   s.y += 8;
   let x = L + 60;
   x = s.check(x, s.y, data.priority === 'NORMAL', `APLIKIM NORMAL (${formatLek(fee.NORMAL)})`, 10.5);
-  s.check(Math.max(x, L + 290), s.y, data.priority === 'PERSHPEJTUAR', `APLIKIM I PËRSHPEJTUAR (${formatLek(fee.PERSHPEJTUAR)})`, 10.5);
+  s.check(
+    Math.max(x, L + 290),
+    s.y,
+    data.priority === 'PERSHPEJTUAR',
+    `APLIKIM I PËRSHPEJTUAR (${formatLek(fee.PERSHPEJTUAR)})`,
+    10.5,
+  );
   s.y += 18;
-  s.doc.font('r').fontSize(8.5).fillColor(MUTED).text(`Nr. i kërkesës: ${data.code}   ·   Dërguar në Arkiva Online më ${dayTime(data.submittedAt)}`, L, s.y, { width: W, align: 'center' });
+  s.doc
+    .font('r')
+    .fontSize(8.5)
+    .fillColor(MUTED)
+    .text(`Nr. i kërkesës: ${data.code}   ·   Dërguar në Arkiva Online më ${dayTime(data.submittedAt)}`, L, s.y, {
+      width: W,
+      align: 'center',
+    });
   s.y += 14;
 
   s.section('I. TË DHËNA TË PËRGJITHSHME');
@@ -244,7 +298,11 @@ function renderForm(s: Sheet, data: DossierData) {
   if (!proxy) s.note(`Identifikuar me kartën e identitetit, ${a.idRef}.`);
 
   s.ensure(70);
-  s.doc.font('b').fontSize(9.5).fillColor(INK).text('Nëse nuk jeni kërkuesi, por keni prokurë përfaqësimi të tij, plotësoni EDHE këto të dhëna:', L, s.y);
+  s.doc
+    .font('b')
+    .fontSize(9.5)
+    .fillColor(INK)
+    .text('Nëse nuk jeni kërkuesi, por keni prokurë përfaqësimi të tij, plotësoni EDHE këto të dhëna:', L, s.y);
   s.y += 16;
   s.label('', 'I autorizuari:', 'personi i cili ka prokurën');
   s.fields([
@@ -263,11 +321,20 @@ function renderForm(s: Sheet, data: DossierData) {
 
   s.ensure(96);
   s.y += 6;
-  s.doc.font('b').fontSize(9.5).fillColor(INK).text('Kam lexuar rregullat bashkëlidhur kësaj kërkese dhe vërtetoj që të dhënat e mësipërme janë të sakta.', L, s.y, {
-    width: W,
-    align: 'center',
-    underline: true,
-  });
+  s.doc
+    .font('b')
+    .fontSize(9.5)
+    .fillColor(INK)
+    .text(
+      'Kam lexuar rregullat bashkëlidhur kësaj kërkese dhe vërtetoj që të dhënat e mësipërme janë të sakta.',
+      L,
+      s.y,
+      {
+        width: W,
+        align: 'center',
+        underline: true,
+      },
+    );
   s.y = s.doc.y + 10;
   s.doc.font('r').fontSize(9.5).text('Kërkuesi, ose përfaqësuesi me prokurë', L, s.y, { width: W, align: 'center' });
   s.y += 16;
@@ -294,7 +361,10 @@ function biographicBody(s: Sheet, f: BiographicForm) {
     ['Atësia', self ? f.applicantFatherName : f.subjectFatherName, 1],
     ['Mbiemri', self ? f.applicantLastName : f.subjectLastName, 1],
   ]);
-  s.label('3.', 'A ka ndryshime gjeneraliteti (emër, atësi, mbiemër) të kërkuesit apo personit për të cilin kërkohen të dhëna?');
+  s.label(
+    '3.',
+    'A ka ndryshime gjeneraliteti (emër, atësi, mbiemër) të kërkuesit apo personit për të cilin kërkohen të dhëna?',
+  );
   s.checks([
     ['Po', f.hasNameChange],
     ['Jo', !f.hasNameChange],
@@ -360,7 +430,6 @@ function biographicBody(s: Sheet, f: BiographicForm) {
   s.label('6.', 'Shënime specifike për të dhënat që kërkoni:');
   if (f.notes) s.paragraph(f.notes, { indent: 14 });
   else s.fields([['', '', 1]]);
-
 }
 
 function propertyBody(s: Sheet, f: BiographicForm) {
@@ -386,12 +455,19 @@ function propertyBody(s: Sheet, f: BiographicForm) {
     ['Stërgjysh(e)', f.relation === 'STERGJYSH'],
     ['Katragjysh(e)', f.relation === 'KATRAGJYSH'],
   ]);
-  s.note('Bashkëlidhni certifikatat e trungut familjar, ose aktin e trashëgimisë.');
+  s.note(
+    'Bashkëlidhni certifikatë (familjare, martese, trungu, vdekje) ose dokument zyrtar (dëshmi trashëgimie, vendim gjykate).',
+  );
   s.label('2.', 'OSE');
   s.checks([['Trashëgimtar tjetër', f.relation === 'TRASHEGIMTAR_TJETER']]);
   s.note('Bashkëlidhni aktin e trashëgimisë, akt/kontratë dhurimi, pjesëtimi, shitblerjeje, ose vendimin e gjykatës.');
   s.label('3.', 'OSE');
-  s.checks([['Nuk jam trashëgimtar, dokumenti kërkohet për origjinë prone nga institucion tjetër shtetëror', f.relation === 'INSTITUCION']]);
+  s.checks([
+    [
+      'Nuk jam trashëgimtar, dokumenti kërkohet për origjinë prone nga institucion tjetër shtetëror',
+      f.relation === 'INSTITUCION',
+    ],
+  ]);
   s.note('Bashkëlidhni aktin e institucionit që ju ka kërkuar origjinën e pronës.');
 
   s.section('III. TË DHËNA MBI PRONËN');
@@ -404,7 +480,11 @@ function propertyBody(s: Sheet, f: BiographicForm) {
   s.label('2.', 'Periudha kohore:');
   s.checks(Object.entries(propertyPeriodLabels).map(([k, v]) => [v, f.propertyPeriod === k]));
   s.fields([
-    ['Përcakto periudhën (maksimale 5-vjeçare): nga', f.propertyPeriod === 'PAS_1945' && f.propertyFromYear ? String(f.propertyFromYear) : '', 1],
+    [
+      'Përcakto periudhën (maksimale 5-vjeçare): nga',
+      f.propertyPeriod === 'PAS_1945' && f.propertyFromYear ? String(f.propertyFromYear) : '',
+      1,
+    ],
     ['deri', f.propertyPeriod === 'PAS_1945' && f.propertyToYear ? String(f.propertyToYear) : '', 1],
   ]);
   s.label('3.', 'Shënime specifike për dokumentacionin që kërkoni:');
@@ -424,10 +504,17 @@ function propertyBody(s: Sheet, f: BiographicForm) {
     ['Nëse po, nr. prot.', prev ? f.previousProtNumber : '', 1],
     ['datë', prev && f.previousDate ? f.previousDate.split('-').reverse().join('.') : '', 1],
   ]);
-  s.doc.font('r').fontSize(9.5).fillColor(INK).text('Nga kërkesa e mëparshme dëshiroj të rimarr këto indikacione:', L + 14, s.y);
+  s.doc
+    .font('r')
+    .fontSize(9.5)
+    .fillColor(INK)
+    .text('Nga kërkesa e mëparshme dëshiroj të rimarr këto indikacione:', L + 14, s.y);
   s.y += 16;
   s.checks(Object.entries(previousIndicationLabels).map(([k, v]) => [v, prev && f.previousIndications === k]));
-  const rows = prev && f.previousIndications === 'DISA' && f.indications.length ? f.indications : [{ fond: '', year: '', file: '', sheet: '' }];
+  const rows =
+    prev && f.previousIndications === 'DISA' && f.indications.length
+      ? f.indications
+      : [{ fond: '', year: '', file: '', sheet: '' }];
   for (const x of rows)
     s.fields([
       ['F.', x.fond, 1],
@@ -440,24 +527,69 @@ function propertyBody(s: Sheet, f: BiographicForm) {
 /* ───────────── Rregullat dhe lista e punonjësit pranues ───────────── */
 
 const BIO_RULES: [string, boolean][] = [
-  ['Nuk mund të aplikojnë për të dhëna biografike të gjithë personat që, pavarësisht lidhjes së gjakut, nuk janë trashëgimtarë të vijës së parë, si p.sh.: nipi/mbesa për xhaxhain, dajën, tezen, hallën, etj.', false],
-  ['Tarifa e aplikimit normal për të dhëna biografike është 500 (pesëqind) lekë, dhe e aplikimit të përshpejtuar është 4,000 (katërmijë) lekë, e cila paguhet në momentin e dorëzimit të aplikimit.', false],
-  ['Çdo fletë fotokopje është 50 (pesëdhjetë) lekë. Fotokopjet e shërbyera nuk mund të kthehen mbrapsht, dhe do të paguhen përpara se të tërhiqen.', false],
-  ['Në rast se ka indicie të vërtetuara me shkresat përkatëse se DPA disponon dokumente të cilat janë pjesë e kërkesave specifike të formularit dhe nuk janë vendosur në dispozicion të kërkuesit, mund të kërkohet rishikimi i kërkesës pranë zyrave të DPA jo më vonë se 15 (pesëmbëdhjetë) ditë pune nga marrja e përgjigjes, e vërtetuar me mandatin e pagesës.', false],
-  ['DPA nuk mban përgjegjësi për plotësimin jo të saktë të formularit të aplikimit për të dhëna biografike. Nëse pas verifikimit, dokumentacioni bashkëlidhur kërkesës nuk është i plotë, ai do të kthehet për plotësim dhe kërkesa do të përpunohet vetëm pas dorëzimit të plotë të dokumentacionit të kërkuar.', true],
-  ['Afati për kthimin e përgjigjes normale është 15 ditë pune nga aplikimi. Afati për kthimin e përgjigjes së përshpejtuar është deri në 3 ditë pune për dokumenta joshkollore dhe brenda 24 orëve për dokumenta shkollore. Në rastin e kthimit të aplikimit për pasaktësi plotësimi ose dokumentacioni, ky afat rivendoset në momentin e plotësimit të saktë të kërkesës.', false],
-  ['Kërkimi i dokumentacionit bëhet në bazë të kërkesës specifike të kërkuesit; sa më saktësi të ketë kjo kërkesë, aq më i thelluar dhe i saktë bëhet kërkimi, gjithmonë në varësi të dokumentacionit që disponojmë.', true],
+  [
+    'Nuk mund të aplikojnë për të dhëna biografike të gjithë personat që, pavarësisht lidhjes së gjakut, nuk janë trashëgimtarë të vijës së parë, si p.sh.: nipi/mbesa për xhaxhain, dajën, tezen, hallën, etj.',
+    false,
+  ],
+  [
+    'Tarifa e aplikimit normal për të dhëna biografike është 500 (pesëqind) lekë, dhe e aplikimit të përshpejtuar është 4,000 (katërmijë) lekë, e cila paguhet në momentin e dorëzimit të aplikimit.',
+    false,
+  ],
+  [
+    'Çdo fletë fotokopje është 50 (pesëdhjetë) lekë. Fotokopjet e shërbyera nuk mund të kthehen mbrapsht, dhe do të paguhen përpara se të tërhiqen.',
+    false,
+  ],
+  [
+    'Në rast se ka indicie të vërtetuara me shkresat përkatëse se DPA disponon dokumente të cilat janë pjesë e kërkesave specifike të formularit dhe nuk janë vendosur në dispozicion të kërkuesit, mund të kërkohet rishikimi i kërkesës pranë zyrave të DPA jo më vonë se 15 (pesëmbëdhjetë) ditë pune nga marrja e përgjigjes, e vërtetuar me mandatin e pagesës.',
+    false,
+  ],
+  [
+    'DPA nuk mban përgjegjësi për plotësimin jo të saktë të formularit të aplikimit për të dhëna biografike. Nëse pas verifikimit, dokumentacioni bashkëlidhur kërkesës nuk është i plotë, ai do të kthehet për plotësim dhe kërkesa do të përpunohet vetëm pas dorëzimit të plotë të dokumentacionit të kërkuar.',
+    true,
+  ],
+  [
+    'Afati për kthimin e përgjigjes normale është 15 ditë pune nga aplikimi. Afati për kthimin e përgjigjes së përshpejtuar është deri në 3 ditë pune për dokumenta joshkollore dhe brenda 24 orëve për dokumenta shkollore. Në rastin e kthimit të aplikimit për pasaktësi plotësimi ose dokumentacioni, ky afat rivendoset në momentin e plotësimit të saktë të kërkesës.',
+    false,
+  ],
+  [
+    'Kërkimi i dokumentacionit bëhet në bazë të kërkesës specifike të kërkuesit; sa më saktësi të ketë kjo kërkesë, aq më i thelluar dhe i saktë bëhet kërkimi, gjithmonë në varësi të dokumentacionit që disponojmë.',
+    true,
+  ],
 ];
 
 const PROPERTY_RULES: [string, boolean][] = [
-  ['Në bazë të nenit 64 të Ligjit nr. 9154, datë 06.11.2003 „Për arkivat”, „Dokumentet e pronësisë u shërbehen trashëgimtarëve të pronës, përfaqësuesve të tyre ligjorë dhe institucioneve shtetërore që kanë kompetenca vendimmarrëse të njohura me ligj për trashëgiminë e pronave”.', false],
-  ['Nuk mund të aplikojnë për të dhëna pronësie të gjithë personat që, pavarësisht lidhjes së gjakut, nuk janë trashëgimtarë të vijës së parë, si p.sh.: nipi/mbesa për xhaxhain, dajën, tezen, hallën, etj.', false],
-  ['Gjithashtu nuk lejohet të aplikojnë ata persona që janë në konflikt gjyqësor me trashëgimtarët e pronarëve dhe kërkojnë të dhëna për këta të fundit. Në këtë rast, të dhënat duhet të merren me anën e gjykatës përkatëse ose institucionit tjetër sipas rastit. Nuk mund të aplikohet për të dhëna pronësie për kufitarët. Si më sipër, kërkesa duhet të bëhet nga institucioni që i kërkon, etj.', false],
-  ['Tarifa e aplikimit normal për të dhëna pronësie është 1,500 (njëmijë e pesëqind) lekë, dhe e aplikimit të përshpejtuar është 10,000 (dhjetë mijë) lekë, dhe paguhet në momentin e dorëzimit të aplikimit. Çdo fletë fotokopje është 100 (njëqind) lekë. Fotokopjet e shërbyera nuk mund të kthehen mbrapsht dhe të paguhen përpara se të tërhiqen.', false],
-  ['Në rast se ka indicie të vërtetuara me shkresat përkatëse se DPA disponon dokumente të cilat janë pjesë e kërkesave specifike të formularit dhe nuk janë vendosur në dispozicion të kërkuesit, mund të kërkohet rishikimi i kërkesës pranë zyrave të DPA jo më vonë se 15 (pesëmbëdhjetë) ditë pune nga marrja e përgjigjes, e verifikuar me mandatin e pagesës.', false],
-  ['DPA nuk mban përgjegjësi për plotësimin jo të saktë të formularit të aplikimit për të dhëna pronësie. Nëse pas verifikimit, dokumentacioni i bashkëlidhur kërkesës nuk është i plotë, ai do të kthehet për plotësim dhe kërkesa do të përpunohet vetëm pas dorëzimit të plotë të dokumentacionit të kërkuar.', true],
-  ['Afati për kthimin e përgjigjes është 23 ditë pune nga aplikimi. Afati për kthimin e përgjigjeve të përshpejtuara është deri në 5 (pesë) ditë pune. Në rastin e kthimit të aplikimit për pasaktësi plotësimi ose dokumentacioni, ky afat vendoset në momentin e plotësimit të saktë të kërkesës.', false],
-  ['Kërkimi i dokumentacionit bëhet në bazë të kërkesës specifike të kërkuesit; sa më saktësi të ketë kjo kërkesë, aq më i thelluar dhe i saktë bëhet kërkimi, gjithmonë në varësi të dokumentacionit që disponojmë.', false],
+  [
+    'Në bazë të nenit 64 të Ligjit nr. 9154, datë 06.11.2003 „Për arkivat”, „Dokumentet e pronësisë u shërbehen trashëgimtarëve të pronës, përfaqësuesve të tyre ligjorë dhe institucioneve shtetërore që kanë kompetenca vendimmarrëse të njohura me ligj për trashëgiminë e pronave”.',
+    false,
+  ],
+  [
+    'Nuk mund të aplikojnë për të dhëna pronësie të gjithë personat që, pavarësisht lidhjes së gjakut, nuk janë trashëgimtarë të vijës së parë, si p.sh.: nipi/mbesa për xhaxhain, dajën, tezen, hallën, etj.',
+    false,
+  ],
+  [
+    'Gjithashtu nuk lejohet të aplikojnë ata persona që janë në konflikt gjyqësor me trashëgimtarët e pronarëve dhe kërkojnë të dhëna për këta të fundit. Në këtë rast, të dhënat duhet të merren me anën e gjykatës përkatëse ose institucionit tjetër sipas rastit. Nuk mund të aplikohet për të dhëna pronësie për kufitarët. Si më sipër, kërkesa duhet të bëhet nga institucioni që i kërkon, etj.',
+    false,
+  ],
+  [
+    'Tarifa e aplikimit normal për të dhëna pronësie është 1,500 (njëmijë e pesëqind) lekë, dhe e aplikimit të përshpejtuar është 10,000 (dhjetë mijë) lekë, dhe paguhet në momentin e dorëzimit të aplikimit. Çdo fletë fotokopje është 100 (njëqind) lekë. Fotokopjet e shërbyera nuk mund të kthehen mbrapsht dhe të paguhen përpara se të tërhiqen.',
+    false,
+  ],
+  [
+    'Në rast se ka indicie të vërtetuara me shkresat përkatëse se DPA disponon dokumente të cilat janë pjesë e kërkesave specifike të formularit dhe nuk janë vendosur në dispozicion të kërkuesit, mund të kërkohet rishikimi i kërkesës pranë zyrave të DPA jo më vonë se 15 (pesëmbëdhjetë) ditë pune nga marrja e përgjigjes, e verifikuar me mandatin e pagesës.',
+    false,
+  ],
+  [
+    'DPA nuk mban përgjegjësi për plotësimin jo të saktë të formularit të aplikimit për të dhëna pronësie. Nëse pas verifikimit, dokumentacioni i bashkëlidhur kërkesës nuk është i plotë, ai do të kthehet për plotësim dhe kërkesa do të përpunohet vetëm pas dorëzimit të plotë të dokumentacionit të kërkuar.',
+    true,
+  ],
+  [
+    'Afati për kthimin e përgjigjes është 23 ditë pune nga aplikimi. Afati për kthimin e përgjigjeve të përshpejtuara është deri në 5 (pesë) ditë pune. Në rastin e kthimit të aplikimit për pasaktësi plotësimi ose dokumentacioni, ky afat vendoset në momentin e plotësimit të saktë të kërkesës.',
+    false,
+  ],
+  [
+    'Kërkimi i dokumentacionit bëhet në bazë të kërkesës specifike të kërkuesit; sa më saktësi të ketë kjo kërkesë, aq më i thelluar dhe i saktë bëhet kërkimi, gjithmonë në varësi të dokumentacionit që disponojmë.',
+    false,
+  ],
 ];
 
 function renderRules(s: Sheet, data: DossierData) {
@@ -465,7 +597,14 @@ function renderRules(s: Sheet, data: DossierData) {
   const f = data.form;
   s.page();
   s.y += 6;
-  s.doc.font('b').fontSize(11).fillColor(INK).text(`Rregulla për aplikimin për të dhëna ${property ? 'pronësie' : 'biografike'}`, L, s.y, { width: W, align: 'center' });
+  s.doc
+    .font('b')
+    .fontSize(11)
+    .fillColor(INK)
+    .text(`Rregulla për aplikimin për të dhëna ${property ? 'pronësie' : 'biografike'}`, L, s.y, {
+      width: W,
+      align: 'center',
+    });
   s.y += 22;
   for (const [text, bold] of property ? PROPERTY_RULES : BIO_RULES) {
     s.doc.font('r').fontSize(9.5).fillColor(INK).text('–', L, s.y);
@@ -489,30 +628,80 @@ function renderRules(s: Sheet, data: DossierData) {
   const top = s.y;
 
   const item = (x: number, y: number, n: string, text: string, on?: boolean) => {
-    s.doc.font('r').fontSize(9.5).fillColor(INK).text(`${n}  ${text}`, x, y, { width: colW - 20 });
+    s.doc
+      .font('r')
+      .fontSize(9.5)
+      .fillColor(INK)
+      .text(`${n}  ${text}`, x, y, { width: colW - 20 });
     const h = s.doc.heightOfString(`${n}  ${text}`, { width: colW - 20 });
     if (on !== undefined) s.check(x + colW - 12, y, on, '');
     return y + h + 6;
   };
   const sub = (x: number, y: number, text: string, on: boolean) => {
     s.check(x + 16, y, on, '');
-    s.doc.font(on ? 'b' : 'r').fontSize(9).fillColor(on ? INK : MUTED).text(text, x + 30, y, { width: colW - 30 });
+    s.doc
+      .font(on ? 'b' : 'r')
+      .fontSize(9)
+      .fillColor(on ? INK : MUTED)
+      .text(text, x + 30, y, { width: colW - 30 });
     return s.doc.y + 4;
   };
 
   let y = top;
   y = item(left, y, '1.', 'Dokument identifikimi i kërkuesit', data.idVerified);
   y = item(left, y, '2.', 'Mandati i pagesës', data.hasSlip);
-  y = item(left, y, '3.', `Dokument që vërteton se kërkuesi ka lidhje me ${property ? 'pronarin' : 'personin për të cilin kërkon të dhëna'}, konkretisht:`);
-  y = sub(left, y, 'Certifikatat e trungut familjar', !self && has('TRUNG_FAMILJAR'));
-  y = sub(left, y, property ? 'Akt trashëgimie, kontratë ose vendim gjykate' : 'Akt trashëgimie', !self && (has('AKT_TRASHEGIMIE') || (property && (has('KONTRATE') || has('VENDIM_GJYKATE')))));
-  if (property) y = sub(left, y, 'Akt zyrtar i një institucioni shtetëror që kërkon vërtetim origjine të pronës', has('AKT_INSTITUCIONI'));
-  if (self) y = sub(left, y, property ? 'Nuk nevojitet: kërkuesi është vetë pronari' : 'Nuk nevojitet: kërkuesi kërkon për veten', true);
+  y = item(
+    left,
+    y,
+    '3.',
+    `Dokument që vërteton se kërkuesi ka lidhje me ${property ? 'pronarin' : 'personin për të cilin kërkon të dhëna'}, konkretisht:`,
+  );
+  if (property) {
+    y = sub(
+      left,
+      y,
+      'Certifikatë (familjare, martese, trungu, vdekje)',
+      !self && (has('CERTIFIKATE') || has('TRUNG_FAMILJAR')),
+    );
+    y = sub(
+      left,
+      y,
+      'Dokument zyrtar (dëshmi trashëgimie, vendim gjykate) ose kontratë',
+      !self && (has('DOKUMENT_ZYRTAR') || has('AKT_TRASHEGIMIE') || has('KONTRATE') || has('VENDIM_GJYKATE')),
+    );
+  } else {
+    y = sub(left, y, 'Certifikatat e trungut familjar', !self && has('TRUNG_FAMILJAR'));
+    y = sub(left, y, 'Akt trashëgimie', !self && has('AKT_TRASHEGIMIE'));
+  }
+  if (property)
+    y = sub(
+      left,
+      y,
+      'Akt zyrtar i një institucioni shtetëror që kërkon vërtetim origjine të pronës',
+      has('AKT_INSTITUCIONI'),
+    );
+  if (self)
+    y = sub(
+      left,
+      y,
+      property ? 'Nuk nevojitet: kërkuesi është vetë pronari' : 'Nuk nevojitet: kërkuesi kërkon për veten',
+      true,
+    );
 
   let y2 = top;
   y2 = item(right, y2, '4.', 'A ka ndryshime gjeneralitetesh:');
-  y2 = sub(right, y2, `Emrat e kërkuesit dhe ${property ? 'pronarit' : 'personit për të cilin kërkon të dhëna'} janë njësoj në formular dhe në dokumentin e pikës 3.`, !f.hasNameChange);
-  y2 = sub(right, y2, 'Emrat e sipërpërmendur nuk janë njësoj dhe bashkëlidhur është dokumenti vërtetues.', f.hasNameChange && has('NDRYSHIM_GJENERALITETESH'));
+  y2 = sub(
+    right,
+    y2,
+    `Emrat e kërkuesit dhe ${property ? 'pronarit' : 'personit për të cilin kërkon të dhëna'} janë njësoj në formular dhe në dokumentin e pikës 3.`,
+    !f.hasNameChange,
+  );
+  y2 = sub(
+    right,
+    y2,
+    'Emrat e sipërpërmendur nuk janë njësoj dhe bashkëlidhur është dokumenti vërtetues.',
+    f.hasNameChange && has('NDRYSHIM_GJENERALITETESH'),
+  );
   y2 = item(right, y2 + 2, '5.', 'A ka prokurë përfaqësimi:');
   y2 = sub(right, y2, 'Nuk ka, kërkuesi aplikon vetë me llogarinë e tij të verifikuar', !proxy);
   y2 = sub(right, y2, 'Bashkëngjitur është prokura', proxy && has('PROKURE'));
@@ -530,11 +719,18 @@ function renderRules(s: Sheet, data: DossierData) {
 function renderIndex(s: Sheet, rows: { label: string; page: number | null; pages: number }[], data: DossierData) {
   s.page();
   s.y += 6;
-  s.doc.font('b').fontSize(11).fillColor(INK).text('Dokumentet bashkëlidhur kërkesës', L, s.y, { width: W, align: 'center' });
+  s.doc
+    .font('b')
+    .fontSize(11)
+    .fillColor(INK)
+    .text('Dokumentet bashkëlidhur kërkesës', L, s.y, { width: W, align: 'center' });
   s.y += 24;
   const cols = [L, L + 34, L + W - 60];
   s.doc.font('b').fontSize(8.5).fillColor(MUTED);
-  s.doc.text('Nr.', cols[0], s.y).text('Dokumenti', cols[1], s.y).text('Faqja', cols[2], s.y, { width: 60, align: 'right' });
+  s.doc
+    .text('Nr.', cols[0], s.y)
+    .text('Dokumenti', cols[1], s.y)
+    .text('Faqja', cols[2], s.y, { width: 60, align: 'right' });
   s.y += 14;
   s.rule(0.6);
   s.y += 6;
@@ -546,19 +742,31 @@ function renderIndex(s: Sheet, rows: { label: string; page: number | null; pages
     s.doc
       .font('r')
       .fillColor(r.page ? INK : MARK)
-      .text(r.page ? (r.pages > 1 ? `${r.page}–${r.page + r.pages - 1}` : String(r.page)) : 'nuk u bashkua', cols[2] - 20, s.y, { width: 80, align: 'right' });
+      .text(
+        r.page ? (r.pages > 1 ? `${r.page}–${r.page + r.pages - 1}` : String(r.page)) : 'nuk u bashkua',
+        cols[2] - 20,
+        s.y,
+        { width: 80, align: 'right' },
+      );
     s.y += 20;
   });
   if (!rows.length) s.paragraph('Nuk ka dokumente bashkëlidhur.');
   s.y += 10;
-  s.note(`Dosja u krijua nga ${data.generatedBy} më ${dayTime(new Date())}. Dokumentet janë kopje të skedarëve të ngarkuar në Arkiva Online.`, L);
+  s.note(
+    `Dosja u krijua nga ${data.generatedBy} më ${dayTime(new Date())}. Dokumentet janë kopje të skedarëve të ngarkuar në Arkiva Online.`,
+    L,
+  );
 }
 
 /* ───────────── Shtojcat ───────────── */
 
 /** Foto e rrotulluar sipas EXIF dhe e zvogëluar në madhësi të arsyeshme për printim */
 async function normalizeImage(data: Buffer) {
-  return sharp(data, { failOn: 'none' }).rotate().resize({ width: 2200, height: 2200, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 86 }).toBuffer();
+  return sharp(data, { failOn: 'none' })
+    .rotate()
+    .resize({ width: 2200, height: 2200, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 86 })
+    .toBuffer();
 }
 
 function caption(page: import('pdf-lib').PDFPage, font: import('pdf-lib').PDFFont, text: string) {
@@ -591,7 +799,10 @@ export async function renderDossier(data: DossierData): Promise<Buffer> {
 
   // 2. Formulari dhe rregullat
   const form = newDoc(`Kërkesa ${data.code}`);
-  const s = new Sheet(form.doc, data.service === 'PRONESORE' ? 'KËRKESË PËR TË DHËNA PRONËSIE' : 'KËRKESË PËR TË DHËNA BIOGRAFIKE');
+  const s = new Sheet(
+    form.doc,
+    data.service === 'PRONESORE' ? 'KËRKESË PËR TË DHËNA PRONËSIE' : 'KËRKESË PËR TË DHËNA BIOGRAFIKE',
+  );
   renderForm(s, data);
   renderRules(s, data);
   form.doc.end();
@@ -618,7 +829,8 @@ export async function renderDossier(data: DossierData): Promise<Buffer> {
   const font = await out.embedFont(StandardFonts.Helvetica);
   const bold = await out.embedFont(StandardFonts.HelveticaBold);
 
-  for (const src of [formPdf, indexPdf]) for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg);
+  for (const src of [formPdf, indexPdf])
+    for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg);
 
   let n = 0;
   for (const p of parts) {
@@ -633,7 +845,13 @@ export async function renderDossier(data: DossierData): Promise<Buffer> {
     } else if (p.image) {
       const img = await out.embedJpg(p.image);
       const pg = out.addPage([A4.w, A4.h]);
-      pg.drawText(title.replace(/[^\u0000-ÿ–]/g, '?'), { x: L, y: A4.h - 52, size: 11, font: bold, color: rgb(0.1, 0.11, 0.13) });
+      pg.drawText(title.replace(/[^\u0000-ÿ–]/g, '?'), {
+        x: L,
+        y: A4.h - 52,
+        size: 11,
+        font: bold,
+        color: rgb(0.1, 0.11, 0.13),
+      });
       const maxW = W;
       const maxH = A4.h - 66 - 60;
       const scale = Math.min(maxW / img.width, maxH / img.height, 1.5);
@@ -644,7 +862,12 @@ export async function renderDossier(data: DossierData): Promise<Buffer> {
       const pg = out.addPage([A4.w, A4.h]);
       const t = (v: string) => v.replace(/[^\u0000-\u00ff–]/g, '?');
       pg.drawText(t(title), { x: L, y: A4.h - 52, size: 11, font: bold });
-      pg.drawText(t('Ky dokument nuk mund të bashkohej në dosje (i dëmtuar ose i mbrojtur).'), { x: L, y: A4.h - 80, size: 9.5, font });
+      pg.drawText(t('Ky dokument nuk mund të bashkohej në dosje (i dëmtuar ose i mbrojtur).'), {
+        x: L,
+        y: A4.h - 80,
+        size: 9.5,
+        font,
+      });
       pg.drawText('Hapeni veçmas nga paneli i punonjësit.', { x: L, y: A4.h - 94, size: 9.5, font });
     }
   }
