@@ -268,8 +268,8 @@ export function HelpPage() {
             Si të bëni një kërkesë, hap pas hapi
           </h2>
           <p className="panel__desc">
-            Regjistrimi me kartën e identitetit, kërkesa për të dhëna biografike dhe pronësore, pagesat dhe
-            marrja e përgjigjes.
+            Regjistrimi me kartën e identitetit, kërkesa për të dhëna biografike dhe pronësore, pagesat dhe marrja e
+            përgjigjes.
           </p>
         </div>
       </section>
