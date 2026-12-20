@@ -347,7 +347,7 @@ export function requiredDocs(
       key: 'karta',
       types: ['KARTE_IDENTITETI'],
       label: 'Karta e identitetit e kërkuesit',
-      why: 'Të dyja anët e kartës, foto ose skanim i qartë. Kërkohet për çdo kërkesë.',
+      why: 'Ana e përparme e kartës (me foton tuaj), foto ose skanim i qartë. Kërkohet për çdo kërkesë.',
     },
   ];
   if (f.relation === 'TRASHEGIMTAR_TJETER')

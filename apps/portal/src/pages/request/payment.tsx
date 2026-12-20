@@ -284,7 +284,7 @@ export function PagesPaymentSteps({ detail: d }: { detail: BiographicRequestDeta
           <Banknote size={18} aria-hidden />
           <div>
             <p className="next-steps__title">Punonjësi konfirmon pagesën</p>
-            <p className="next-steps__desc">Pas konfirmimit dhe miratimit, shkresa dhe materialet shfaqen në këtë faqe dhe njoftoheni me email.</p>
+            <p className="next-steps__desc">Pas konfirmimit, përgjigjja ju dërgohet në këtë faqe dhe njoftoheni me email.</p>
           </div>
         </li>
       </ol>

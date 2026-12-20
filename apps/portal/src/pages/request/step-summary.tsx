@@ -1,7 +1,7 @@
 import { AlertCircle, Clock } from 'lucide-react';
 import {
   FEES,
-  REVIEW_WINDOW_WORK_DAYS,
+  APPEAL_DAYS,
   objectRows,
   relationLabel,
   deadlineText,
@@ -138,7 +138,7 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
             </li>
           </>
         )}
-        <li>Përgjigjja vjen me vulë elektronike në llogarinë tuaj. Brenda {REVIEW_WINDOW_WORK_DAYS} ditëve pune mund të kërkoni rishikim.</li>
+        <li>Përgjigjja vjen në llogarinë tuaj. Brenda {APPEAL_DAYS} ditëve kalendarike mund të bëni ankim për rishikim.</li>
       </ul>
       <label className="check" data-invalid={!!err('acceptedRules') || undefined} style={{ marginTop: 18 }}>
         <input type="checkbox" {...form.register('acceptedRules')} />

@@ -14,7 +14,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { FEES, REQUEST_DOCS_MAX, REVIEW_WINDOW_WORK_DAYS, formatLek } from '@arkiva/shared';
+import { APPEAL_DAYS, FEES, REQUEST_DOCS_MAX, formatLek } from '@arkiva/shared';
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config';
 
 /** Manuali i qytetarit, në portal/public */
@@ -127,7 +127,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         q: 'Si e ndjek kërkesën time?',
         a: [
           'Në llogari, te „Kërkesat e mia”, shihni statusin e çdo kërkese. Për çdo hap merrni njoftim me email dhe te zilja në krye të faqes.',
-          'Statuset kryesore: Pret pagesën → Në verifikim → Pranuar → Në shqyrtim → Pret pagesën për përgjigjen → E përfunduar.',
+          'Statuset kryesore: Pret pagesën → Në verifikim → Në trajtim → Pret pagesën për përgjigjen → E përfunduar. Nëse bëni ankim, kërkesa kalon në “Ankim në shqyrtim”.',
         ],
       },
       {
@@ -145,7 +145,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         q: 'Si e paguaj tarifën e kërkesës?',
         a: [
           'Pas dërgimit, kërkesa merr një kod (p.sh. B-2026-000123). Shkarkoni faturën në PDF, paguani në çdo bankë dhe shkruani kodin e kërkesës në përshkrimin e pagesës.',
-          'Pastaj ngarkoni në llogari një foto ose skanim të qartë të mandatit. Punonjësi i Informacionit e verifikon pagesën; kur konfirmohet, kërkesa pranohet dhe i kalon sektorit përkatës për shqyrtim.',
+          'Pastaj ngarkoni në llogari një foto ose skanim të qartë të mandatit. Punonjësi i Informacionit e verifikon pagesën; kur konfirmohet, kërkesa pranohet dhe statusi bëhet “Në trajtim”.',
         ],
       },
       {
@@ -175,13 +175,13 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Ku e marr përgjigjen?',
         a: [
-          'Përgjigjja shfaqet në llogari, te faqja e kërkesës, pasi miratohet nga përgjegjësi i Sektorit. Aty shkarkoni shkresën me vulë elektronike dhe materialet e arkivit. Ju njoftojmë edhe me email.',
+          'Përgjigjja shfaqet në llogari, te faqja e kërkesës, si një dokument PDF i skanuar. Aty e shkarkoni sa herë të doni. Ju njoftojmë edhe me email.',
         ],
       },
       {
         q: 'Nuk jam dakord me përgjigjen.',
         a: [
-          `Brenda ${REVIEW_WINDOW_WORK_DAYS} ditëve pune nga marrja e përgjigjes mund të kërkoni rishikim. Na shkruani në email dhe përmendni kodin e kërkesës.`,
+          `Brenda ${APPEAL_DAYS} ditëve kalendarike nga marrja e përgjigjes mund të bëni ankim, te faqja e kërkesës, me butonin “Bëj ankim”. Ankimi bëhet një herë për çdo përgjigje dhe përgjigjja e rishikuar vjen pa pagesë shtesë.`,
         ],
       },
       {
@@ -268,7 +268,7 @@ export function HelpPage() {
             Si të bëni një kërkesë, hap pas hapi
           </h2>
           <p className="panel__desc">
-            Regjistrimi me kartë identiteti dhe selfie, kërkesa për të dhëna biografike dhe pronësore, pagesat dhe
+            Regjistrimi me kartën e identitetit, kërkesa për të dhëna biografike dhe pronësore, pagesat dhe
             marrja e përgjigjes.
           </p>
         </div>
