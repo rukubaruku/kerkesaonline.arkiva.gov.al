@@ -2,42 +2,43 @@ import { ChevronDown, FileDown, PlayCircle } from 'lucide-react';
 import { staffRoleDescriptions, staffRoleLabels, type StaffRole } from '@arkiva/shared';
 import { useStaffMe } from '../../lib/staff-api';
 
-/** Materialet e panelit, në portal/public/udhezime-stafi */
+/** Materialet e panelit, në portal/public/udhezime-stafi: një manual dhe një video për çdo rol */
 const BASE = '/udhezime-stafi';
-export const STAFF_MANUAL_URL = `${BASE}/manuali-i-panelit.pdf`;
 
-const VIDEOS: { role: StaffRole; file: string; title: string; topics: string[] }[] = [
+const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[] }[] = [
   {
     role: 'INFORMACION',
     file: 'informacioni',
-    title: 'Verifikimi i profilit dhe i pagesës',
+    title: 'Verifikimi, pagesat, dërgimi i përgjigjes dhe ankimet',
     topics: [
-      'Hyrja në panel me kodin në email',
-      'Krahasimi i kartës së identitetit me selfien',
+      'Verifikimi i profilit të qytetarit',
       'Kontrolli i mandatit dhe pranimi i kërkesës',
-      'Printimi i kërkesës (PDF)',
-    ],
-  },
-  {
-    role: 'SEKTORI',
-    file: 'sektori',
-    title: 'Shqyrtimi i kërkesës dhe përgjigjja',
-    topics: [
-      'Radhët e kërkesave dhe afatet',
-      'Marrja në shqyrtim dhe materialet shtesë',
-      'Fletët dhe fatura për përgjigjen',
-      'Ngarkimi i përgjigjes dhe dërgimi për miratim',
+      'Fletët e përgjigjes, fatura dhe pagesa',
+      'Ngarkimi i përgjigjes dhe dërgimi te qytetari',
+      'Shqyrtimi i ankimeve',
     ],
   },
   {
     role: 'PERGJEGJES',
     file: 'pergjegjesi',
-    title: 'Caktimi i punonjësve dhe miratimi',
+    title: 'Trajtimi i kërkesave të pranuara',
     topics: [
-      'Pamja e të gjitha kërkesave',
-      'Caktimi i punonjësit për çdo kërkesë',
-      'Kontrolli i përgjigjes, kthimi me arsye',
-      'Miratimi dhe njoftimi i qytetarit',
+      'Kërkesat në trajtim dhe printimi',
+      'Kërkesa për dokumente shtesë',
+      'Refuzimi i kërkesës me arsye',
+      'Njoftimi „Përgjigjja është gati”',
+      'Rishqyrtimi i ankimeve',
+    ],
+  },
+  {
+    role: 'SEKTORI',
+    file: 'sektori',
+    title: 'Ndjekja e kërkesave',
+    topics: [
+      'Menutë e kërkesave dhe kërkimi',
+      'Formulari, dokumentet dhe printimi',
+      'Shënimet e brendshme',
+      'Historiku i veprimeve',
     ],
   },
   {
@@ -53,66 +54,109 @@ const VIDEOS: { role: StaffRole; file: string; title: string; topics: string[] }
   },
 ];
 
-const FLOW: { who: string; text: string }[] = [
-  { who: 'Qytetari', text: 'Hap llogarinë me kartë identiteti dhe selfie.' },
-  { who: 'Informacioni', text: 'Verifikon profilin. Pas pagesës, verifikon mandatin dhe pranon kërkesën.' },
-  { who: 'Përgjegjësi i Sektorit', text: 'Cakton punonjësin, ose punonjësi e merr vetë nga „Të reja”.' },
-  { who: 'Sektori', text: 'Shqyrton, lëshon faturën për përgjigjen dhe ngarkon shkresën me materialet.' },
-  { who: 'Përgjegjësi i Sektorit', text: 'Miraton përgjigjen ose ia kthen punonjësit me arsye.' },
-  { who: 'Qytetari', text: 'Merr email dhe e shkarkon përgjigjen nga llogaria.' },
-];
+const ALL: StaffRole[] = ['INFORMACION', 'PERGJEGJES', 'SEKTORI', 'ADMIN'];
 
-const FAQ: { q: string; a: string }[] = [
+/** Pyetjet e shpeshta; secili sheh vetëm ato të roleve të veta */
+const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   {
     q: 'Nuk më vjen kodi i hyrjes në email.',
     a: 'Kontrolloni dosjen Spam dhe prisni një minutë para se të kërkoni kod të ri. Kodi vlen pak minuta dhe vetëm kodi i fundit është i vlefshëm.',
+    roles: ALL,
   },
   {
     q: 'Harrova fjalëkalimin.',
     a: 'Superadmini krijon një fjalëkalim të përkohshëm te Punonjësit. Në hyrjen e parë sistemi ju kërkon të vendosni fjalëkalimin tuaj.',
+    roles: ['INFORMACION', 'PERGJEGJES', 'SEKTORI'],
   },
   {
     q: 'Si e ndryshoj fjalëkalimin?',
     a: 'Klikoni emrin tuaj lart djathtas dhe plotësoni formularin e fjalëkalimit.',
+    roles: ALL,
   },
   {
     q: 'Ku i shoh njoftimet?',
-    a: 'Te zilja lart. Numri tregon njoftimet e palexuara: mandate të reja, caktime, përgjigje për miratim ose të kthyera. Klikimi mbi njoftim hap kërkesën.',
+    a: 'Te zilja lart. Numri tregon njoftimet e palexuara për kërkesat që presin punën tuaj. Klikimi mbi njoftim hap kërkesën.',
+    roles: ['INFORMACION', 'PERGJEGJES', 'ADMIN'],
   },
   {
     q: 'Kur fillon afati i kërkesës?',
-    a: 'Kur Informacioni konfirmon pagesën. Kërkesat afër afatit ose me afat të kaluar dalin me ngjyrë në radhë.',
-  },
-  {
-    q: 'Mora një kërkesë gabimisht. Çfarë bëj?',
-    a: 'Brenda kërkesës shtypni „Ktheje në radhën e sektorit”. Kërkesa del sërish te „Të reja” për një koleg.',
+    a: 'Kur konfirmohet pagesa e tarifës. Kërkesat afër afatit ose me afat të kaluar dalin me ngjyrë në listë.',
+    roles: ALL,
   },
   {
     q: 'Qytetari ngarkoi mandat të gabuar.',
-    a: 'Shtypni „Pagesa nuk është në rregull”, shkruani arsyen dhe refuzoni mandatin. Qytetari merr email dhe ngarkon një mandat tjetër.',
+    a: 'Shtypni „Pagesa nuk është në rregull”, shkruani arsyen dhe refuzoni mandatin. Qytetari merr email dhe ngarkon një mandat tjetër. E njëjta vlen për mandatin e fletëve.',
+    roles: ['INFORMACION'],
   },
   {
-    q: 'A e sheh qytetari arsyen kur përgjegjësi kthen përgjigjen?',
-    a: 'Jo. Arsyeja është vetëm për punonjësin. Qytetari sheh vetëm përgjigjen e miratuar.',
+    q: 'Përgjigjja nuk ka fletë për pagesë.',
+    a: 'Te „Fletët dhe fatura” zgjidhni „Përgjigjja nuk ka fletë për pagesë”. Kërkesa kalon direkt te „Për dërgim” dhe qytetari nuk paguan.',
+    roles: ['INFORMACION'],
+  },
+  {
+    q: 'Çfarë skedari ngarkoj si përgjigje?',
+    a: 'Përgjigjen e skanuar dhe të vulosur elektronikisht, vetëm në PDF. Mund të ngarkoni më shumë se një skedar; dërgimi aktivizohet pasi të ngarkohet të paktën një.',
+    roles: ['INFORMACION'],
+  },
+  {
+    q: 'Deri kur mund të ankohet qytetari?',
+    a: 'Brenda 14 ditëve kalendarike nga dërgimi i përgjigjes, një herë për çdo përgjigje. Përgjigjja e rishikuar dërgohet pa pagesë të re.',
+    roles: ['INFORMACION', 'PERGJEGJES'],
+  },
+  {
+    q: 'Kur ia kaloj ankimin përgjegjësit?',
+    a: 'Kur ankimi kërkon kërkim të ri në arkiv. Nëse e ndreqni vetë përgjigjen, zgjidhni „Rishiko përgjigjen”; nëse ankimi nuk qëndron, „Refuzo ankimin” me arsye.',
+    roles: ['INFORMACION'],
+  },
+  {
+    q: 'Kërkova dokumente shtesë. Kur kthehet kërkesa?',
+    a: 'Kur qytetari i ngarkon dhe e ridërgon kërkesën. Ju vjen njoftim dhe kërkesa del sërish te „Në trajtim”. Qytetari nuk paguan sërish.',
+    roles: ['PERGJEGJES'],
+  },
+  {
+    q: 'Si e njoh një ankim?',
+    a: 'Te „Në trajtim” ankimi ka shenjën e peshores. Brenda kërkesës shihni arsyen e qytetarit dhe përgjigjen e dërguar më parë. Kur e rishikuara është gati, shtypni „Përgjigjja është gati”.',
+    roles: ['PERGJEGJES'],
+  },
+  {
+    q: 'Pse nuk shoh butona veprimi?',
+    a: 'Roli i Sektorit është për ndjekjen e kërkesave: i shihni, i printoni dhe shkruani shënime të brendshme. Veprimet i kryejnë Informacioni dhe përgjegjësi i Sektorit.',
+    roles: ['SEKTORI'],
+  },
+  {
+    q: 'Pse nuk shoh kartën e identitetit të qytetarit?',
+    a: 'Karta e identitetit u shfaqet vetëm Informacionit, që verifikon profilin.',
+    roles: ['PERGJEGJES', 'SEKTORI'],
+  },
+  {
+    q: 'A i sheh qytetari shënimet e brendshme?',
+    a: 'Jo. Shënimet në kërkesë janë vetëm për punonjësit.',
+    roles: ALL,
   },
   {
     q: 'A regjistrohen veprimet e mia?',
     a: 'Po. Çdo hyrje dhe çdo veprim mbi kërkesat dhe punonjësit regjistrohet te Auditimi, me emrin dhe orën.',
+    roles: ALL,
   },
 ];
+
+const manualUrl = (file: string) => `${BASE}/manuali-${file}.pdf`;
 
 export function StaffHelpPage() {
   const { data: me } = useStaffMe();
   const roles = me?.roles ?? [];
   const admin = roles.includes('ADMIN');
-  const videos = VIDEOS.filter((v) => admin || roles.includes(v.role));
+  // Superadmini ndihmon të gjithë kolegët, prandaj sheh materialet e çdo roli, të vetat të parat
+  const mine = MATERIALS.filter((m) => roles.includes(m.role));
+  const materials = admin ? [...mine, ...MATERIALS.filter((m) => !roles.includes(m.role))] : mine;
+  const faq = FAQ.filter((f) => f.roles.some((r) => roles.includes(r)));
 
   return (
     <div className="staff-page help staff-help">
       <div className="staff-page__head">
         <div>
           <h1 className="page__title">Ndihmë për panelin</h1>
-          <p className="page__lead">Manuali i panelit dhe videot udhëzuese sipas rolit tuaj.</p>
+          <p className="page__lead">Manuali dhe videoja udhëzuese për rolin tuaj.</p>
         </div>
       </div>
 
@@ -123,16 +167,19 @@ export function StaffHelpPage() {
           </div>
           <div>
             <h2 className="panel__title" id="staff-manual-title">
-              Manuali i panelit
+              {mine.length > 1 ? 'Manualet tuaja' : 'Manuali juaj'}
             </h2>
             <p className="panel__desc">
-              Udhëzues hap pas hapi me pamje nga ekrani për çdo rol: hyrja, radhët e kërkesave, verifikimi, shqyrtimi,
-              miratimi dhe menaxhimi i punonjësve.
+              Udhëzues hap pas hapi me pamje nga ekrani: hyrja në panel, menutë dhe çdo veprim që bëni në rolin tuaj.
             </p>
-            <a className="btn btn--primary" href={STAFF_MANUAL_URL} target="_blank" rel="noopener">
-              <FileDown size={16} aria-hidden />
-              Hap manualin (PDF)
-            </a>
+            <div className="staff-help__manuals">
+              {mine.map((m) => (
+                <a key={m.role} className="btn btn--primary" href={manualUrl(m.file)} target="_blank" rel="noopener">
+                  <FileDown size={16} aria-hidden />
+                  {mine.length > 1 ? `Manuali: ${staffRoleLabels[m.role]}` : 'Hap manualin (PDF)'}
+                </a>
+              ))}
+            </div>
           </div>
         </section>
         <section className="panel help__contact" aria-labelledby="staff-roles-title">
@@ -148,48 +195,46 @@ export function StaffHelpPage() {
         </section>
       </div>
 
-      <h2 className="help__h2">Videot udhëzuese</h2>
-      {admin && <p className="staff-help__note">Si Superadmin shihni videot e të gjitha roleve.</p>}
+      <h2 className="help__h2">{materials.length > 1 ? 'Videot udhëzuese' : 'Videoja udhëzuese'}</h2>
+      {admin && (
+        <p className="staff-help__note">
+          Si Superadmin shihni edhe materialet e roleve të tjera, që të ndihmoni kolegët.
+        </p>
+      )}
       <div className="staff-help__videos">
-        {videos.map((v) => (
-          <article key={v.role} className="panel staff-help__video">
+        {materials.map((m) => (
+          <article key={m.role} className="panel staff-help__video">
             <video
               controls
               preload="none"
-              poster={`${BASE}/video-${v.file}.jpg`}
-              src={`${BASE}/video-${v.file}.mp4`}
-              aria-label={`Video: ${staffRoleLabels[v.role]}`}
+              poster={`${BASE}/video-${m.file}.jpg`}
+              src={`${BASE}/video-${m.file}.mp4`}
+              aria-label={`Video: ${staffRoleLabels[m.role]}`}
             />
             <div className="staff-help__video-body">
               <span className="staff-help__kicker">
                 <PlayCircle size={15} aria-hidden />
-                {staffRoleLabels[v.role]}
+                {staffRoleLabels[m.role]}
               </span>
-              <h3>{v.title}</h3>
+              <h3>{m.title}</h3>
               <ul>
-                {v.topics.map((t) => (
+                {m.topics.map((t) => (
                   <li key={t}>{t}</li>
                 ))}
               </ul>
+              {admin && !roles.includes(m.role) && (
+                <a className="staff-help__pdf" href={manualUrl(m.file)} target="_blank" rel="noopener">
+                  <FileDown size={14} aria-hidden /> Manuali (PDF)
+                </a>
+              )}
             </div>
           </article>
         ))}
       </div>
 
-      <h2 className="help__h2">Rrjedha e kërkesës</h2>
-      <ol className="help__steps staff-help__flow">
-        {FLOW.map((s, i) => (
-          <li key={i}>
-            <span className="help__step-n">{i + 1}</span>
-            <strong>{s.who}</strong>
-            <span>{s.text}</span>
-          </li>
-        ))}
-      </ol>
-
       <h2 className="help__h2">Pyetje të shpeshta</h2>
       <div className="help__list">
-        {FAQ.map((f) => (
+        {faq.map((f) => (
           <details key={f.q} className="help__item">
             <summary>
               <span>{f.q}</span>

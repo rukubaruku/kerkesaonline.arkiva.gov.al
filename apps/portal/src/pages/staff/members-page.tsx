@@ -45,8 +45,8 @@ function TempPassword({ saved, onClose }: { saved: StaffMemberSaved; onClose: ()
       </div>
       <p>
         Jepjani punonjësit personalisht, bashkë me email-in <strong>{m.email}</strong> dhe adresën e panelit{' '}
-        <span className="mono">{location.origin}/staf</span>. Në hyrjen e parë do ta zëvendësojë me një fjalëkalim të vetin.
-        Ky fjalëkalim nuk shfaqet më pasi ta mbyllni.
+        <span className="mono">{location.origin}/staf</span>. Në hyrjen e parë do ta zëvendësojë me një fjalëkalim të
+        vetin. Ky fjalëkalim nuk shfaqet më pasi ta mbyllni.
       </p>
     </div>
   );
@@ -111,14 +111,39 @@ function MemberDialog({
           {error && <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />}
           <div className="grid grid--2">
             <Field label="Emri" error={errors.firstName?.message}>
-              {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} autoComplete="off" {...register('firstName')} />}
+              {(p) => (
+                <Input
+                  id={p.id}
+                  aria-describedby={p.describedBy}
+                  invalid={p.invalid}
+                  autoComplete="off"
+                  {...register('firstName')}
+                />
+              )}
             </Field>
             <Field label="Mbiemri" error={errors.lastName?.message}>
-              {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} autoComplete="off" {...register('lastName')} />}
+              {(p) => (
+                <Input
+                  id={p.id}
+                  aria-describedby={p.describedBy}
+                  invalid={p.invalid}
+                  autoComplete="off"
+                  {...register('lastName')}
+                />
+              )}
             </Field>
           </div>
           <Field label="Email-i i punës" error={errors.email?.message} hint="Me këtë email hyn në panel.">
-            {(p) => <Input id={p.id} type="email" aria-describedby={p.describedBy} invalid={p.invalid} autoComplete="off" {...register('email')} />}
+            {(p) => (
+              <Input
+                id={p.id}
+                type="email"
+                aria-describedby={p.describedBy}
+                invalid={p.invalid}
+                autoComplete="off"
+                {...register('email')}
+              />
+            )}
           </Field>
           <fieldset className="role-picker" aria-invalid={!!errors.roles || undefined}>
             <legend>Rolet</legend>
@@ -132,7 +157,9 @@ function MemberDialog({
                     checked={checked}
                     disabled={locked}
                     onChange={() =>
-                      setValue('roles', checked ? roles.filter((x) => x !== r) : [...roles, r], { shouldValidate: !!errors.roles })
+                      setValue('roles', checked ? roles.filter((x) => x !== r) : [...roles, r], {
+                        shouldValidate: !!errors.roles,
+                      })
                     }
                   />
                   <span>
@@ -229,7 +256,11 @@ type Pending = { kind: 'toggle' | 'reset'; member: StaffMember };
 
 export function MembersPage() {
   const { data: me } = useStaffMe();
-  const q = useQuery({ queryKey: ['staff-members'], queryFn: staffApi.members, enabled: !!me?.roles.includes('ADMIN') });
+  const q = useQuery({
+    queryKey: ['staff-members'],
+    queryFn: staffApi.members,
+    enabled: !!me?.roles.includes('ADMIN'),
+  });
   const [editing, setEditing] = useState<StaffMember | 'new' | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [saved, setSaved] = useState<StaffMemberSaved | null>(null);
@@ -281,7 +312,6 @@ export function MembersPage() {
                 <th>Punonjësi</th>
                 <th>Rolet</th>
                 <th className="hide-md">Hyrja e fundit</th>
-                <th className="hide-md">Në shqyrtim</th>
                 <th>
                   <span className="sr-only">Veprimet</span>
                 </th>
@@ -309,10 +339,15 @@ export function MembersPage() {
                     </div>
                   </td>
                   <td className="hide-md muted">{m.lastLoginAt ? formatDateTime(m.lastLoginAt) : 'Asnjëherë'}</td>
-                  <td className="hide-md">{m.openRequests || <span className="muted">—</span>}</td>
                   <td>
                     <div className="members__actions">
-                      <button type="button" className="icon-btn" title="Ndrysho" aria-label={`Ndrysho ${m.firstName} ${m.lastName}`} onClick={() => setEditing(m)}>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Ndrysho"
+                        aria-label={`Ndrysho ${m.firstName} ${m.lastName}`}
+                        onClick={() => setEditing(m)}
+                      >
                         <Pencil size={16} />
                       </button>
                       {m.id !== me?.id && m.active && (
@@ -327,7 +362,12 @@ export function MembersPage() {
                         </button>
                       )}
                       {m.id !== me?.id && (
-                        <Button size="sm" variant="ghost" className={m.active ? 'btn--danger-text' : undefined} onClick={() => setPending({ kind: 'toggle', member: m })}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className={m.active ? 'btn--danger-text' : undefined}
+                          onClick={() => setPending({ kind: 'toggle', member: m })}
+                        >
                           {m.active ? 'Çaktivizo' : 'Aktivizo'}
                         </Button>
                       )}
@@ -367,8 +407,8 @@ export function MembersPage() {
           onConfirm={async () => done(await staffApi.resetMemberPassword(pending.member.id))}
         >
           <p style={{ margin: 0 }}>
-            {pending.member.firstName} {pending.member.lastName} del menjëherë nga paneli. Fjalëkalimi i vjetër nuk vlen më; me
-            të riun duhet të vendosë një fjalëkalim të vetin.
+            {pending.member.firstName} {pending.member.lastName} del menjëherë nga paneli. Fjalëkalimi i vjetër nuk vlen
+            më; me të riun duhet të vendosë një fjalëkalim të vetin.
           </p>
         </ConfirmDialog>
       )}
@@ -380,26 +420,29 @@ export function MembersPage() {
           onClose={() => setPending(null)}
           onConfirm={async () => {
             const m = pending.member;
-            done(await staffApi.setMemberActive(m.id, !m.active), m.active ? `${m.firstName} ${m.lastName} u çaktivizua.` : `${m.firstName} ${m.lastName} u aktivizua.`);
+            done(
+              await staffApi.setMemberActive(m.id, !m.active),
+              m.active ? `${m.firstName} ${m.lastName} u çaktivizua.` : `${m.firstName} ${m.lastName} u aktivizua.`,
+            );
           }}
         >
           {pending.member.active ? (
             <>
               <p style={{ margin: 0 }}>
-                {pending.member.firstName} {pending.member.lastName} del menjëherë nga paneli dhe nuk hyn dot më. Historiku i
-                veprimeve ruhet.
+                {pending.member.firstName} {pending.member.lastName} del menjëherë nga paneli dhe nuk hyn dot më.
+                Historiku i veprimeve ruhet.
               </p>
               {pending.member.openRequests > 0 && (
                 <p style={{ margin: 0 }}>
-                  <strong>{pending.member.openRequests} kërkesa</strong> që ka në shqyrtim kthehen në radhën e sektorit, që t’i
-                  marrë një punonjës tjetër.
+                  <strong>{pending.member.openRequests} kërkesa</strong> që ka në shqyrtim kthehen në radhën e sektorit,
+                  që t’i marrë një punonjës tjetër.
                 </p>
               )}
             </>
           ) : (
             <p style={{ margin: 0 }}>
-              {pending.member.firstName} {pending.member.lastName} mund të hyjë përsëri me fjalëkalimin e vet. Nëse e ka harruar,
-              krijoni një fjalëkalim të ri pas aktivizimit.
+              {pending.member.firstName} {pending.member.lastName} mund të hyjë përsëri me fjalëkalimin e vet. Nëse e ka
+              harruar, krijoni një fjalëkalim të ri pas aktivizimit.
             </p>
           )}
         </ConfirmDialog>
@@ -407,4 +450,3 @@ export function MembersPage() {
     </div>
   );
 }
-

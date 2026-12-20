@@ -428,18 +428,29 @@
   grid-template-columns: minmax(0, 760px);
 }
 
-.staff-help__flow {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.staff-help__manuals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.help__manual .staff-help__manuals .btn {
+  margin-top: 0;
+}
+
+.staff-help__pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand);
 }
 
 @media (max-width: 960px) {
   .staff-help__videos {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 560px) {
-  .staff-help__flow {
     grid-template-columns: 1fr;
   }
 }
