@@ -206,7 +206,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                 <Alert
                   tone="info"
                   icon={<CheckCircle2 size={18} />}
-                  title={d.pagesInvoice ? 'Pagesa për përgjigjen u konfirmua' : 'Përgjigjja po dërgohet'}
+                  title={d.pagesInvoice ? 'Pagesa për kopjet u konfirmua' : 'Përgjigjja po dërgohet'}
                 >
                   <p>Përgjigjja do t’ju dërgohet së shpejti këtu. Do t’ju njoftojmë me email.</p>
                 </Alert>
@@ -322,7 +322,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
             </div>
             {d.pagesInvoice && (
               <>
-                <h3 className="section-label">Pagesa për përgjigjen</h3>
+                <h3 className="section-label">Pagesa për kopjet</h3>
                 <dl className="facts">
                   <dt>Fletë</dt>
                   <dd>{d.pagesInvoice.pages}</dd>

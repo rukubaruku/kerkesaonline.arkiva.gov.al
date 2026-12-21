@@ -17,7 +17,7 @@ const EMPTY: Record<QueueTab, string> = {
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
   'te-specialistet': 'Nuk ka kërkesa te specialistët.',
   'per-zgjidhje': 'Nuk ka kërkesa për zgjidhje.',
-  'pagese-pergjigje': 'Nuk ka kërkesa në pritje të pagesës për përgjigjen.',
+  'pagese-pergjigje': 'Nuk ka kërkesa në pritje të pagesës për kopjet.',
   'per-nenshkrim': 'Nuk ka përgjigje për nënshkrim.',
   ankime: 'Nuk ka ankime.',
   perfunduar: 'Nuk ka kërkesa të përfunduara.',

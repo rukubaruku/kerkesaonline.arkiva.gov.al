@@ -122,7 +122,7 @@ const messageCopy: Record<
     min: 10,
   },
   'reject-pages-slip': {
-    title: 'Pagesa për përgjigjen nuk është në rregull',
+    title: 'Pagesa për kopjet nuk është në rregull',
     label: 'Mesazhi për qytetarin',
     hint: 'Qytetari njoftohet me email dhe ngarkon një mandat tjetër.',
     button: 'Refuzo mandatin',
@@ -896,7 +896,7 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
             <MessageForm mode="reject-pages-slip" detail={detail} onDone={done} onCancel={() => setMode(null)} />
           ) : mode === 'confirm' ? (
             <div className="action-form">
-              <h3 className="action-form__title">Konfirmo pagesën për përgjigjen</h3>
+              <h3 className="action-form__title">Konfirmo pagesën për kopjet</h3>
               <p className="muted" style={{ fontSize: 13.5 }}>
                 Mandati përputhet me faturën ({formatLek(inv.amountLek)})? Pas konfirmimit, Nënshkruesi nënshkruan
                 përgjigjen dhe ia dërgon qytetarit.

@@ -34,7 +34,7 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
   NE_SHQYRTIM: 'Në shqyrtim',
   NE_MIRATIM: 'Në miratim',
   PERGJIGJE_GATI: 'Përgjigjja gati',
-  PRET_FOTOKOPJET: 'Pret pagesën për përgjigjen',
+  PRET_FOTOKOPJET: 'Paguani për kopjet',
   PER_DERGIM: 'Për dërgim',
   PERFUNDUAR: 'E përfunduar',
   RISHIKIM: 'Ankim në shqyrtim',
@@ -45,7 +45,7 @@ export const staffStatusLabels: Record<RequestStatus, string> = {
   ...requestStatusLabels,
   PRANUAR: 'Për t’u dërguar te specialistët',
   NE_SHQYRTIM: 'Te specialistët',
-  PRET_FOTOKOPJET: 'Pret pagesën për përgjigjen',
+  PRET_FOTOKOPJET: 'Pret pagesën për kopjet',
   PER_DERGIM: 'Për nënshkrim',
 };
 

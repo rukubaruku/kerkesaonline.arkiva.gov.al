@@ -36,7 +36,7 @@ const STEPS = [
   {
     icon: Inbox,
     title: 'Merrni përgjigjen',
-    text: 'Pas shqyrtimit dhe pagesës për përgjigjen, e shkarkoni nga llogaria.',
+    text: 'Pas shqyrtimit dhe pagesës për kopjet, e shkarkoni nga llogaria.',
   },
 ];
 
@@ -114,7 +114,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         q: 'Si e ndjek kërkesën time?',
         a: [
           'Në llogari, te „Kërkesat e mia”, shihni statusin e çdo kërkese. Për çdo hap merrni njoftim me email dhe te zilja në krye të faqes.',
-          'Statuset kryesore: Pret pagesën → Në verifikim → Në trajtim → Pret pagesën për përgjigjen → E përfunduar. Nëse bëni ankim, kërkesa kalon në “Ankim në shqyrtim”.',
+          'Statuset kryesore: Pret pagesën → Në verifikim → Në trajtim → Paguani për kopjet → E përfunduar. Nëse bëni ankim, kërkesa kalon në “Ankim në shqyrtim”.',
         ],
       },
       {
@@ -142,7 +142,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         ],
       },
       {
-        q: 'Çfarë është pagesa për përgjigjen?',
+        q: 'Çfarë është pagesa për kopjet?',
         a: [
           `Kur përgjigjja është gati, specialistët e arkivit numërojnë fletët e saj. Kur përgjigjja vjen nga më shumë se një institucion, merrni një faturë të përbashkët. Çdo fletë kushton ${formatLek(FEES.BIOGRAFIKE.copy)} për të dhëna biografike dhe ${formatLek(FEES.PRONESORE.copy)} për të dhëna pronësore.`,
           'Fatura ju vjen me email dhe shfaqet në llogari. Paguani në bankë me kodin e faturës dhe ngarkoni mandatin. Nëse përgjigjja nuk ka fletë për t’u paguar, nuk paguani asgjë.',
@@ -304,7 +304,7 @@ export function HelpPage() {
               </td>
             </tr>
             <tr>
-              <th scope="row">Pagesa për përgjigjen</th>
+              <th scope="row">Pagesa për kopjet</th>
               <td>{formatLek(FEES.BIOGRAFIKE.copy)} për fletë</td>
               <td>{formatLek(FEES.PRONESORE.copy)} për fletë</td>
             </tr>

@@ -26,7 +26,7 @@ export function renderPagesInvoice(
   const description =
     lang === 'en'
       ? `Payment for the response (${property ? 'property records' : 'biographical records'}): ${pages} ${pages === 1 ? 'page' : 'pages'} × ${price.toLocaleString('de-DE')} ALL. Request ${r.code}.`
-      : `Pagesa për përgjigjen (${property ? 'të dhëna pronësore' : 'të dhëna biografike'}): ${pages} fletë × ${price.toLocaleString('de-DE')} lekë. Kërkesa ${r.code}.`;
+      : `Pagesa për kopjet e përgjigjes (${property ? 'të dhëna pronësore' : 'të dhëna biografike'}): ${pages} fletë × ${price.toLocaleString('de-DE')} lekë. Kërkesa ${r.code}.`;
   const c = r.citizen;
   return renderInvoice({
     referenceCode: inv.referenceCode,

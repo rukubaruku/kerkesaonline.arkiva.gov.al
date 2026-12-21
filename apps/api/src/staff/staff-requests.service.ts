@@ -433,7 +433,7 @@ export class StaffRequestsService {
       ...(seesAccount && selfie ? [{ label: 'Selfie e kërkuesit', doc: selfie }] : []),
       ...(inv.paymentSlip ? [{ label: 'Mandati i pagesës', doc: inv.paymentSlip }] : []),
       ...(pagesInvoice(r)?.paymentSlip
-        ? [{ label: 'Mandati i pagesës për përgjigjen', doc: pagesInvoice(r)!.paymentSlip! }]
+        ? [{ label: 'Mandati i pagesës për kopjet', doc: pagesInvoice(r)!.paymentSlip! }]
         : []),
       ...requestDocs.map((d) => ({ label: requestDocLabels[d.type as RequestDocType] ?? d.type, doc: d })),
     ];
@@ -754,7 +754,7 @@ export class StaffRequestsService {
         `Kërkesa ${r.code}: përgjigjja juaj është gati`,
         [
           `Përgjigjja juaj për kërkesën ${r.code} është gati.`,
-          `Kryeni pagesën për përgjigjen sipas faturës bashkëngjitur, të cilën mund ta gjeni edhe në profilin tuaj: ${total} fletë × ${formatLek(price)} = ${formatLek(amountLek)}.`,
+          `Kryeni pagesën për kopjet e përgjigjes sipas faturës bashkëngjitur, të cilën mund ta gjeni edhe në profilin tuaj: ${total} fletë × ${formatLek(price)} = ${formatLek(amountLek)}.`,
           `Në përshkrimin e pagesës shkruani kodin ${invoice.referenceCode}. Pas pagesës, ngarkoni mandatin te kërkesa në llogarinë tuaj. Përgjigjja ju dërgohet pasi të konfirmohet pagesa.`,
         ],
         attachments,
@@ -947,7 +947,7 @@ export class StaffRequestsService {
     const r = await this.load(id);
     const inv = pagesInvoice(r);
     if (!inv || r.status !== 'PRET_FOTOKOPJET')
-      throw new ConflictException({ message: 'Nuk ka pagesë për përgjigjen në pritje për këtë kërkesë' });
+      throw new ConflictException({ message: 'Nuk ka pagesë për kopjet në pritje për këtë kërkesë' });
     if (inv.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa është konfirmuar tashmë' });
     if (input.paidAmountLek !== undefined && input.paidAmountLek < inv.amountLek)
       throw fieldError('paidAmountLek', `Shuma e paguar është më e vogël se fatura (${formatLek(inv.amountLek)})`);
@@ -967,7 +967,7 @@ export class StaffRequestsService {
           },
         });
         await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'PER_DERGIM', staff, {
-          message: 'Pagesa për përgjigjen u konfirmua. Përgjigjja do t’ju dërgohet së shpejti në llogari.',
+          message: 'Pagesa për kopjet u konfirmua. Përgjigjja do t’ju dërgohet së shpejti në llogari.',
         });
         await notifyStaff(
           tx,
@@ -986,8 +986,8 @@ export class StaffRequestsService {
         throw fieldError('bankTransactionNr', 'Ky transaksion është përdorur tashmë për një pagesë tjetër');
       throw e;
     }
-    this.notify(r, `Kërkesa ${r.code}: pagesa për përgjigjen u konfirmua`, [
-      `Pagesa për përgjigjen e kërkesës ${r.code} u konfirmua.`,
+    this.notify(r, `Kërkesa ${r.code}: pagesa për kopjet u konfirmua`, [
+      `Pagesa për kopjet e kërkesës ${r.code} u konfirmua.`,
       'Përgjigjja do t’ju dërgohet së shpejti në llogarinë tuaj.',
     ]);
     return this.get(id, staff);
@@ -1002,12 +1002,12 @@ export class StaffRequestsService {
     await this.prisma.$transaction(async (tx) => {
       await tx.invoice.update({ where: { id: inv.id }, data: { status: 'E_REFUZUAR', rejectionNote: message } });
       await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'PRET_FOTOKOPJET', staff, {
-        message: `Mandati i pagesës për përgjigjen nuk u pranua: ${message}`,
+        message: `Mandati i pagesës për kopjet nuk u pranua: ${message}`,
       });
       await this.audit(tx, staff, 'PAYMENT_SLIP_REJECTED', r, { faturë: inv.referenceCode, arsyeja: message });
     });
-    this.notify(r, `Kërkesa ${r.code}: mandati i pagesës për përgjigjen nuk u pranua`, [
-      `Mandati i pagesës për përgjigjen e kërkesës ${r.code} nuk u pranua.`,
+    this.notify(r, `Kërkesa ${r.code}: mandati i pagesës për kopjet nuk u pranua`, [
+      `Mandati i pagesës për kopjet e kërkesës ${r.code} nuk u pranua.`,
       `Arsyeja: ${message}`,
       'Ngarkoni një mandat tjetër nga llogaria juaj.',
     ]);

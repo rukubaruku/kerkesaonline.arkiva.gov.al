@@ -646,7 +646,7 @@ export class RequestsService {
           fromStatus: 'PRET_FOTOKOPJET',
           toStatus: 'PRET_FOTOKOPJET',
           changedByActor: 'QYTETAR',
-          messageToCitizen: 'Mandati i pagesës për përgjigjen u ngarkua. Punonjësi do të verifikojë pagesën.',
+          messageToCitizen: 'Mandati i pagesës për kopjet u ngarkua. Punonjësi do të verifikojë pagesën.',
         },
       });
       const to = await staffIdsWithRoles(tx, ['INFORMACION']);
@@ -654,7 +654,7 @@ export class RequestsService {
         tx,
         to,
         id,
-        `Mandati i pagesës për përgjigjen e kërkesës ${request.code} u ngarkua dhe pret verifikimin.`,
+        `Mandati i pagesës për kopjet e kërkesës ${request.code} u ngarkua dhe pret verifikimin.`,
       );
       await tx.auditLog.create({
         data: {
