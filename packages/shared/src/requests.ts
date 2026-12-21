@@ -40,6 +40,15 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
   RISHIKIM: 'Ankim në shqyrtim',
 };
 
+/** Statuset siç i shohin punonjësit: tregojnë kush e ka kërkesën */
+export const staffStatusLabels: Record<RequestStatus, string> = {
+  ...requestStatusLabels,
+  PRANUAR: 'Për t’u dërguar te specialistët',
+  NE_SHQYRTIM: 'Te specialistët',
+  PRET_FOTOKOPJET: 'Pret pagesën për përgjigjen',
+  PER_DERGIM: 'Për nënshkrim',
+};
+
 export const serviceLabels: Record<ServiceType, string> = {
   BIOGRAFIKE: 'Të dhëna biografike',
   PRONESORE: 'Të dhëna pronësore',

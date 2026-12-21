@@ -13,11 +13,12 @@ const EMPTY: Record<QueueTab, string> = {
   'te-gjitha': 'Nuk ka ende kërkesa.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
-  trajtim: 'Nuk ka kërkesa në trajtim.',
+  'per-specialistet': 'Nuk ka kërkesa për t’u dërguar te specialistët.',
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
-  'pergjigje-gati': 'Nuk ka përgjigje gati për të vendosur fletët.',
+  'te-specialistet': 'Nuk ka kërkesa te specialistët.',
+  'per-zgjidhje': 'Nuk ka kërkesa për zgjidhje.',
   'pagese-pergjigje': 'Nuk ka kërkesa në pritje të pagesës për përgjigjen.',
-  'per-dergim': 'Nuk ka përgjigje për t’u dërguar.',
+  'per-nenshkrim': 'Nuk ka përgjigje për nënshkrim.',
   ankime: 'Nuk ka ankime.',
   perfunduar: 'Nuk ka kërkesa të përfunduara.',
   refuzuar: 'Nuk ka kërkesa të refuzuara.',
@@ -161,7 +162,7 @@ export function QueuePage() {
                   <td>{r.subjectName}</td>
                   <td className="hide-md muted">{r.applicantName}</td>
                   <td>
-                    <StatusBadge status={r.status} />
+                    <StatusBadge status={r.status} staff />
                     {r.status === 'NE_VERIFIKIM' && r.hasSlip && (
                       <span className="flag flag--plain" title="Mandati i ngarkuar">
                         <Paperclip size={13} aria-hidden />
@@ -171,6 +172,20 @@ export function QueuePage() {
                       <span className="flag flag--warn" title="Rishqyrtim pas ankimit">
                         <Scale size={13} aria-hidden />
                         <span className="sr-only">Rishqyrtim pas ankimit</span>
+                      </span>
+                    )}
+                    {r.status === 'NE_SHQYRTIM' && r.institutions.length > 0 && (
+                      <span className="inst-tags">
+                        {r.institutions.map((x) => (
+                          <span
+                            key={x.institution}
+                            className="inst-tag"
+                            data-done={x.done || undefined}
+                            title={x.done ? 'Përgjigjja u dërgua' : 'Në punë'}
+                          >
+                            {x.institution}
+                          </span>
+                        ))}
                       </span>
                     )}
                   </td>

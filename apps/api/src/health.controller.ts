@@ -27,6 +27,6 @@ export class HealthController {
 export class PublicConfigController {
   @Get()
   get(): PublicConfig {
-    return { idCheckRequired: env.CITIZEN_ID_CHECK === 'on' };
+    return { idCheckRequired: false };
   }
 }

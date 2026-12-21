@@ -7,7 +7,6 @@ import { AlertCircle, Bell, CheckCircle2, LogOut, X } from 'lucide-react';
 import {
   EMAIL_CODE_LENGTH,
   STAFF_CODE_TTL_MINUTES,
-  can,
   isLoginChallenge,
   staffLoginSchema,
   staffRoleLabels,
@@ -24,7 +23,6 @@ import { PageSkeleton } from '../../components/loading';
 import { errorText, setStaffMe, staffApi, useStaffMe } from '../../lib/staff-api';
 import { QueuePage } from './queue-page';
 import { StaffRequestPage } from './request-detail';
-import { IdReviewsPage } from './id-reviews';
 import { AuditPage } from './audit-page';
 import { MembersPage } from './members-page';
 import { TranslationsPage } from './translations-page';
@@ -32,7 +30,7 @@ import { PasswordPage } from './password-page';
 import { StaffHelpPage } from './help-page';
 import { formatDateTime } from '../request/format';
 
-/** Njoftimet e punonjësit: p.sh. përgjegjësi e ktheu përgjigjen, qytetari ridërgoi kërkesën */
+/** Njoftimet e punonjësit: p.sh. kërkesa erdhi për zgjidhje, qytetari ridërgoi kërkesën */
 function NotificationBell({ unread }: { unread: number }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -215,12 +213,6 @@ function StaffLayout() {
               <NavLink to="/staf" end>
                 Kërkesat
               </NavLink>
-              {can(me.roles, 'payment') && me.idCheck && (
-                <NavLink to="/staf/karta">
-                  Verifikimi i profilit
-                  {me.pendingIdReviews > 0 && <span className="count">{me.pendingIdReviews}</span>}
-                </NavLink>
-              )}
               {me.roles.includes('ADMIN') && (
                 <>
                   <NavLink to="/staf/punonjesit">Punonjësit</NavLink>
@@ -498,7 +490,6 @@ export function StaffApp() {
       <Route element={<StaffLayout />}>
         <Route index element={<QueuePage />} />
         <Route path="kerkesa/:id" element={<StaffRequestPage />} />
-        <Route path="karta" element={<IdReviewsPage />} />
         <Route path="auditimi" element={<AuditPage />} />
         <Route path="punonjesit" element={<MembersPage />} />
         <Route path="perkthime" element={<TranslationsPage />} />

@@ -13,6 +13,7 @@ import {
   invoiceStatusLabels,
   requestDocLabels,
   requestStatusLabels,
+  staffStatusLabels,
   type BiographicRequestDetail,
 } from '@arkiva/shared';
 import { Alert, Button, Field } from '../../components/form';
@@ -24,10 +25,10 @@ export { formatDate } from './format';
 import { formatDate } from './format';
 import { InvoiceButton, PagesPaymentSteps, PaymentSteps } from './payment';
 
-export function StatusBadge({ status }: { status: BiographicRequestDetail['status'] }) {
+export function StatusBadge({ status, staff }: { status: BiographicRequestDetail['status']; staff?: boolean }) {
   return (
     <span className="badge" data-status={status}>
-      {requestStatusLabels[status]}
+      {(staff ? staffStatusLabels : requestStatusLabels)[status]}
     </span>
   );
 }
@@ -82,7 +83,7 @@ function AppealBox({ detail: d }: { detail: BiographicRequestDetail }) {
         {a.status === 'HAPUR' && (
           <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>
             {a.forwardedAt
-              ? 'Ankimi iu kalua Sektorit të Shërbimit ndaj Qytetarëve për rishqyrtim. Përgjigjja e rishikuar do t’ju dërgohet këtu, pa pagesë shtesë.'
+              ? 'Ankimi u pranua për rishqyrtim nga specialistët e arkivit. Përgjigjja e rishikuar do t’ju dërgohet këtu, pa pagesë shtesë.'
               : 'Do t’ju njoftojmë me email kur të shqyrtohet.'}
           </p>
         )}
@@ -219,8 +220,8 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                   title="Pagesa u konfirmua. Kërkesa është në trajtim."
                 >
                   <p>
-                    Kërkesën e trajton Sektori i Shërbimit ndaj Qytetarëve. Nëse nevojiten dokumente shtesë, do t’ju
-                    shkruajmë me email. Kur përgjigjja të jetë gati, do të merrni faturën për fletët e saj.
+                    Kërkesën e trajtojnë specialistët e arkivit. Kur përgjigjja të jetë gati, do të merrni me email
+                    faturën për fletët e saj.
                   </p>
                 </Alert>
               </div>
@@ -232,7 +233,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                   <Stamp size={20} aria-hidden />
                   <div>
                     <h2>Përgjigjja e arkivit</h2>
-                    <p>Dërguar më {formatDate(d.response.publishedAt)}. E skanuar dhe e vulosur elektronikisht.</p>
+                    <p>Dërguar më {formatDate(d.response.publishedAt)}. E nënshkruar elektronikisht.</p>
                   </div>
                 </div>
                 <ul className="answer__files">

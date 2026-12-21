@@ -15,27 +15,32 @@ import type {
    Paneli i punonjësit: rolet, skemat e veprimeve, përgjigjet e API-t
    ───────────────────────────────────────────────────────────── */
 
-export type StaffRole = 'ADMIN' | 'INFORMACION' | 'SEKTORI' | 'PERGJEGJES';
+export type StaffRole = 'ADMIN' | 'INFORMACION' | 'SPECIALIST' | 'NENSHKRUES';
 
-export const STAFF_ROLES: StaffRole[] = ['ADMIN', 'INFORMACION', 'SEKTORI', 'PERGJEGJES'];
+export const STAFF_ROLES: StaffRole[] = ['ADMIN', 'INFORMACION', 'SPECIALIST', 'NENSHKRUES'];
 
 export const staffRoleLabels: Record<StaffRole, string> = {
   ADMIN: 'Superadmin',
   INFORMACION: 'Informacioni',
-  SEKTORI: 'Sektori i shërbimit ndaj qytetarëve',
-  PERGJEGJES: 'Përgjegjës i Sektorit',
+  SPECIALIST: 'Specialist',
+  NENSHKRUES: 'Nënshkruesi',
 };
+
+/** Institucionet ku punojnë specialistët; një kërkesë mund t'u dërgohet disa prej tyre */
+export type Institution = 'AQSH' | 'ASHV' | 'FA' | 'MB';
+export const INSTITUTIONS: Institution[] = ['AQSH', 'ASHV', 'FA', 'MB'];
+export const institutionLabels: Record<Institution, string> = { AQSH: 'AQSH', ASHV: 'ASHV', FA: 'FA', MB: 'MB' };
 
 /**
  * Kush bën çfarë. Superadmini (ADMIN) lejohet kudo, pa u shtuar këtu.
- * - payment: Informacioni: verifikon profilet dhe pagesat, vendos fletët, dërgon përgjigjen, shqyrton ankimet
- * - sector: Sektori: vetëm shikon kërkesat
- * - head: Përgjegjësi i Sektorit: trajton kërkesën, kërkon dokumente shtesë, refuzon, përgatit përgjigjen
+ * - payment: Informacioni: verifikon pagesat, printon kërkesën, ua dërgon specialistëve, shqyrton ankimet
+ * - specialist: Specialisti: zgjidh kërkesën për institucionin e vet, ngarkon përgjigjen dhe vendos fletët
+ * - signer: Nënshkruesi: nënshkruan përgjigjen jashtë sistemit, e ngarkon dhe ia dërgon qytetarit
  */
 export const ROLE_GROUPS = {
   payment: ['INFORMACION'],
-  sector: ['SEKTORI'],
-  head: ['PERGJEGJES'],
+  specialist: ['SPECIALIST'],
+  signer: ['NENSHKRUES'],
 } satisfies Record<string, StaffRole[]>;
 export type RoleGroup = keyof typeof ROLE_GROUPS;
 
@@ -50,10 +55,11 @@ export const RESPONSE_MATERIALS_MAX = 30;
 export const staffRoleDescriptions: Record<StaffRole, string> = {
   ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe auditimi i veprimeve.',
   INFORMACION:
-    'Verifikon profilet dhe pagesat, vendos numrin e fletëve të përgjigjes, ngarkon dhe i dërgon përgjigjen qytetarit, shqyrton ankimet.',
-  SEKTORI: 'Shikon kërkesat dhe ecurinë e tyre.',
-  PERGJEGJES:
-    'Trajton kërkesat e pranuara: i printon, kërkon dokumente shtesë, i refuzon me arsye dhe njofton kur përgjigjja është gati.',
+    'Verifikon pagesat, printon kërkesën dhe ua dërgon specialistëve, verifikon pagesën për fletët e përgjigjes dhe shqyrton ankimet.',
+  SPECIALIST:
+    'Zgjidh kërkesat e dërguara institucionit të vet: ngarkon përgjigjen dhe vendos numrin e fletëve. Specialisti i fundit i dërgon qytetarit faturën e përbashkët.',
+  NENSHKRUES:
+    'Nënshkruan elektronikisht përgjigjen, e ngarkon te kërkesa dhe ia dërgon qytetarit pasi të paguhen fletët.',
 };
 
 export const STAFF_PASSWORD_MIN = 8;
@@ -67,21 +73,28 @@ const personName = (label: string) =>
     .max(60, 'Maksimumi 60 karaktere');
 
 /** Superadmini krijon ose ndryshon një punonjës */
-export const staffMemberSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(1, emptyMessage('Email'))
-    .email('Adresa e email-it nuk është e saktë')
-    .max(120),
-  firstName: personName('Emri'),
-  lastName: personName('Mbiemri'),
-  roles: z
-    .array(z.enum(['ADMIN', 'INFORMACION', 'SEKTORI', 'PERGJEGJES']))
-    .min(1, 'Zgjidhni të paktën një rol')
-    .transform((r) => [...new Set(r)]),
-});
+export const staffMemberSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(1, emptyMessage('Email'))
+      .email('Adresa e email-it nuk është e saktë')
+      .max(120),
+    firstName: personName('Emri'),
+    lastName: personName('Mbiemri'),
+    roles: z
+      .array(z.enum(['ADMIN', 'INFORMACION', 'SPECIALIST', 'NENSHKRUES']))
+      .min(1, 'Zgjidhni të paktën një rol')
+      .transform((r) => [...new Set(r)]),
+    institution: z.enum(['AQSH', 'ASHV', 'FA', 'MB']).nullable().default(null),
+  })
+  .superRefine((v, ctx) => {
+    if (v.roles.includes('SPECIALIST') && !v.institution)
+      ctx.addIssue({ code: 'custom', path: ['institution'], message: 'Zgjidhni institucionin e specialistit' });
+  })
+  .transform((v) => ({ ...v, institution: v.roles.includes('SPECIALIST') ? v.institution : null }));
 export type StaffMemberInput = z.input<typeof staffMemberSchema>;
 
 /** Punonjësi ndryshon fjalëkalimin e vet (edhe të përkohshmin, në hyrjen e parë) */
@@ -106,12 +119,11 @@ export interface StaffMember {
   firstName: string;
   lastName: string;
   roles: StaffRole[];
+  institution: Institution | null;
   active: boolean;
   mustChangePassword: boolean;
   lastLoginAt: string | null;
   createdAt: string;
-  /** Kërkesat që ka aktualisht në shqyrtim */
-  openRequests: number;
 }
 
 /** Fjalëkalimi i përkohshëm shfaqet vetëm një herë, te superadmini */
@@ -173,6 +185,15 @@ export const responsePagesSchema = z.object({
 });
 export type ResponsePagesInput = z.input<typeof responsePagesSchema>;
 
+/** Informacioni ua dërgon kërkesën një ose disa institucioneve */
+export const forwardSchema = z.object({
+  institutions: z
+    .array(z.enum(['AQSH', 'ASHV', 'FA', 'MB']))
+    .min(1, 'Zgjidhni të paktën një institucion')
+    .transform((r) => INSTITUTIONS.filter((i) => r.includes(i))),
+});
+export type ForwardInput = z.input<typeof forwardSchema>;
+
 /** Mesazh për qytetarin: refuzim mandati, kthim për plotësim, refuzim kërkese */
 export const staffMessageSchema = z.object({
   message: message(10, 'shpjegimin për qytetarin', 'Shpjegimi për qytetarin'),
@@ -185,44 +206,45 @@ export type QueueTab =
   | 'te-gjitha'
   | 'verifikim'
   | 'pret-pagesen'
-  | 'trajtim'
+  | 'per-specialistet'
   | 'plotesim'
-  | 'pergjigje-gati'
+  | 'te-specialistet'
+  | 'per-zgjidhje'
   | 'pagese-pergjigje'
-  | 'per-dergim'
+  | 'per-nenshkrim'
   | 'ankime'
   | 'perfunduar'
   | 'refuzuar';
 
-/** Menutë e faqes së kërkesave; superadmini i sheh të gjitha */
+/** Menutë e faqes së kërkesave; superadmini i sheh të gjitha. Specialisti sheh vetëm kërkesat e institucionit të vet. */
 export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] = [
-  { key: 'te-gjitha', label: 'Të gjitha', roles: ['PERGJEGJES', 'SEKTORI', 'INFORMACION'] },
-  { key: 'verifikim', label: 'Mandat i ngarkuar', roles: ['INFORMACION', 'PERGJEGJES'] },
-  { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['INFORMACION', 'PERGJEGJES'] },
-  // Kërkesat me pagesë të konfirmuar: i trajton përgjegjësi i Sektorit
-  { key: 'trajtim', label: 'Në trajtim', roles: ['PERGJEGJES', 'SEKTORI'] },
-  { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['PERGJEGJES', 'SEKTORI', 'INFORMACION'] },
-  // Përgjigjja u përgatit: Informacioni vendos fletët dhe lëshon faturën
-  { key: 'pergjigje-gati', label: 'Përgjigje gati', roles: ['INFORMACION', 'PERGJEGJES'] },
-  { key: 'pagese-pergjigje', label: 'Pagesa e përgjigjes', roles: ['INFORMACION', 'PERGJEGJES'] },
-  { key: 'per-dergim', label: 'Për dërgim', roles: ['INFORMACION', 'PERGJEGJES'] },
-  { key: 'ankime', label: 'Ankime', roles: ['INFORMACION', 'PERGJEGJES'] },
-  { key: 'perfunduar', label: 'Përfunduar', roles: ['PERGJEGJES', 'SEKTORI', 'INFORMACION'] },
-  { key: 'refuzuar', label: 'Refuzuar', roles: ['PERGJEGJES', 'SEKTORI', 'INFORMACION'] },
+  { key: 'te-gjitha', label: 'Të gjitha', roles: ['INFORMACION', 'NENSHKRUES', 'SPECIALIST'] },
+  { key: 'verifikim', label: 'Verifikim pagese', roles: ['INFORMACION'] },
+  { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['INFORMACION'] },
+  // Pagesa u konfirmua: Informacioni e printon dhe ua dërgon specialistëve
+  { key: 'per-specialistet', label: 'Për t’u dërguar', roles: ['INFORMACION'] },
+  { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['INFORMACION'] },
+  { key: 'te-specialistet', label: 'Te specialistët', roles: ['INFORMACION', 'NENSHKRUES'] },
+  // Specialisti: kërkesat ku institucioni i tij ende nuk ka dërguar përgjigjen
+  { key: 'per-zgjidhje', label: 'Për zgjidhje', roles: ['SPECIALIST'] },
+  { key: 'pagese-pergjigje', label: 'Pagesa e përgjigjes', roles: ['INFORMACION', 'NENSHKRUES'] },
+  { key: 'per-nenshkrim', label: 'Për nënshkrim', roles: ['NENSHKRUES', 'INFORMACION'] },
+  { key: 'ankime', label: 'Ankime', roles: ['INFORMACION'] },
+  { key: 'perfunduar', label: 'Përfunduar', roles: ['INFORMACION', 'NENSHKRUES', 'SPECIALIST'] },
+  { key: 'refuzuar', label: 'Refuzuar', roles: ['INFORMACION', 'NENSHKRUES'] },
 ];
 
 export const queueTabsFor = (roles: StaffRole[]) =>
   QUEUE_TABS.filter((t) => roles.includes('ADMIN') || t.roles.some((r) => roles.includes(r)));
 
-/** Informacioni e sheh mandatin si punë për verifikim; të tjerët si gjendje të kërkesës */
-export const queueTabLabel = (t: { key: QueueTab; label: string }, roles: StaffRole[]) =>
-  t.key === 'verifikim' && roles.includes('INFORMACION') ? 'Verifikim pagese' : t.label;
+export const queueTabLabel = (t: { key: QueueTab; label: string }, _roles?: StaffRole[]) => t.label;
 
 /** Menuja që hapet e para, sipas rolit */
 export function defaultQueueTab(roles: StaffRole[]): QueueTab {
   if (roles.includes('ADMIN')) return 'te-gjitha';
-  if (roles.includes('PERGJEGJES')) return 'trajtim';
   if (roles.includes('INFORMACION')) return 'verifikim';
+  if (roles.includes('SPECIALIST')) return 'per-zgjidhje';
+  if (roles.includes('NENSHKRUES')) return 'per-nenshkrim';
   return 'te-gjitha';
 }
 
@@ -236,9 +258,7 @@ export interface StaffMe {
   firstName: string;
   lastName: string;
   roles: StaffRole[];
-  pendingIdReviews: number;
-  /** A kërkohet verifikimi i kartës së qytetarit */
-  idCheck: boolean;
+  institution: Institution | null;
   unreadNotifications: number;
   /** Duhet të vendosë fjalëkalimin e vet para se të punojë */
   mustChangePassword: boolean;
@@ -265,8 +285,9 @@ export interface StaffRequestRow {
   deadlineAt: string | null;
   invoiceStatus: InvoiceStatus | null;
   hasSlip: boolean;
-  assignee: string | null;
-  /** Kërkesa është te përgjegjësi për shkak të një ankimi */
+  /** Institucionet e raundit aktual; done = specialisti ka dërguar përgjigjen */
+  institutions: { institution: Institution; done: boolean }[];
+  /** Kërkesa iu kthye specialistëve për shkak të një ankimi */
   appealForwarded: boolean;
 }
 
@@ -297,7 +318,7 @@ export interface StaffHistoryEntry {
 
 export interface StaffResponseFile {
   id: string;
-  type: ResponseFileType;
+  type: ResponseFileType | 'PERGJIGJE_SPECIALISTI';
   originalName: string;
   mimeType: string;
   sizeBytes: number;
@@ -317,6 +338,17 @@ export interface StaffResponse {
   version: number;
   coverLetter: StaffResponseFile | null;
   materials: StaffResponseFile[];
+}
+
+/** Pjesa e një institucioni në kërkesë */
+export interface StaffAssignment {
+  id: string;
+  institution: Institution;
+  round: number;
+  pages: number | null;
+  submittedAt: string | null;
+  submittedBy: string | null;
+  files: StaffResponseFile[];
 }
 
 export interface StaffNote {
@@ -354,10 +386,13 @@ export interface StaffRequestDetail {
   paymentConfirmedAt: string | null;
   deadlineAt: string | null;
   rejectionReason: string | null;
-  assignee: { id: string; name: string } | null;
   response: StaffResponse | null;
+  /** Institucionet e raundit aktual (raundi > 1 pas ankimit) */
+  assignments: StaffAssignment[];
+  round: number;
   form: BiographicForm;
-  citizenIdVerified: boolean;
+  /** Karta dhe numri i dokumentit nga regjistrimi: i sheh Informacioni (verifikon kërkuesin) dhe superadmini */
+  account: { idDocumentNumber: string | null; idCardId: string | null } | null;
   /** Vetëm për superadminin; për rolet e tjera null */
   citizen: {
     id: string;
@@ -380,42 +415,10 @@ export interface StaffRequestDetail {
   pagesInvoice: StaffInvoice | null;
   /** Ankimi i fundit i qytetarit për përgjigjen */
   appeal: (RequestAppeal & { decidedBy: string | null }) | null;
-  /** Ankimi iu kalua përgjegjësit: përgjigjja e rishikuar dërgohet pa pagesë të re */
+  /** Ankimi iu kthye specialistëve: përgjigjja e rishikuar dërgohet pa pagesë të re */
   appealForwarded: boolean;
   history: StaffHistoryEntry[];
   notes: StaffNote[];
-}
-
-export interface IdReview {
-  verificationId: string;
-  citizen: {
-    id: string;
-    name: string;
-    firstName: string;
-    fatherName: string;
-    lastName: string;
-    email: string;
-    registeredAt: string;
-  };
-  typedDocumentNumber: string;
-  /** Vetëm te verifikimet e vjetra (me selfie dhe lexim MRZ) */
-  typedNid: string | null;
-  mrz: {
-    documentNumber: string | null;
-    nid: string | null;
-    firstName: string | null;
-    lastName: string | null;
-    birthDate: string | null;
-    expiresOn: string | null;
-    checkDigitsValid: boolean | null;
-  };
-  result: string | null;
-  mismatchedFields: string[];
-  attempts: number;
-  frontId: string | null;
-  backId: string | null;
-  selfieId: string | null;
-  createdAt: string;
 }
 
 /* ───────────── Auditimi: veprimet e punonjësve (superadmin) ───────────── */
@@ -439,17 +442,17 @@ export const auditActionLabels: Record<string, string> = {
   PAGES_SET: 'Shënoi përgjigje pa fletë për pagesë',
   PAGES_PAYMENT_CONFIRMED: 'Konfirmoi pagesën për përgjigjen',
   PAYMENT_SLIP_REJECTED: 'Refuzoi mandatin',
-  REQUEST_TAKEN: 'Mori kërkesën në shqyrtim',
-  REQUEST_ASSIGNED: 'Caktoi punonjësin për kërkesën',
-  REQUEST_RELEASED: 'Liroi kërkesën',
+  REQUEST_FORWARDED: 'Ua dërgoi kërkesën specialistëve',
+  SPECIALIST_SUBMITTED: 'Dërgoi përgjigjen e institucionit',
+  SPECIALIST_REOPENED: 'Rihapi përgjigjen e institucionit',
   REQUEST_RETURNED: 'Ktheu kërkesën për plotësim',
   REQUEST_REJECTED: 'Refuzoi kërkesën',
   NOTE_ADDED: 'Shtoi shënim',
   RESPONSE_FILE_UPLOADED: 'Ngarkoi skedar përgjigjeje',
   RESPONSE_FILE_REMOVED: 'Hoqi skedar përgjigjeje',
-  RESPONSE_SUBMITTED: 'Dërgoi përgjigjen për miratim',
-  RESPONSE_APPROVED: 'Miratoi përgjigjen',
-  RESPONSE_RETURNED: 'Ktheu përgjigjen për shqyrtim',
+  RESPONSE_SENT: 'I dërgoi përgjigjen qytetarit',
+  APPEAL_REJECTED: 'Nuk e pranoi ankimin',
+  APPEAL_FORWARDED: 'Ua ktheu ankimin specialistëve',
   ID_APPROVED: 'Miratoi kartën e identitetit',
   ID_REJECTED: 'Refuzoi kartën e identitetit',
   REQUEST_SUBMITTED: 'Qytetari dërgoi kërkesën',

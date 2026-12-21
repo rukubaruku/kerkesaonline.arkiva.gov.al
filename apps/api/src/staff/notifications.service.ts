@@ -3,7 +3,7 @@ import type { Staff } from '@prisma/client';
 import type { StaffNotificationItem } from '@arkiva/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
-/** Njoftimet në panelin e punonjësit (p.sh. përgjigjja u kthye nga përgjegjësi) */
+/** Njoftimet në panelin e punonjësit (p.sh. kërkesa erdhi për zgjidhje ose për nënshkrim) */
 @Injectable()
 export class StaffNotificationsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -26,10 +26,16 @@ export class StaffNotificationsService {
   }
 
   async markRead(staff: Staff, id: string) {
-    await this.prisma.staffNotification.updateMany({ where: { id, staffId: staff.id, readAt: null }, data: { readAt: new Date() } });
+    await this.prisma.staffNotification.updateMany({
+      where: { id, staffId: staff.id, readAt: null },
+      data: { readAt: new Date() },
+    });
   }
 
   async markAllRead(staff: Staff) {
-    await this.prisma.staffNotification.updateMany({ where: { staffId: staff.id, readAt: null }, data: { readAt: new Date() } });
+    await this.prisma.staffNotification.updateMany({
+      where: { staffId: staff.id, readAt: null },
+      data: { readAt: new Date() },
+    });
   }
 }

@@ -1166,9 +1166,15 @@ a.staff-user:hover {
   color: var(--teal-ink);
 }
 
-.role-tag[data-role='PERGJEGJES'] {
+.role-tag[data-role='NENSHKRUES'] {
   background: var(--violet-soft);
   color: var(--violet-ink);
+}
+
+.member-dialog .chips {
+  border: 0;
+  margin: 4px 0 0;
+  padding: 0;
 }
 
 .member-dialog {
@@ -1667,4 +1673,36 @@ button.assign-link:disabled {
 .appeal__decision {
   font-size: 13.5px;
   margin: 0 0 12px;
+}
+
+/* Institucionet që zgjidhin kërkesën */
+.inst-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.inst-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  background: transparent;
+}
+.inst-tag[data-done] {
+  border-color: var(--ok-line);
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.assignment__hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+  max-width: 60ch;
+}
+.forward-form .chips {
+  margin: 10px 0 4px;
 }

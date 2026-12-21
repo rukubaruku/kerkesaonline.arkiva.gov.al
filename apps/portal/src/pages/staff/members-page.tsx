@@ -3,8 +3,9 @@ import { Navigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, Copy, KeyRound, Pencil, UserPlus, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Copy, KeyRound, Pencil, UserPlus, X } from 'lucide-react';
 import {
+  INSTITUTIONS,
   STAFF_ROLES,
   staffMemberSchema,
   staffRoleDescriptions,
@@ -75,10 +76,17 @@ function MemberDialog({
   } = useForm<StaffMemberInput>({
     resolver: zodResolver(staffMemberSchema),
     defaultValues: member
-      ? { email: member.email, firstName: member.firstName, lastName: member.lastName, roles: member.roles }
-      : { email: '', firstName: '', lastName: '', roles: [] },
+      ? {
+          email: member.email,
+          firstName: member.firstName,
+          lastName: member.lastName,
+          roles: member.roles,
+          institution: member.institution,
+        }
+      : { email: '', firstName: '', lastName: '', roles: [], institution: null },
   });
   const roles = watch('roles');
+  const institution = watch('institution');
 
   useEffect(() => {
     ref.current?.showModal();
@@ -176,6 +184,34 @@ function MemberDialog({
               </p>
             )}
           </fieldset>
+          {roles.includes('SPECIALIST') && (
+            <fieldset className="chips" aria-invalid={!!errors.institution || undefined}>
+              <legend className="field__label">Institucioni i specialistit</legend>
+              <div className="chips__list">
+                {INSTITUTIONS.map((i) => (
+                  <label key={i} className="chip" data-checked={institution === i || undefined}>
+                    <input
+                      type="radio"
+                      name="institution"
+                      checked={institution === i}
+                      onChange={() => setValue('institution', i, { shouldValidate: !!errors.institution })}
+                    />
+                    <Check size={14} aria-hidden className="chip__tick" />
+                    {i}
+                  </label>
+                ))}
+              </div>
+              <p className="field__hint">
+                Specialisti sheh vetëm kërkesat që Informacioni ia dërgon këtij institucioni.
+              </p>
+              {errors.institution && (
+                <p className="field__error" role="alert">
+                  <AlertCircle size={14} aria-hidden />
+                  {errors.institution.message}
+                </p>
+              )}
+            </fieldset>
+          )}
           {!member && (
             <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>
               Sistemi krijon një fjalëkalim të përkohshëm që e shihni vetëm ju, një herë.
@@ -334,6 +370,7 @@ export function MembersPage() {
                       {m.roles.map((r) => (
                         <span key={r} className="role-tag" data-role={r}>
                           {staffRoleLabels[r]}
+                          {r === 'SPECIALIST' && m.institution && ` · ${m.institution}`}
                         </span>
                       ))}
                     </div>
@@ -432,12 +469,6 @@ export function MembersPage() {
                 {pending.member.firstName} {pending.member.lastName} del menjëherë nga paneli dhe nuk hyn dot më.
                 Historiku i veprimeve ruhet.
               </p>
-              {pending.member.openRequests > 0 && (
-                <p style={{ margin: 0 }}>
-                  <strong>{pending.member.openRequests} kërkesa</strong> që ka në shqyrtim kthehen në radhën e sektorit,
-                  që t’i marrë një punonjës tjetër.
-                </p>
-              )}
             </>
           ) : (
             <p style={{ margin: 0 }}>

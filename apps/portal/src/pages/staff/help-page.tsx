@@ -9,36 +9,37 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
   {
     role: 'INFORMACION',
     file: 'informacioni',
-    title: 'Verifikimi, pagesat, dërgimi i përgjigjes dhe ankimet',
+    title: 'Pagesat, printimi, dërgimi te specialistët dhe ankimet',
     topics: [
-      'Verifikimi i profilit të qytetarit',
-      'Kontrolli i mandatit dhe pranimi i kërkesës',
-      'Fletët e përgjigjes, fatura dhe pagesa',
-      'Ngarkimi i përgjigjes dhe dërgimi te qytetari',
+      'Kontrolli i mandatit dhe i dokumentacionit',
+      'Pranimi, kthimi për plotësim ose refuzimi',
+      'Printimi i kërkesës për protokoll',
+      'Dërgimi te specialistët e AQSH, ASHV, FA, MB',
+      'Verifikimi i pagesës për fletët e përgjigjes',
       'Shqyrtimi i ankimeve',
     ],
   },
   {
-    role: 'PERGJEGJES',
-    file: 'pergjegjesi',
-    title: 'Trajtimi i kërkesave të pranuara',
+    role: 'SPECIALIST',
+    file: 'specialisti',
+    title: 'Zgjidhja e kërkesave',
     topics: [
-      'Kërkesat në trajtim dhe printimi',
-      'Kërkesa për dokumente shtesë',
-      'Refuzimi i kërkesës me arsye',
-      'Njoftimi „Përgjigjja është gati”',
-      'Rishqyrtimi i ankimeve',
+      'Kërkesat për zgjidhje të institucionit tuaj',
+      'Ngarkimi i përgjigjes (PDF)',
+      'Numri i fletëve të përgjigjes',
+      'Specialisti i fundit dhe fatura e përbashkët',
+      'Rihapja e përgjigjes',
     ],
   },
   {
-    role: 'SEKTORI',
-    file: 'sektori',
-    title: 'Ndjekja e kërkesave',
+    role: 'NENSHKRUES',
+    file: 'nenshkruesi',
+    title: 'Nënshkrimi dhe dërgimi i përgjigjes',
     topics: [
-      'Menutë e kërkesave dhe kërkimi',
-      'Formulari, dokumentet dhe printimi',
-      'Shënimet e brendshme',
-      'Historiku i veprimeve',
+      'Kërkesat për nënshkrim',
+      'Shkarkimi i përgjigjeve të specialistëve',
+      'Ngarkimi i përgjigjes së nënshkruar',
+      'Dërgimi te qytetari',
     ],
   },
   {
@@ -46,7 +47,7 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
     file: 'superadmini',
     title: 'Punonjësit, auditimi dhe përkthimet',
     topics: [
-      'Shtimi i punonjësve dhe rolet',
+      'Shtimi i punonjësve, rolet dhe institucioni',
       'Fjalëkalimi i përkohshëm dhe çaktivizimi',
       'Auditimi i veprimeve',
       'Përkthimet në anglisht',
@@ -54,7 +55,8 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
   },
 ];
 
-const ALL: StaffRole[] = ['INFORMACION', 'PERGJEGJES', 'SEKTORI', 'ADMIN'];
+const ALL: StaffRole[] = ['INFORMACION', 'SPECIALIST', 'NENSHKRUES', 'ADMIN'];
+const STAFF: StaffRole[] = ['INFORMACION', 'SPECIALIST', 'NENSHKRUES'];
 
 /** Pyetjet e shpeshta; secili sheh vetëm ato të roleve të veta */
 const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
@@ -66,7 +68,7 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   {
     q: 'Harrova fjalëkalimin.',
     a: 'Superadmini krijon një fjalëkalim të përkohshëm te Punonjësit. Në hyrjen e parë sistemi ju kërkon të vendosni fjalëkalimin tuaj.',
-    roles: ['INFORMACION', 'PERGJEGJES', 'SEKTORI'],
+    roles: STAFF,
   },
   {
     q: 'Si e ndryshoj fjalëkalimin?',
@@ -76,7 +78,7 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   {
     q: 'Ku i shoh njoftimet?',
     a: 'Te zilja lart. Numri tregon njoftimet e palexuara për kërkesat që presin punën tuaj. Klikimi mbi njoftim hap kërkesën.',
-    roles: ['INFORMACION', 'PERGJEGJES', 'ADMIN'],
+    roles: ALL,
   },
   {
     q: 'Kur fillon afati i kërkesës?',
@@ -84,49 +86,64 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
     roles: ALL,
   },
   {
+    q: 'Si e verifikoj kërkuesin?',
+    a: 'Te „Llogaria e qytetarit” shihni numrin dhe foton e kartës së identitetit nga regjistrimi. Krahasojini me të dhënat e kërkuesit para se të konfirmoni pagesën.',
+    roles: ['INFORMACION'],
+  },
+  {
     q: 'Qytetari ngarkoi mandat të gabuar.',
     a: 'Shtypni „Pagesa nuk është në rregull”, shkruani arsyen dhe refuzoni mandatin. Qytetari merr email dhe ngarkon një mandat tjetër. E njëjta vlen për mandatin e fletëve.',
     roles: ['INFORMACION'],
   },
   {
-    q: 'Përgjigjja nuk ka fletë për pagesë.',
-    a: 'Te „Fletët dhe fatura” zgjidhni „Përgjigjja nuk ka fletë për pagesë”. Kërkesa kalon direkt te „Për dërgim” dhe qytetari nuk paguan.',
+    q: 'Ku vendoset numri i protokollit?',
+    a: 'Sistemi vetëm printon kërkesën („Printo kërkesën (PDF)”). Numrin e protokollit e shkruani në kërkesën e printuar; nuk hidhet në sistem.',
     roles: ['INFORMACION'],
   },
   {
-    q: 'Çfarë skedari ngarkoj si përgjigje?',
-    a: 'Përgjigjen e skanuar dhe të vulosur elektronikisht, vetëm në PDF. Mund të ngarkoni më shumë se një skedar; dërgimi aktivizohet pasi të ngarkohet të paktën një.',
+    q: 'Kujt ia dërgoj kërkesën?',
+    a: 'Te „Dërgo te specialistët” zgjidhni një ose më shumë institucione (AQSH, ASHV, FA, MB), sipas asaj që kërkohet. Specialistët e secilit institucion e shohin menjëherë te „Për zgjidhje”.',
     roles: ['INFORMACION'],
+  },
+  {
+    q: 'Kush e dërgon faturën e fletëve?',
+    a: 'Specialisti i fundit që dërgon përgjigjen. Sistemi mbledh fletët e të gjitha institucioneve dhe i dërgon qytetarit një faturë të përbashkët. Ju verifikoni mandatin e pagesës.',
+    roles: ['INFORMACION', 'SPECIALIST'],
+  },
+  {
+    q: 'Çfarë skedari ngarkoj si përgjigje?',
+    a: 'Vetëm PDF, deri në 20 MB për skedar. Mund të ngarkoni më shumë se një skedar. Specialistët e institucioneve të tjera nuk i shohin skedarët tuaj.',
+    roles: ['SPECIALIST'],
+  },
+  {
+    q: 'Gabova numrin e fletëve.',
+    a: 'Derisa të mos kenë dërguar përgjigjen të gjithë specialistët, shtypni „Rihape për ta ndryshuar” dhe dërgojeni sërish. Pasi del fatura, numri nuk ndryshohet më.',
+    roles: ['SPECIALIST'],
+  },
+  {
+    q: 'Përgjigjja nuk ka fletë për pagesë.',
+    a: 'Shkruani 0 te numri i fletëve. Nëse të gjitha institucionet kanë 0 fletë, qytetari nuk paguan dhe kërkesa kalon direkt te Nënshkruesi.',
+    roles: ['SPECIALIST'],
+  },
+  {
+    q: 'Si e nënshkruaj përgjigjen?',
+    a: 'Shkarkoni përgjigjet e specialistëve, nënshkruajini elektronikisht me mjetin tuaj të nënshkrimit dhe ngarkoni PDF-në e nënshkruar te „Përgjigjja për qytetarin”.',
+    roles: ['NENSHKRUES'],
+  },
+  {
+    q: 'Pse nuk aktivizohet „Dërgo te qytetari”?',
+    a: 'Butoni aktivizohet pasi Informacioni të konfirmojë pagesën për fletët dhe pasi të keni ngarkuar të paktën një PDF të nënshkruar.',
+    roles: ['NENSHKRUES'],
   },
   {
     q: 'Deri kur mund të ankohet qytetari?',
     a: 'Brenda 14 ditëve kalendarike nga dërgimi i përgjigjes, një herë për çdo përgjigje. Përgjigjja e rishikuar dërgohet pa pagesë të re.',
-    roles: ['INFORMACION', 'PERGJEGJES'],
+    roles: ALL,
   },
   {
-    q: 'Kur ia kaloj ankimin përgjegjësit?',
-    a: 'Kur ankimi kërkon kërkim të ri në arkiv. Nëse e ndreqni vetë përgjigjen, zgjidhni „Rishiko përgjigjen”; nëse ankimi nuk qëndron, „Refuzo ankimin” me arsye.',
-    roles: ['INFORMACION'],
-  },
-  {
-    q: 'Kërkova dokumente shtesë. Kur kthehet kërkesa?',
-    a: 'Kur qytetari i ngarkon dhe e ridërgon kërkesën. Ju vjen njoftim dhe kërkesa del sërish te „Në trajtim”. Qytetari nuk paguan sërish.',
-    roles: ['PERGJEGJES'],
-  },
-  {
-    q: 'Si e njoh një ankim?',
-    a: 'Te „Në trajtim” ankimi ka shenjën e peshores. Brenda kërkesës shihni arsyen e qytetarit dhe përgjigjen e dërguar më parë. Kur e rishikuara është gati, shtypni „Përgjigjja është gati”.',
-    roles: ['PERGJEGJES'],
-  },
-  {
-    q: 'Pse nuk shoh butona veprimi?',
-    a: 'Roli i Sektorit është për ndjekjen e kërkesave: i shihni, i printoni dhe shkruani shënime të brendshme. Veprimet i kryejnë Informacioni dhe përgjegjësi i Sektorit.',
-    roles: ['SEKTORI'],
-  },
-  {
-    q: 'Pse nuk shoh kartën e identitetit të qytetarit?',
-    a: 'Karta e identitetit u shfaqet vetëm Informacionit, që verifikon profilin.',
-    roles: ['PERGJEGJES', 'SEKTORI'],
+    q: 'Si trajtohet ankimi?',
+    a: 'Informacioni e refuzon me arsye ose ua kthen specialistëve. Specialistët ngarkojnë përgjigjen e rishikuar, Nënshkruesi e nënshkruan dhe ia dërgon qytetarit pa pagesë të re.',
+    roles: ALL,
   },
   {
     q: 'A i sheh qytetari shënimet e brendshme?',

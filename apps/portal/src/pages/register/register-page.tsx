@@ -37,7 +37,7 @@ export function RegisterPage() {
       <div className="page__head">
         <h1 className="page__title">Regjistrohuni për të aplikuar për kërkesa pronësore/biografike</h1>
         <p className="page__lead">
-          Aplikoni për të dhëna biografike kudo që jeni, kryeni pagesën në bankë dhe merrni përgjigjen të vulosur
+          Aplikoni për të dhëna biografike kudo që jeni, kryeni pagesën në bankë dhe merrni përgjigjen të nënshkruar
           elektronikisht.
         </p>
       </div>

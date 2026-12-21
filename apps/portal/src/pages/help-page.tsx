@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BadgeCheck,
   ChevronDown,
   FileDown,
   FileSearch,
@@ -29,11 +28,6 @@ const STEPS = [
     text: 'Të dhënat tuaja, email, celular dhe foto e kartës së identitetit.',
   },
   {
-    icon: BadgeCheck,
-    title: 'Verifikimi i profilit',
-    text: 'Punonjësi i Informacionit krahason kartën me të dhënat tuaja.',
-  },
-  {
     icon: FileSearch,
     title: 'Plotësoni kërkesën',
     text: 'Zgjidhni të dhëna biografike ose pronësore dhe ngarkoni dokumentet.',
@@ -49,7 +43,7 @@ const STEPS = [
 type Faq = { q: string; a: string[] };
 const GROUPS: { title: string; items: Faq[] }[] = [
   {
-    title: 'Llogaria dhe verifikimi i profilit',
+    title: 'Llogaria',
     items: [
       {
         q: 'Kush mund të aplikojë në Arkiva Online?',
@@ -62,7 +56,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         q: 'Çfarë më duhet për të hapur llogarinë?',
         a: [
           'Një adresë email, numrin e celularit dhe një foto të qartë të anës së përparme të kartës së identitetit, bashkë me numrin e dokumentit (p.sh. AA1234567).',
-          'Regjistrimi ka tre hapa: plotësimi i të dhënave me kartën e identitetit, konfirmimi i email-it me kodin me 6 shifra dhe verifikimi i profilit nga punonjësi i Informacionit.',
+          'Regjistrimi ka dy hapa: plotësimi i të dhënave me kartën e identitetit dhe konfirmimi i email-it me kodin me 6 shifra. Pas kësaj mund të bëni kërkesa menjëherë.',
         ],
       },
       {
@@ -73,22 +67,15 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         ],
       },
       {
-        q: 'Kush e verifikon profilin tim dhe sa zgjat?',
+        q: 'A duhet të pres verifikimin e profilit?',
         a: [
-          'Pasi konfirmoni email-in, një punonjës i Informacionit krahason kartën e identitetit me të dhënat që keni shkruar. Sapo profili verifikohet, merrni njoftim me email.',
-          'Kërkesat mund të bëhen vetëm pasi të verifikohet profili.',
+          'Jo. Pasi konfirmoni email-in mund të bëni kërkesë menjëherë. Të dhënat tuaja dhe karta e identitetit verifikohen nga punonjësi i Informacionit kur shqyrton kërkesën dhe pagesën.',
         ],
       },
       {
         q: 'Nuk më erdhi kodi i konfirmimit në email.',
         a: [
           'Kontrolloni edhe dosjen Spam ose Promotions. Kodi vlen për pak minuta; nëse ka skaduar, klikoni „Dërgo një kod të ri”. Kodi i mëparshëm nuk vlen më.',
-        ],
-      },
-      {
-        q: 'Profili im nuk u verifikua. Çfarë bëj?',
-        a: [
-          'Në email dhe në llogari shihni arsyen. Zakonisht fotoja e kartës nuk lexohet qartë ose të dhënat nuk përputhen me kartën. Hyni në llogari dhe ngarkoni një foto të re të kartës.',
         ],
       },
       {
@@ -157,7 +144,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Çfarë është pagesa për përgjigjen?',
         a: [
-          `Kur dokumentet gjenden, punonjësi numëron fletët e përgjigjes. Çdo fletë kushton ${formatLek(FEES.BIOGRAFIKE.copy)} për të dhëna biografike dhe ${formatLek(FEES.PRONESORE.copy)} për të dhëna pronësore.`,
+          `Kur përgjigjja është gati, specialistët e arkivit numërojnë fletët e saj. Kur përgjigjja vjen nga më shumë se një institucion, merrni një faturë të përbashkët. Çdo fletë kushton ${formatLek(FEES.BIOGRAFIKE.copy)} për të dhëna biografike dhe ${formatLek(FEES.PRONESORE.copy)} për të dhëna pronësore.`,
           'Fatura ju vjen me email dhe shfaqet në llogari. Paguani në bankë me kodin e faturës dhe ngarkoni mandatin. Nëse përgjigjja nuk ka fletë për t’u paguar, nuk paguani asgjë.',
         ],
       },
@@ -175,7 +162,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Ku e marr përgjigjen?',
         a: [
-          'Përgjigjja shfaqet në llogari, te faqja e kërkesës, si një dokument PDF i skanuar. Aty e shkarkoni sa herë të doni. Ju njoftojmë edhe me email.',
+          'Përgjigjja shfaqet në llogari, te faqja e kërkesës, si dokument PDF i nënshkruar elektronikisht. Aty e shkarkoni sa herë të doni. Ju njoftojmë edhe me email.',
         ],
       },
       {
@@ -226,8 +213,8 @@ export function HelpPage() {
               Manuali i përdorimit
             </h2>
             <p className="panel__desc">
-              Udhëzues hap pas hapi me pamje nga ekrani: regjistrimi, verifikimi i profilit, kërkesa biografike dhe
-              pronësore, pagesat dhe marrja e përgjigjes.
+              Udhëzues hap pas hapi me pamje nga ekrani: regjistrimi, kërkesa biografike dhe pronësore, pagesat dhe
+              marrja e përgjigjes.
             </p>
             <a className="btn btn--primary" href={MANUAL_URL} target="_blank" rel="noopener" data-slot="manual">
               <FileDown size={16} aria-hidden />

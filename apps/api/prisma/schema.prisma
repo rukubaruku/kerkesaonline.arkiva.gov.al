@@ -16,9 +16,17 @@ datasource db {
 // Rolet ruhen si JSON te Staff.roles; ky enum shërben vetëm si dokumentim
 enum StaffRole {
   ADMIN // Superadmin: çdo veprim në sistem dhe regjistri i veprimeve
-  INFORMACION // Informacioni: konfirmon pagesën dhe printon kërkesën
-  SEKTORI // Punonjës i sektorit të shërbimit ndaj qytetarëve
-  PERGJEGJES // Përgjegjësi i sektorit: miraton ose kthen përgjigjen
+  INFORMACION // Informacioni: verifikon pagesat, printon kërkesën dhe ua dërgon specialistëve
+  SPECIALIST // Zgjidhësi i kërkesës në një institucion (AQSH, ASHV, FA, MB)
+  NENSHKRUES // Nënshkruan elektronikisht përgjigjen dhe ia dërgon qytetarit
+}
+
+// Institucioni ku punon specialisti; një kërkesë mund t'u dërgohet disa institucioneve
+enum Institution {
+  AQSH
+  ASHV
+  FA
+  MB
 }
 
 enum IdStatus {
@@ -57,12 +65,12 @@ enum RequestStatus {
   NE_VERIFIKIM
   PER_PLOTESIM
   REFUZUAR
-  PRANUAR // pagesa u konfirmua, kërkesa është te përgjegjësi i Sektorit
-  NE_SHQYRTIM // rrjedha e vjetër: te një punonjës i sektorit
-  NE_MIRATIM // rrjedha e vjetër: përgjigjja pret përgjegjësin
-  PERGJIGJE_GATI // përgjegjësi e përgatiti përgjigjen; Informacioni vendos fletët
-  PRET_FOTOKOPJET
-  PER_DERGIM // fletët u paguan; Informacioni ngarkon përgjigjen dhe ia dërgon qytetarit
+  PRANUAR // pagesa u konfirmua: Informacioni e printon dhe ua dërgon specialistëve
+  NE_SHQYRTIM // te specialistët e institucioneve
+  NE_MIRATIM // rrjedha e vjetër, nuk përdoret më
+  PERGJIGJE_GATI // rrjedha e vjetër, nuk përdoret më
+  PRET_FOTOKOPJET // fatura e përbashkët e fletëve iu dërgua qytetarit; Nënshkruesi mund të përgatitet
+  PER_DERGIM // fletët u paguan (ose s'ka fletë): Nënshkruesi nënshkruan dhe dërgon përgjigjen
   PERFUNDUAR
   RISHIKIM // qytetari ka bërë ankim për përgjigjen
 }
@@ -158,7 +166,8 @@ enum DocumentType {
   MANDAT_PAGESE
   FLETE_SHTESE
   SHKRESE_PERCJELLESE // e vulosur elektronikisht jashtë sistemit
-  MATERIAL_PERGJIGJE
+  MATERIAL_PERGJIGJE // përgjigjja e nënshkruar që merr qytetari
+  PERGJIGJE_SPECIALISTI // pjesa e përgjigjes nga një institucion; qytetari nuk e sheh
 }
 
 enum ScanStatus {
@@ -291,20 +300,21 @@ model IdVerification {
 // ─────────────────────────────── Punonjësit ───────────────────────────────
 
 model Staff {
-  id                 String    @id @default(uuid()) @db.Char(36)
-  email              String    @unique
+  id                 String       @id @default(uuid()) @db.Char(36)
+  email              String       @unique
   passwordHash       String
   totpSecret         String? // i enkriptuar
   firstName          String
   lastName           String
   roles              Json // StaffRole[]
-  active             Boolean   @default(true)
+  institution        Institution? // vetëm për specialistët
+  active             Boolean      @default(true)
   // Fjalëkalimi i përkohshëm nga superadmini: ndryshohet në hyrjen e parë
-  mustChangePassword Boolean   @default(false)
+  mustChangePassword Boolean      @default(false)
   lastLoginAt        DateTime?
-  createdById        String?   @db.Char(36)
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  createdById        String?      @db.Char(36)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
   idReviews         IdVerification[]
   assignedRequests  Request[]           @relation("AssignedSearcher")
@@ -316,6 +326,7 @@ model Staff {
   uploadedDocuments Document[]
   notifications     StaffNotification[]
   decidedAppeals    Appeal[]            @relation("AppealDecider")
+  assignments       Assignment[]
 }
 
 // ─────────────────────────────── Kërkesa ───────────────────────────────
@@ -375,6 +386,7 @@ model Request {
   staffNotifications   StaffNotification[]
   citizenNotifications CitizenNotification[]
   appeals              Appeal[]
+  assignments          Assignment[]
   // Ankimi i përcjellë te përgjegjësi: përgjigjja e rishikuar dërgohet pa pagesë të re
   appealForwarded      Boolean               @default(false)
 
@@ -506,6 +518,10 @@ model Document {
   responseId String?   @db.Char(36)
   response   Response? @relation(fields: [responseId], references: [id])
 
+  // Përgjigjja e një institucioni (specialisti)
+  assignmentId String?     @db.Char(36)
+  assignment   Assignment? @relation(fields: [assignmentId], references: [id])
+
   @@index([requestId, type])
   @@index([deleteAfter])
 }
@@ -573,6 +589,26 @@ model Response {
   files Document[]
 
   @@unique([requestId, version])
+}
+
+// Pjesa e një institucioni në kërkesë: specialisti ngarkon përgjigjen dhe vendos fletët.
+// Raundi 2, 3… krijohet kur Informacioni ia kthen kërkesën specialistëve pas një ankimi.
+model Assignment {
+  id            String      @id @default(uuid()) @db.Char(36)
+  requestId     String      @db.Char(36)
+  request       Request     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  institution   Institution
+  round         Int         @default(1)
+  pages         Int?
+  submittedAt   DateTime?
+  submittedById String?     @db.Char(36)
+  submittedBy   Staff?      @relation(fields: [submittedById], references: [id])
+  createdAt     DateTime    @default(now())
+
+  files Document[]
+
+  @@unique([requestId, institution, round])
+  @@index([institution, submittedAt])
 }
 
 // Ankimi i qytetarit për një përgjigje, brenda 14 ditëve kalendarike nga dërgimi

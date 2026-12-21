@@ -53,6 +53,8 @@ export class IdVerificationService {
           sizeBytes: front.size,
         },
       });
+      // Numri i kartës ruhet te llogaria; Informacioni e kontrollon te çdo kërkesë
+      await tx.citizen.update({ where: { id: citizenId }, data: { idDocumentNumber: documentNumber } });
       return tx.idVerification.create({
         data: { citizenId, typedDocumentNumber: documentNumber, frontDocumentId: doc.id, processedAt: new Date() },
       });

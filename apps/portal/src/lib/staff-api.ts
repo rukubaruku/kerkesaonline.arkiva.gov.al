@@ -8,7 +8,7 @@ import type {
   ResponseFileType,
   StaffNotificationItem,
   ConfirmPaymentInput,
-  IdReview,
+  Institution,
   StaffLoginChallenge,
   StaffLoginInput,
   StaffLoginResult,
@@ -51,9 +51,6 @@ export const staffApi = {
     request<StaffRequestDetail>(`/staff/requests/${id}/confirm-payment`, json('POST', data)),
   rejectSlip: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/reject-slip`, json('POST', { message })),
-  /** Fletët e përgjigjes: lëshon (ose korrigjon) faturën; 0 = pa fletë për pagesë */
-  setPages: (id: string, pages: number) =>
-    request<StaffRequestDetail>(`/staff/requests/${id}/pages`, json('POST', { pages })),
   confirmPagesPayment: (id: string, data: ConfirmPaymentInput) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/pages/confirm-payment`, json('POST', data)),
   rejectPagesSlip: (id: string, message: string) =>
@@ -62,7 +59,25 @@ export const staffApi = {
     `/api/staff/requests/${id}/pages/invoice.pdf${lang === 'en' ? '?lang=en' : ''}`,
   returnRequest: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/return`, json('POST', { message })),
-  markReady: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/ready`, json('POST')),
+  /** Informacioni ua dërgon kërkesën specialistëve të institucioneve të zgjedhura */
+  forward: (id: string, institutions: Institution[]) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/forward`, json('POST', { institutions })),
+  /** Specialisti: përgjigjja e institucionit të vet (superadmini jep institucionin) */
+  uploadAssignmentFile: (id: string, file: File, institution?: Institution) => {
+    const form = new FormData();
+    if (institution) form.append('institution', institution);
+    form.append('file', file);
+    return request<StaffRequestDetail>(`/staff/requests/${id}/assignment/files`, { method: 'POST', body: form });
+  },
+  removeAssignmentFile: (id: string, docId: string, institution?: Institution) =>
+    request<StaffRequestDetail>(
+      `/staff/requests/${id}/assignment/files/${docId}${institution ? `?institution=${institution}` : ''}`,
+      { method: 'DELETE' },
+    ),
+  submitAssignment: (id: string, pages: number, institution?: Institution) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/assignment/submit`, json('POST', { pages, institution })),
+  reopenAssignment: (id: string, institution?: Institution) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/assignment/reopen`, json('POST', { institution })),
   uploadResponseFile: (id: string, type: ResponseFileType, file: File) => {
     const form = new FormData();
     form.append('type', type);
@@ -74,8 +89,8 @@ export const staffApi = {
   sendResponse: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/response/send`, json('POST')),
   rejectAppeal: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/appeal/reject`, json('POST', { message })),
-  reviseAppeal: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/appeal/revise`, json('POST')),
-  forwardAppeal: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/appeal/forward`, json('POST')),
+  forwardAppeal: (id: string, institutions?: Institution[]) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/appeal/forward`, json('POST', { institutions })),
   reject: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/reject`, json('POST', { message })),
   addNote: (id: string, text: string) =>
@@ -91,11 +106,6 @@ export const staffApi = {
     const params = new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => !!e[1]));
     return request<AuditPage>(`/staff/audit?${params}`);
   },
-
-  idReviews: () => request<IdReview[]>('/staff/id-reviews'),
-  approveId: (verificationId: string) => request<void>(`/staff/id-reviews/${verificationId}/approve`, json('POST')),
-  rejectId: (verificationId: string, message: string) =>
-    request<void>(`/staff/id-reviews/${verificationId}/reject`, json('POST', { message })),
 };
 
 /** Punonjësi i identifikuar, ose null pa sesion */

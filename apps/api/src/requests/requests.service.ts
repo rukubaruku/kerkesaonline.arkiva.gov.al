@@ -54,7 +54,7 @@ export const REQUEST_DOCS_WHERE = {
 const DETAIL_INCLUDE = {
   ...FORM_INCLUDE,
   documents: { where: REQUEST_DOCS_WHERE, orderBy: { createdAt: 'asc' } },
-  // Përgjigjja shfaqet vetëm pasi e miraton përgjegjësi i Sektorit
+  // Përgjigjja shfaqet vetëm pasi Nënshkruesi e dërgon
   responses: {
     where: { publishedAt: { not: null } },
     orderBy: { version: 'desc' },
@@ -123,10 +123,6 @@ export class RequestsService {
   async create(citizenId: string, serviceType: ServiceType): Promise<BiographicRequestDetail> {
     const citizen = await this.prisma.citizen.findUniqueOrThrow({ where: { id: citizenId } });
     if (!citizen.emailVerifiedAt) throw new ForbiddenException({ message: 'Konfirmoni fillimisht email-in' });
-    if (env.CITIZEN_ID_CHECK === 'on' && citizen.idStatus !== 'E_VERIFIKUAR')
-      throw new ForbiddenException({
-        message: 'Kërkesat mund të bëhen pasi punonjësi i Informacionit të verifikojë profilin tuaj.',
-      });
 
     const drafts = await this.prisma.request.count({ where: { citizenId, status: 'DRAFT' } });
     if (drafts >= MAX_DRAFTS)
@@ -331,10 +327,6 @@ export class RequestsService {
   async submit(citizenId: string, id: string): Promise<BiographicRequestDetail> {
     const request = await this.load(citizenId, id);
     this.assertEditable(request);
-    if (env.CITIZEN_ID_CHECK === 'on' && request.citizen.idStatus !== 'E_VERIFIKUAR')
-      throw new ForbiddenException({
-        message: 'Kërkesa mund të dërgohet pasi të verifikohet karta e identitetit. Drafti mbetet i ruajtur.',
-      });
 
     const form = requestToForm(request);
     const issues = biographicIssues(
@@ -390,7 +382,7 @@ export class RequestsService {
       });
       await notifyStaff(
         tx,
-        await staffIdsWithRoles(tx, ['INFORMACION', 'PERGJEGJES']),
+        await staffIdsWithRoles(tx, ['INFORMACION']),
         id,
         `Kërkesë e re ${code} (${serviceLabels[request.serviceType].toLowerCase()}) nga ${request.citizen.firstName} ${request.citizen.lastName}. Pret pagesën.`,
       );
@@ -405,7 +397,7 @@ export class RequestsService {
   private async resubmit(request: RequestWithDetails): Promise<BiographicRequestDetail> {
     const inv = feeInvoice(request);
     const paid = inv?.status === 'E_KONFIRMUAR';
-    // Pas pagesës, kërkesa kthehet te përgjegjësi i Sektorit
+    // Pas pagesës, kërkesa kthehet te Informacioni, që t'ua dërgojë specialistëve
     const to = paid ? 'PRANUAR' : inv?.status === 'MANDAT_I_NGARKUAR' ? 'NE_VERIFIKIM' : 'PRET_PAGESEN';
     const now = new Date();
     let deadlineAt: Date | undefined;
@@ -452,7 +444,7 @@ export class RequestsService {
       });
       await notifyStaff(
         tx,
-        await staffIdsWithRoles(tx, paid ? ['PERGJEGJES'] : ['INFORMACION']),
+        await staffIdsWithRoles(tx, ['INFORMACION']),
         request.id,
         `Qytetari e plotësoi dhe e ridërgoi kërkesën ${request.code}.`,
       );
@@ -657,7 +649,7 @@ export class RequestsService {
           messageToCitizen: 'Mandati i pagesës për përgjigjen u ngarkua. Punonjësi do të verifikojë pagesën.',
         },
       });
-      const to = request.assignedToId ? [request.assignedToId] : await staffIdsWithRoles(tx, ['PERGJEGJES']);
+      const to = await staffIdsWithRoles(tx, ['INFORMACION']);
       await notifyStaff(
         tx,
         to,
@@ -801,7 +793,7 @@ export class RequestsService {
         lastName: r.citizen.lastName,
         phone: r.citizen.phone,
         idVerified: r.citizen.idStatus === 'E_VERIFIKUAR',
-        idCheckRequired: env.CITIZEN_ID_CHECK === 'on',
+        idCheckRequired: false,
       },
     };
   }

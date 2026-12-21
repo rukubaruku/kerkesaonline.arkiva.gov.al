@@ -71,6 +71,7 @@ export class AuthService {
         where: { id: pendingCard.id },
         data: { typedDocumentNumber: data.documentNumber },
       });
+      await this.prisma.citizen.update({ where: { id: citizen.id }, data: { idDocumentNumber: data.documentNumber } });
     }
 
     await this.issueCode(citizen);
@@ -108,15 +109,8 @@ export class AuthService {
       );
     }
 
-    // Me email-in e konfirmuar, karta shkon për verifikim te Informacioni
-    const card =
-      env.CITIZEN_ID_CHECK === 'on' && citizen.idStatus === 'E_PAVERIFIKUAR'
-        ? await this.prisma.idVerification.findFirst({ where: { citizenId, reviewedAt: null } })
-        : null;
-    await this.prisma.citizen.update({
-      where: { id: citizenId },
-      data: { emailVerifiedAt: new Date(), ...(card && { idStatus: 'PER_KONTROLL_MANUAL' }) },
-    });
+    // Profili nuk verifikohet më veçmas: kartën e kontrollon Informacioni te çdo kërkesë
+    await this.prisma.citizen.update({ where: { id: citizenId }, data: { emailVerifiedAt: new Date() } });
   }
 
   async resendCode(citizenId: string): Promise<void> {
@@ -154,11 +148,11 @@ export class AuthService {
       lastName: c.lastName,
       phone: c.phone,
       idStatus: c.idStatus,
-      idCheckRequired: env.CITIZEN_ID_CHECK === 'on',
+      idCheckRequired: false,
       unreadNotifications: await this.prisma.citizenNotification.count({ where: { citizenId: c.id, readAt: null } }),
       codeResendAvailableAt: resendAt ? resendAt.toISOString() : null,
       pendingEmail: c.pendingEmail,
-      idDocumentNumber: c.idStatus === 'E_VERIFIKUAR' ? c.idDocumentNumber : null,
+      idDocumentNumber: c.idDocumentNumber,
     };
   }
 

@@ -27,7 +27,8 @@ const schema = z.object({
   STAFF_2FA: z.enum(['on', 'off']).default('on'),
   // Verifikimi i profilit të qytetarit nga Informacioni (karta e identitetit e ngarkuar në regjistrim).
   // "off" e çaktivizon: mjafton konfirmimi i email-it.
-  CITIZEN_ID_CHECK: z.enum(['on', 'off']).default('on'),
+  // I vjetër: profili nuk verifikohet më; vlera injorohet
+  CITIZEN_ID_CHECK: z.string().optional(),
   MAIL_FROM: z.string().default('Arkiva Online <no-reply@example.al>'),
   // Fatura: përfituesi dhe të dhënat bankare ku paguan qytetari.
   // Të dhënat bankare shkruhen si tekst i lirë në dy skedarë (lexohen në çdo faturë, pa rinisje).
