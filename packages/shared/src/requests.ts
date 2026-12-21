@@ -26,16 +26,16 @@ export type RequestStatus =
 
 export const requestStatusLabels: Record<RequestStatus, string> = {
   DRAFT: 'E padërguar',
-  PRET_PAGESEN: 'Pret pagesën',
-  NE_VERIFIKIM: 'Në verifikim',
-  PER_PLOTESIM: 'Për plotësim',
+  PRET_PAGESEN: 'Paguani tarifën',
+  NE_VERIFIKIM: 'Pagesa në verifikim',
+  PER_PLOTESIM: 'Plotësoni dokumentet',
   REFUZUAR: 'E refuzuar',
   PRANUAR: 'Në trajtim',
   NE_SHQYRTIM: 'Në shqyrtim',
   NE_MIRATIM: 'Në miratim',
   PERGJIGJE_GATI: 'Përgjigjja gati',
   PRET_FOTOKOPJET: 'Paguani për kopjet',
-  PER_DERGIM: 'Për dërgim',
+  PER_DERGIM: 'Përgjigjja po nënshkruhet',
   PERFUNDUAR: 'E përfunduar',
   RISHIKIM: 'Ankim në shqyrtim',
 };
@@ -43,11 +43,18 @@ export const requestStatusLabels: Record<RequestStatus, string> = {
 /** Statuset siç i shohin punonjësit: tregojnë kush e ka kërkesën */
 export const staffStatusLabels: Record<RequestStatus, string> = {
   ...requestStatusLabels,
+  PRET_PAGESEN: 'Pret pagesën e tarifës',
+  NE_VERIFIKIM: 'Mandati për verifikim',
+  PER_PLOTESIM: 'Te qytetari për plotësim',
   PRANUAR: 'Për t’u dërguar te specialistët',
   NE_SHQYRTIM: 'Te specialistët',
   PRET_FOTOKOPJET: 'Pret pagesën për kopjet',
   PER_DERGIM: 'Për nënshkrim',
+  RISHIKIM: 'Ankim për shqyrtim',
 };
+
+/** Mandati i kopjeve është ngarkuar dhe pret verifikimin e Informacionit */
+export const pagesReviewLabel = { citizen: 'Pagesa për kopjet në verifikim', staff: 'Mandati i kopjeve për verifikim' };
 
 export const serviceLabels: Record<ServiceType, string> = {
   BIOGRAFIKE: 'Të dhëna biografike',
@@ -587,6 +594,8 @@ export interface RequestSummary {
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;
+  /** Mandati i pagesës për kopjet është ngarkuar dhe pret verifikimin */
+  pagesSlipInReview: boolean;
 }
 
 /** Skedarët e përgjigjes, siç i sheh qytetari pasi miratohet */
@@ -594,6 +603,13 @@ export type ResponseFileType = 'SHKRESE_PERCJELLESE' | 'MATERIAL_PERGJIGJE';
 export const responseFileLabels: Record<ResponseFileType, string> = {
   SHKRESE_PERCJELLESE: 'Shkresa',
   MATERIAL_PERGJIGJE: 'Përgjigjja',
+};
+
+/** Si i sheh qytetari skedarët e përgjigjes: shkresa e nënshkruar dhe dokumentet e specialistëve */
+export const citizenResponseFileLabels: Record<ResponseFileType | 'PERGJIGJE_SPECIALISTI', string> = {
+  SHKRESE_PERCJELLESE: 'Shkresa e nënshkruar',
+  MATERIAL_PERGJIGJE: 'Përgjigjja',
+  PERGJIGJE_SPECIALISTI: 'Dokument i përgjigjes',
 };
 
 /* ───────────── Ankimi ───────────── */
@@ -629,7 +645,9 @@ export const appealDeadline = (publishedAt: string | Date) =>
   new Date(new Date(publishedAt).getTime() + APPEAL_DAYS * 86_400_000);
 export interface ResponseFile {
   id: string;
-  type: ResponseFileType;
+  type: ResponseFileType | 'PERGJIGJE_SPECIALISTI';
+  /** Institucioni që e ngarkoi dokumentin (AQSH, ASHV, FA, MB) */
+  institution: string | null;
   originalName: string;
   mimeType: string;
   sizeBytes: number;

@@ -59,7 +59,13 @@ const DETAIL_INCLUDE = {
     where: { publishedAt: { not: null } },
     orderBy: { version: 'desc' },
     take: 1,
-    include: { files: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' } } },
+    include: {
+      files: {
+        where: { deletedAt: null },
+        orderBy: { createdAt: 'asc' },
+        include: { assignment: { select: { institution: true } } },
+      },
+    },
   },
   // Fatura e tarifës dhe ajo e fletëve të përgjigjes
   invoices: { orderBy: { issuedAt: 'desc' }, include: { paymentSlip: true } },
@@ -110,8 +116,9 @@ export class RequestsService {
       where: { citizenId },
       orderBy: { updatedAt: 'desc' },
       take: 100,
+      include: { invoices: { where: { type: 'FOTOKOPJE' }, orderBy: { issuedAt: 'desc' }, take: 1 } },
     });
-    return rows.map((r) => this.summary(r));
+    return rows.map((r) => this.summary(r, r.invoices[0]?.status === 'MANDAT_I_NGARKUAR'));
   }
 
   async get(citizenId: string, id: string): Promise<BiographicRequestDetail> {
@@ -694,7 +701,7 @@ export class RequestsService {
       throw new ConflictException({ message: 'Kërkesa është dërguar dhe nuk mund të ndryshohet më' });
   }
 
-  private summary(r: Prisma.RequestGetPayload<object>): RequestSummary {
+  private summary(r: Prisma.RequestGetPayload<object>, pagesSlipInReview = false): RequestSummary {
     const subject =
       r.relation === 'VETE_PERSONI'
         ? `${r.applicantFirstName} ${r.applicantLastName}`
@@ -703,14 +710,20 @@ export class RequestsService {
       id: r.id,
       code: r.code,
       serviceType: r.serviceType,
-      // Hapat e brendshëm: qytetari sheh "Në trajtim" derisa të lëshohet fatura e përgjigjes
+      // Hapat e brendshëm: qytetari sheh "Në trajtim" derisa të lëshohet fatura e kopjeve;
+      // pas ankimit të pranuar, "Ankim në shqyrtim" derisa të dërgohet përgjigjja e rishikuar
       status:
-        r.status === 'NE_MIRATIM' || r.status === 'NE_SHQYRTIM' || r.status === 'PERGJIGJE_GATI' ? 'PRANUAR' : r.status,
+        r.status === 'NE_SHQYRTIM' && r.appealForwarded
+          ? 'RISHIKIM'
+          : r.status === 'NE_MIRATIM' || r.status === 'NE_SHQYRTIM' || r.status === 'PERGJIGJE_GATI'
+            ? 'PRANUAR'
+            : r.status,
       priority: r.priority,
       subjectName: subject.trim(),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
       submittedAt: r.submittedAt?.toISOString() ?? null,
+      pagesSlipInReview,
     };
   }
 
@@ -755,7 +768,7 @@ export class RequestsService {
 
   private detail(r: RequestWithDetails): BiographicRequestDetail {
     return {
-      ...this.summary(r),
+      ...this.summary(r, r.status === 'PRET_FOTOKOPJET' && pagesInvoice(r)?.status === 'MANDAT_I_NGARKUAR'),
       form: requestToForm(r),
       documents: r.documents.map((d) => this.docDto(d)),
       invoice: this.invoiceDto(feeInvoice(r)),
@@ -766,7 +779,8 @@ export class RequestsService {
             version: r.responses[0].version,
             files: r.responses[0].files.map((f) => ({
               id: f.id,
-              type: f.type as ResponseFileType,
+              type: f.type as ResponseFileType | 'PERGJIGJE_SPECIALISTI',
+              institution: f.assignment?.institution ?? null,
               originalName: f.originalName,
               mimeType: f.mimeType,
               sizeBytes: f.sizeBytes,

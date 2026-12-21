@@ -178,6 +178,17 @@ export class StaffRequestsService {
             },
           },
         };
+      case 'te-pergjigjura':
+        return {
+          status: { in: ['NE_SHQYRTIM', 'PRET_FOTOKOPJET', 'PER_DERGIM', 'RISHIKIM'] },
+          NOT: this.tabWhere('per-zgjidhje', staff),
+          assignments: {
+            some: {
+              submittedAt: { not: null },
+              ...(staff.institution && !isAdmin(staff) && { institution: staff.institution }),
+            },
+          },
+        };
       case 'pagese-pergjigje':
         return { status: 'PRET_FOTOKOPJET' };
       case 'per-nenshkrim':
@@ -235,7 +246,7 @@ export class StaffRequestsService {
         take: 300,
         orderBy: { submittedAt: 'asc' },
         include: {
-          invoices: { where: { type: 'TARIFE' }, take: 1, orderBy: { issuedAt: 'desc' } },
+          invoices: { where: { type: { in: ['TARIFE', 'FOTOKOPJE'] } }, orderBy: { issuedAt: 'desc' } },
           assignments: { select: { institution: true, round: true, submittedAt: true } },
         },
       }),
@@ -276,8 +287,12 @@ export class StaffRequestsService {
               : fullName(r.subjectFirstName, null, r.subjectLastName),
           submittedAt: r.submittedAt?.toISOString() ?? null,
           deadlineAt: r.deadlineAt?.toISOString() ?? null,
-          invoiceStatus: r.invoices[0]?.status ?? null,
-          hasSlip: !!r.invoices[0]?.paymentSlipId,
+          invoiceStatus: r.invoices.find((i) => i.type === 'TARIFE')?.status ?? null,
+          // Mandat që pret verifikimin: i tarifës (Verifikim pagese) ose i kopjeve (Pagesa e kopjeve)
+          hasSlip:
+            r.status === 'PRET_FOTOKOPJET'
+              ? r.invoices.find((i) => i.type === 'FOTOKOPJE')?.status === 'MANDAT_I_NGARKUAR'
+              : !!r.invoices.find((i) => i.type === 'TARIFE')?.paymentSlipId,
           institutions: roundAssignments(r).map((a) => ({ institution: a.institution, done: !!a.submittedAt })),
           appealForwarded: r.appealForwarded,
         }),
@@ -856,7 +871,7 @@ export class StaffRequestsService {
     this.assertSigning(r);
     const response = r.responses[0];
     if (!response || response.publishedAt || !response.files.length)
-      throw new BadRequestException({ message: 'Ngarkoni përgjigjen e nënshkruar para se t’ia dërgoni qytetarit' });
+      throw new BadRequestException({ message: 'Ngarkoni shkresën e nënshkruar para se t’ia dërgoni qytetarit' });
     const appeal = r.appeals[0]?.status === 'HAPUR' ? r.appeals[0] : undefined;
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
@@ -870,6 +885,13 @@ export class StaffRequestsService {
         where: { id: response.id },
         data: { submittedAt: response.submittedAt ?? now, approvedById: staff.id, approvedAt: now, publishedAt: now },
       });
+      // Qytetari merr shkresën e nënshkruar dhe dokumentet që ngarkuan specialistët në këtë raund
+      const assignmentIds = roundAssignments(r).map((a) => a.id);
+      if (assignmentIds.length)
+        await tx.document.updateMany({
+          where: { assignmentId: { in: assignmentIds }, deletedAt: null },
+          data: { responseId: response.id },
+        });
       if (appeal)
         await tx.appeal.update({
           where: { id: appeal.id },
@@ -881,7 +903,7 @@ export class StaffRequestsService {
       appeal
         ? `Pas ankimit tuaj, përgjigjja për kërkesën ${r.code} u rishikua.`
         : `Përgjigjja për kërkesën ${r.code} ju është dërguar.`,
-      'Përgjigjen e nënshkruar elektronikisht e gjeni në llogarinë tuaj në Arkiva Online.',
+      'Shkresën e nënshkruar elektronikisht dhe dokumentet e përgjigjes i gjeni në llogarinë tuaj në Arkiva Online.',
       `Nëse nuk jeni dakord me përgjigjen, mund të bëni ankim nga faqja e kërkesës brenda ${APPEAL_DAYS} ditëve kalendarike.`,
     ]);
     return this.get(id, staff);
@@ -1129,7 +1151,7 @@ export class StaffRequestsService {
     if (!resp) return null;
     const file = (f: (typeof resp.files)[number]): StaffResponseFile => ({
       id: f.id,
-      type: f.type as ResponseFileType,
+      type: f.type as StaffResponseFile['type'],
       originalName: f.originalName,
       mimeType: f.mimeType,
       sizeBytes: f.sizeBytes,
@@ -1151,7 +1173,9 @@ export class StaffRequestsService {
           .filter((f) => f.type === 'SHKRESE_PERCJELLESE')
           .map(file)
           .at(-1) ?? null,
-      materials: resp.files.filter((f) => f.type === 'MATERIAL_PERGJIGJE').map(file),
+      materials: resp.files
+        .filter((f) => f.type === 'MATERIAL_PERGJIGJE' || f.type === 'PERGJIGJE_SPECIALISTI')
+        .map(file),
     };
   }
 

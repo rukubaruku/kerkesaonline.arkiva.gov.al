@@ -241,8 +241,7 @@
 
 .tabs__ink {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
+  top: 0;
   left: 0;
   border-radius: var(--radius-sm);
   background: var(--brand-grad);

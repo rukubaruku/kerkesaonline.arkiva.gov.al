@@ -7,13 +7,14 @@ import { AlertCircle, CheckCircle2, Download, FileText, Hourglass, Paperclip, Sc
 import {
   APPEAL_DAYS,
   appealDeadline,
-  responseFileLabels,
+  citizenResponseFileLabels,
   relationLabel,
   formatLek,
   invoiceStatusLabels,
   requestDocLabels,
   requestStatusLabels,
   staffStatusLabels,
+  pagesReviewLabel,
   type BiographicRequestDetail,
 } from '@arkiva/shared';
 import { Alert, Button, Field } from '../../components/form';
@@ -25,10 +26,22 @@ export { formatDate } from './format';
 import { formatDate } from './format';
 import { InvoiceButton, PagesPaymentSteps, PaymentSteps } from './payment';
 
-export function StatusBadge({ status, staff }: { status: BiographicRequestDetail['status']; staff?: boolean }) {
+export function StatusBadge({
+  status,
+  staff,
+  review,
+}: {
+  status: BiographicRequestDetail['status'];
+  staff?: boolean;
+  /** Mandati i kopjeve pret verifikimin */
+  review?: boolean;
+}) {
+  const inReview = review && status === 'PRET_FOTOKOPJET';
   return (
-    <span className="badge" data-status={status}>
-      {(staff ? staffStatusLabels : requestStatusLabels)[status]}
+    <span className="badge" data-status={inReview ? 'NE_VERIFIKIM' : status}>
+      {inReview
+        ? pagesReviewLabel[staff ? 'staff' : 'citizen']
+        : (staff ? staffStatusLabels : requestStatusLabels)[status]}
     </span>
   );
 }
@@ -174,7 +187,7 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
           <li>Kërkesë për të dhëna {d.serviceType === 'PRONESORE' ? 'pronësore' : 'biografike'}</li>
         </ol>
         <h1 className="page__title page__title--code">
-          {d.code} <StatusBadge status={d.status} />
+          {d.code} <StatusBadge status={d.status} review={d.pagesSlipInReview} />
         </h1>
         <p className="page__lead">
           {d.serviceType === 'PRONESORE' ? 'Pronari' : 'Për'} {subject}. Dërguar më{' '}
@@ -244,7 +257,10 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                         <a href={api.documentUrl(d.id, f.id)} target="_blank" rel="noreferrer" className="answer__file">
                           <FileText size={18} aria-hidden />
                           <span>
-                            <strong>{responseFileLabels[f.type]}</strong>
+                            <strong>
+                              {citizenResponseFileLabels[f.type]}
+                              {f.institution && ` · ${f.institution}`}
+                            </strong>
                             <small>{f.originalName}</small>
                           </span>
                           <Download size={16} aria-hidden className="answer__dl" />

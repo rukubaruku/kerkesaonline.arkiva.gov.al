@@ -4,7 +4,6 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
-  BellRing,
   BookUser,
   CheckCircle2,
   ChevronRight,
@@ -16,8 +15,6 @@ import { citizenReady, formatMobile, serviceLabels } from "@arkiva/shared";
 import { Alert, Button } from "../components/form";
 import { ApiError, api, queryClient, useMe } from "../lib/api";
 import { StatusBadge, formatDate } from "./request/request-page";
-import { formatDateTime } from "./request/format";
-import { refreshNotifications } from "../components/citizen-bell";
 
 /** Faqja e llogarisë: kërkesa e re dhe kërkesat e mia */
 export function AccountPage() {
@@ -31,18 +28,6 @@ export function AccountPage() {
     enabled: !!me,
     staleTime: 0,
   });
-  const inbox = useQuery({
-    queryKey: ["notifications"],
-    queryFn: api.notifications,
-    enabled: !!me && me.unreadNotifications > 0,
-    staleTime: 0,
-  });
-  const unreadItems = (inbox.data ?? []).filter((n) => !n.readAt).slice(0, 5);
-  const readOne = async (id: string, open?: string | null) => {
-    await api.readNotification(id).catch(() => undefined);
-    refreshNotifications();
-    if (open) navigate(`/kerkesa/${open}`);
-  };
   if (isLoading) return <PageSkeleton kind="account" />;
   if (!me) return <Navigate to="/hyrje" replace />;
   if (!citizenReady(me)) {
@@ -79,34 +64,6 @@ export function AccountPage() {
 
       <div className="account">
         <div className="account__main">
-          {unreadItems.length > 0 && (
-            <section className="panel" aria-label="Njoftimet e reja">
-              <div className="panel__body">
-                <h2 className="panel__title">Njoftimet e reja</h2>
-                <ul className="inbox" style={{ marginTop: 14 }}>
-                  {unreadItems.map((n) => (
-                    <li key={n.id} className="inbox__item">
-                      <BellRing size={18} aria-hidden />
-                      <div className="inbox__text">
-                        <span>{n.text}</span>
-                        <small>{formatDateTime(n.createdAt)}</small>
-                        <div className="inbox__actions">
-                          {n.requestId && (
-                            <Button size="sm" onClick={() => readOne(n.id, n.requestId)}>
-                              Hap kërkesën{n.requestCode ? ` ${n.requestCode}` : ""}
-                            </Button>
-                          )}
-                          <Button size="sm" variant="ghost" onClick={() => readOne(n.id)}>
-                            E lexova
-                          </Button>
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          )}
           {!!requests.data?.length && (
             <section className="panel">
               <div className="panel__body panel__body--list">
@@ -124,7 +81,7 @@ export function AccountPage() {
                         </span>
                       </span>
                       <span className="req__side">
-                        <StatusBadge status={r.status} />
+                        <StatusBadge status={r.status} review={r.pagesSlipInReview} />
                         <span className="req__date">
                           {r.status === "DRAFT"
                             ? `Ndryshuar ${formatDate(r.updatedAt)}`

@@ -38,7 +38,7 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
     topics: [
       'Kërkesat për nënshkrim',
       'Shkarkimi i përgjigjeve të specialistëve',
-      'Ngarkimi i përgjigjes së nënshkruar',
+      'Ngarkimi i shkresës së nënshkruar',
       'Dërgimi te qytetari',
     ],
   },
@@ -112,7 +112,7 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   },
   {
     q: 'Çfarë skedari ngarkoj si përgjigje?',
-    a: 'Vetëm PDF, deri në 20 MB për skedar. Mund të ngarkoni më shumë se një skedar. Specialistët e institucioneve të tjera nuk i shohin skedarët tuaj.',
+    a: 'Dokumentet që vërtetojnë përgjigjen, vetëm në PDF, deri në 20 MB për skedar. Mund të ngarkoni më shumë se një skedar. Qytetari i merr bashkë me shkresën e Nënshkruesit; specialistët e institucioneve të tjera nuk i shohin.',
     roles: ['SPECIALIST'],
   },
   {
@@ -126,13 +126,13 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
     roles: ['SPECIALIST'],
   },
   {
-    q: 'Si e nënshkruaj përgjigjen?',
-    a: 'Shkarkoni përgjigjet e specialistëve, nënshkruajini elektronikisht me mjetin tuaj të nënshkrimit dhe ngarkoni PDF-në e nënshkruar te „Përgjigjja për qytetarin”.',
+    q: 'Çfarë ngarkoj si Nënshkrues?',
+    a: 'Vetëm një shkresë PDF me përmbledhjen e përgjigjes, të nënshkruar elektronikisht me mjetin tuaj. Dokumentet që vërtetojnë përgjigjen i ngarkojnë specialistët; kur dërgoni, qytetari merr shkresën tuaj bashkë me to.',
     roles: ['NENSHKRUES'],
   },
   {
     q: 'Pse nuk aktivizohet „Dërgo te qytetari”?',
-    a: 'Butoni aktivizohet pasi Informacioni të konfirmojë pagesën për fletët dhe pasi të keni ngarkuar të paktën një PDF të nënshkruar.',
+    a: 'Butoni aktivizohet pasi Informacioni të konfirmojë pagesën për fletët dhe pasi të keni ngarkuar shkresën e nënshkruar.',
     roles: ['NENSHKRUES'],
   },
   {
@@ -142,7 +142,7 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   },
   {
     q: 'Si trajtohet ankimi?',
-    a: 'Informacioni e refuzon me arsye ose ua kthen specialistëve. Specialistët ngarkojnë përgjigjen e rishikuar, Nënshkruesi e nënshkruan dhe ia dërgon qytetarit pa pagesë të re.',
+    a: 'Informacioni e refuzon me arsye ose ua kthen specialistëve. Specialistët ngarkojnë dokumentet e rishikuara, Nënshkruesi ngarkon shkresën e re të nënshkruar dhe ia dërgon qytetarit pa pagesë të re.',
     roles: ALL,
   },
   {

@@ -59,7 +59,7 @@ export const staffRoleDescriptions: Record<StaffRole, string> = {
   SPECIALIST:
     'Zgjidh kërkesat e dërguara institucionit të vet: ngarkon përgjigjen dhe vendos numrin e fletëve. Specialisti i fundit i dërgon qytetarit faturën e përbashkët.',
   NENSHKRUES:
-    'Nënshkruan elektronikisht përgjigjen, e ngarkon te kërkesa dhe ia dërgon qytetarit pasi të paguhen fletët.',
+    'Ngarkon shkresën e nënshkruar elektronikisht me përmbledhjen e përgjigjes dhe ia dërgon qytetarit, bashkë me dokumentet e specialistëve, pasi të paguhen kopjet.',
 };
 
 export const STAFF_PASSWORD_MIN = 8;
@@ -210,6 +210,7 @@ export type QueueTab =
   | 'plotesim'
   | 'te-specialistet'
   | 'per-zgjidhje'
+  | 'te-pergjigjura'
   | 'pagese-pergjigje'
   | 'per-nenshkrim'
   | 'ankime'
@@ -227,11 +228,13 @@ export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] 
   { key: 'te-specialistet', label: 'Te specialistët', roles: ['INFORMACION', 'NENSHKRUES'] },
   // Specialisti: kërkesat ku institucioni i tij ende nuk ka dërguar përgjigjen
   { key: 'per-zgjidhje', label: 'Për zgjidhje', roles: ['SPECIALIST'] },
+  // Specialisti: përgjigjja e institucionit u dërgua, kërkesa ende nuk është mbyllur
+  { key: 'te-pergjigjura', label: 'Të përgjigjura', roles: ['SPECIALIST'] },
   { key: 'pagese-pergjigje', label: 'Pagesa e kopjeve', roles: ['INFORMACION', 'NENSHKRUES'] },
   { key: 'per-nenshkrim', label: 'Për nënshkrim', roles: ['NENSHKRUES', 'INFORMACION'] },
   { key: 'ankime', label: 'Ankime', roles: ['INFORMACION'] },
   { key: 'perfunduar', label: 'Përfunduar', roles: ['INFORMACION', 'NENSHKRUES', 'SPECIALIST'] },
-  { key: 'refuzuar', label: 'Refuzuar', roles: ['INFORMACION', 'NENSHKRUES'] },
+  { key: 'refuzuar', label: 'Refuzuar', roles: ['INFORMACION'] },
 ];
 
 export const queueTabsFor = (roles: StaffRole[]) =>

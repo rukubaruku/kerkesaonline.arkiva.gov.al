@@ -17,6 +17,7 @@ const EMPTY: Record<QueueTab, string> = {
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
   'te-specialistet': 'Nuk ka kërkesa te specialistët.',
   'per-zgjidhje': 'Nuk ka kërkesa për zgjidhje.',
+  'te-pergjigjura': 'Nuk ka kërkesa të përgjigjura që presin mbylljen.',
   'pagese-pergjigje': 'Nuk ka kërkesa në pritje të pagesës për kopjet.',
   'per-nenshkrim': 'Nuk ka përgjigje për nënshkrim.',
   ankime: 'Nuk ka ankime.',
@@ -65,12 +66,21 @@ export function QueuePage() {
 
   // Treguesi i skedës aktive rrëshqet nga njëra skedë te tjetra
   const tabsRef = useRef<HTMLDivElement>(null);
-  const [ink, setInk] = useState<{ width: number; transform: string } | null>(null);
+  const [ink, setInk] = useState<{ width: number; height: number; transform: string } | null>(null);
   const active = q ? null : tab;
   useLayoutEffect(() => {
     const place = () => {
       const el = tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-      setInk(el ? { width: el.offsetWidth, transform: `translateX(${el.offsetLeft}px)` } : null);
+      // Menutë kalojnë në disa rreshta kur nuk nxënë; treguesi ndjek edhe rreshtin
+      setInk(
+        el
+          ? {
+              width: el.offsetWidth,
+              height: el.offsetHeight,
+              transform: `translate(${el.offsetLeft}px, ${el.offsetTop}px)`,
+            }
+          : null,
+      );
     };
     place();
     window.addEventListener('resize', place);
@@ -162,8 +172,8 @@ export function QueuePage() {
                   <td>{r.subjectName}</td>
                   <td className="hide-md muted">{r.applicantName}</td>
                   <td>
-                    <StatusBadge status={r.status} staff />
-                    {r.status === 'NE_VERIFIKIM' && r.hasSlip && (
+                    <StatusBadge status={r.status} staff review={r.hasSlip} />
+                    {(r.status === 'NE_VERIFIKIM' || r.status === 'PRET_FOTOKOPJET') && r.hasSlip && (
                       <span className="flag flag--plain" title="Mandati i ngarkuar">
                         <Paperclip size={13} aria-hidden />
                       </span>

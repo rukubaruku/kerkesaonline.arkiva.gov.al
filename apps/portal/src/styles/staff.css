@@ -192,6 +192,7 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 5px;
   margin-bottom: 16px;
@@ -199,8 +200,6 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .tab {
@@ -235,7 +234,20 @@
   box-shadow: 0 4px 12px -6px var(--brand-ring);
 }
 
+.tab {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .tab {
+    padding: 7px 10px;
+    font-size: 13.5px;
+    gap: 6px;
+  }
+}
+
 .tab__count {
+  flex-shrink: 0;
   font-size: 12px;
   min-width: 22px;
   text-align: center;

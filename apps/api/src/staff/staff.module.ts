@@ -43,7 +43,10 @@ import { StaffAuthController } from './staff-auth.controller';
 import { CurrentStaff, Roles, StaffGuard } from './staff-http';
 import { StaffRequestsService } from './staff-requests.service';
 
-const responseFileSchema = zod.object({ type: zod.literal('MATERIAL_PERGJIGJE').default('MATERIAL_PERGJIGJE') });
+// Nënshkruesi ngarkon shkresën e nënshkruar; MATERIAL_PERGJIGJE mbetet për përgjigjet e vjetra
+const responseFileSchema = zod.object({
+  type: zod.enum(['SHKRESE_PERCJELLESE', 'MATERIAL_PERGJIGJE']).default('SHKRESE_PERCJELLESE'),
+});
 /** Superadmini zgjedh institucionin kur vepron në vend të specialistit; specialisti përdor gjithmonë të vetin */
 const institutionField = zod.enum(['AQSH', 'ASHV', 'FA', 'MB']).optional();
 const assignmentFileSchema = zod.object({ institution: institutionField });

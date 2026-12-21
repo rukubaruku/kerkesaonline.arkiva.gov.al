@@ -114,11 +114,11 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         q: 'Si e ndjek kërkesën time?',
         a: [
           'Në llogari, te „Kërkesat e mia”, shihni statusin e çdo kërkese. Për çdo hap merrni njoftim me email dhe te zilja në krye të faqes.',
-          'Statuset kryesore: Pret pagesën → Në verifikim → Në trajtim → Paguani për kopjet → E përfunduar. Nëse bëni ankim, kërkesa kalon në “Ankim në shqyrtim”.',
+          'Statuset kryesore: Paguani tarifën → Pagesa në verifikim → Në trajtim → Paguani për kopjet → Përgjigjja po nënshkruhet → E përfunduar. Nëse bëni ankim, kërkesa kalon në “Ankim në shqyrtim”.',
         ],
       },
       {
-        q: 'Kërkesa m’u kthye „Për plotësim”. Çfarë do të thotë?',
+        q: 'Kërkesa m’u kthye „Plotësoni dokumentet”. Çfarë do të thotë?',
         a: [
           'Arkivit i duhet një informacion ose dokument shtesë. Hapni kërkesën, lexoni shpjegimin, plotësoni atë që mungon dhe dërgojeni përsëri. Pagesa e bërë nuk humbet.',
         ],

@@ -777,8 +777,8 @@ function AssignmentsPanel({ detail, me }: { detail: StaffRequestDetail; me: Staf
         </div>
         {can(me.roles, 'signer') && ['PRET_FOTOKOPJET', 'PER_DERGIM'].includes(detail.status) && (
           <p className="muted" style={{ fontSize: 13.5, marginTop: 4 }}>
-            Shkarkoni përgjigjet, nënshkruajini elektronikisht dhe ngarkoni PDF-në e nënshkruar te „Përgjigjja për
-            qytetarin”.
+            Shqyrtoni përgjigjet e specialistëve dhe ngarkoni te „Përgjigjja për qytetarin” shkresën tuaj të nënshkruar
+            elektronikisht, me përmbledhjen e përgjigjes. Qytetari merr shkresën bashkë me dokumentet e specialistëve.
           </p>
         )}
         {list.map((a) => (
@@ -945,7 +945,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
   const [error, setError] = useState<string | null>(null);
 
   const { m: upload, progress } = useUploadPdfs(
-    (f) => staffApi.uploadResponseFile(detail.id, 'MATERIAL_PERGJIGJE', f),
+    (f) => staffApi.uploadResponseFile(detail.id, 'SHKRESE_PERCJELLESE', f),
     setError,
   );
   const remove = useMutation({
@@ -993,7 +993,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
               <Stamp size={16} aria-hidden />
               <div>
                 <strong>{draft || editable ? 'Përgjigjja e dërguar më parë' : 'Përgjigjja e dërguar'}</strong>
-                <small>E nënshkruar elektronikisht. Qytetari e gjen në llogari.</small>
+                <small>Shkresa e nënshkruar dhe dokumentet e specialistëve. Qytetari i gjen në llogari.</small>
               </div>
             </div>
             <ul className="rfiles">
@@ -1012,11 +1012,12 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
                 <div>
                   <strong>
                     {step(2)}
-                    {sent ? 'Përgjigjja e rishikuar, e nënshkruar' : 'Përgjigjja e nënshkruar'}
+                    {sent ? 'Shkresa e nënshkruar pas ankimit' : 'Shkresa e nënshkruar'}
                   </strong>
                   <small>
-                    Shkarkoni përgjigjet e specialistëve, nënshkruajini elektronikisht dhe ngarkoni PDF-në e nënshkruar,
-                    deri në {RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB.
+                    Një shkresë PDF, e nënshkruar elektronikisht, me përmbledhjen e përgjigjes (deri në{' '}
+                    {RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB). Me dërgimin, qytetari merr shkresën dhe dokumentet që
+                    ngarkuan specialistët.
                   </small>
                 </div>
               </div>
@@ -1037,9 +1038,8 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
               {editable && (
                 <div className="response__upload">
                   <UploadButton
-                    label={files.length ? 'Shto skedar tjetër' : 'Ngarko përgjigjen e nënshkruar (PDF)'}
+                    label={files.length ? 'Zëvendëso shkresën' : 'Ngarko shkresën e nënshkruar (PDF)'}
                     accept="application/pdf"
-                    multiple
                     busy={upload.isPending}
                     onFiles={(list) => {
                       setError(null);
@@ -1073,7 +1073,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
                       Dërgimi aktivizohet pasi Informacioni të konfirmojë pagesën për fletët.
                     </span>
                   ) : (
-                    !files.length && <span className="muted">Ngarkoni përgjigjen që të aktivizohet dërgimi.</span>
+                    !files.length && <span className="muted">Ngarkoni shkresën që të aktivizohet dërgimi.</span>
                   )}
                   <Button
                     loading={send.isPending}
@@ -1283,7 +1283,8 @@ export function StaffRequestPage() {
             <li>{d.serviceType === 'PRONESORE' ? 'Të dhëna pronësore' : 'Të dhëna biografike'}</li>
           </ol>
           <h1 className="page__title page__title--code">
-            <span className="mono">{d.code}</span> <StatusBadge status={d.status} staff />
+            <span className="mono">{d.code}</span>{' '}
+            <StatusBadge status={d.status} staff review={d.pagesInvoice?.status === 'MANDAT_I_NGARKUAR'} />
             {d.priority === 'PERSHPEJTUAR' && (
               <span className="badge badge--fast">
                 <Zap size={12} aria-hidden /> I përshpejtuar
