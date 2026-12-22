@@ -15,7 +15,7 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
       'Pranimi, kthimi për plotësim ose refuzimi',
       'Printimi i kërkesës për protokoll',
       'Dërgimi te specialistët e AQSH, ASHV, FA, MB',
-      'Verifikimi i pagesës për fletët e përgjigjes',
+      'Verifikimi i pagesës për kopjet',
       'Shqyrtimi i ankimeve',
     ],
   },
@@ -37,7 +37,7 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
     title: 'Nënshkrimi dhe dërgimi i përgjigjes',
     topics: [
       'Kërkesat për nënshkrim',
-      'Shkarkimi i përgjigjeve të specialistëve',
+      'Shqyrtimi i përgjigjeve të specialistëve',
       'Ngarkimi i shkresës së nënshkruar',
       'Dërgimi te qytetari',
     ],
@@ -157,9 +157,6 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   },
 ];
 
-/** Manualet dhe videot po ribëhen për rrjedhën e re; deri atëherë shfaqet një njoftim në vend të tyre */
-const MATERIALS_READY = false;
-
 const manualUrl = (file: string) => `${BASE}/manuali-${file}.pdf`;
 
 export function StaffHelpPage() {
@@ -180,88 +177,7 @@ export function StaffHelpPage() {
         </div>
       </div>
 
-      {MATERIALS_READY ? (
-        <>
-          <div className="help__top">
-            <section className="panel help__manual" aria-labelledby="staff-manual-title">
-              <div className="help__manual-icon" aria-hidden>
-                <FileDown size={26} />
-              </div>
-              <div>
-                <h2 className="panel__title" id="staff-manual-title">
-                  {mine.length > 1 ? 'Manualet tuaja' : 'Manuali juaj'}
-                </h2>
-                <p className="panel__desc">
-                  Udhëzues hap pas hapi me pamje nga ekrani: hyrja në panel, menutë dhe çdo veprim që bëni në rolin
-                  tuaj.
-                </p>
-                <div className="staff-help__manuals">
-                  {mine.map((m) => (
-                    <a
-                      key={m.role}
-                      className="btn btn--primary"
-                      href={manualUrl(m.file)}
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      <FileDown size={16} aria-hidden />
-                      {mine.length > 1 ? `Manuali: ${staffRoleLabels[m.role]}` : 'Hap manualin (PDF)'}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            </section>
-            <section className="panel help__contact" aria-labelledby="staff-roles-title">
-              <h2 className="panel__title" id="staff-roles-title">
-                {roles.length > 1 ? 'Rolet tuaja' : 'Roli juaj'}
-              </h2>
-              {roles.map((r) => (
-                <div key={r} className="staff-help__role">
-                  <strong>{staffRoleLabels[r]}</strong>
-                  <span>{staffRoleDescriptions[r]}</span>
-                </div>
-              ))}
-            </section>
-          </div>
-
-          <h2 className="help__h2">{materials.length > 1 ? 'Videot udhëzuese' : 'Videoja udhëzuese'}</h2>
-          {admin && (
-            <p className="staff-help__note">
-              Si Superadmin shihni edhe materialet e roleve të tjera, që të ndihmoni kolegët.
-            </p>
-          )}
-          <div className="staff-help__videos">
-            {materials.map((m) => (
-              <article key={m.role} className="panel staff-help__video">
-                <video
-                  controls
-                  preload="none"
-                  poster={`${BASE}/video-${m.file}.jpg`}
-                  src={`${BASE}/video-${m.file}.mp4`}
-                  aria-label={`Video: ${staffRoleLabels[m.role]}`}
-                />
-                <div className="staff-help__video-body">
-                  <span className="staff-help__kicker">
-                    <PlayCircle size={15} aria-hidden />
-                    {staffRoleLabels[m.role]}
-                  </span>
-                  <h3>{m.title}</h3>
-                  <ul>
-                    {m.topics.map((t) => (
-                      <li key={t}>{t}</li>
-                    ))}
-                  </ul>
-                  {admin && !roles.includes(m.role) && (
-                    <a className="staff-help__pdf" href={manualUrl(m.file)} target="_blank" rel="noopener">
-                      <FileDown size={14} aria-hidden /> Manuali (PDF)
-                    </a>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      ) : (
+      <>
         <div className="help__top">
           <section className="panel help__manual" aria-labelledby="staff-manual-title">
             <div className="help__manual-icon" aria-hidden>
@@ -269,12 +185,19 @@ export function StaffHelpPage() {
             </div>
             <div>
               <h2 className="panel__title" id="staff-manual-title">
-                Manuali dhe videoja po përditësohen
+                {mine.length > 1 ? 'Manualet tuaja' : 'Manuali juaj'}
               </h2>
               <p className="panel__desc">
-                Materialet udhëzuese po ribëhen sipas rrjedhës së re të punës. Ndërkohë, pyetjet më poshtë shpjegojnë
-                çdo veprim të rolit tuaj.
+                Udhëzues hap pas hapi me pamje nga ekrani: hyrja në panel, menutë dhe çdo veprim që bëni në rolin tuaj.
               </p>
+              <div className="staff-help__manuals">
+                {mine.map((m) => (
+                  <a key={m.role} className="btn btn--primary" href={manualUrl(m.file)} target="_blank" rel="noopener">
+                    <FileDown size={16} aria-hidden />
+                    {mine.length > 1 ? `Manuali: ${staffRoleLabels[m.role]}` : 'Hap manualin (PDF)'}
+                  </a>
+                ))}
+              </div>
             </div>
           </section>
           <section className="panel help__contact" aria-labelledby="staff-roles-title">
@@ -289,7 +212,44 @@ export function StaffHelpPage() {
             ))}
           </section>
         </div>
-      )}
+
+        <h2 className="help__h2">{materials.length > 1 ? 'Videot udhëzuese' : 'Videoja udhëzuese'}</h2>
+        {admin && (
+          <p className="staff-help__note">
+            Si Superadmin shihni edhe materialet e roleve të tjera, që të ndihmoni kolegët.
+          </p>
+        )}
+        <div className="staff-help__videos">
+          {materials.map((m) => (
+            <article key={m.role} className="panel staff-help__video">
+              <video
+                controls
+                preload="none"
+                poster={`${BASE}/video-${m.file}.jpg`}
+                src={`${BASE}/video-${m.file}.mp4`}
+                aria-label={`Video: ${staffRoleLabels[m.role]}`}
+              />
+              <div className="staff-help__video-body">
+                <span className="staff-help__kicker">
+                  <PlayCircle size={15} aria-hidden />
+                  {staffRoleLabels[m.role]}
+                </span>
+                <h3>{m.title}</h3>
+                <ul>
+                  {m.topics.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+                {admin && !roles.includes(m.role) && (
+                  <a className="staff-help__pdf" href={manualUrl(m.file)} target="_blank" rel="noopener">
+                    <FileDown size={14} aria-hidden /> Manuali (PDF)
+                  </a>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      </>
 
       <h2 className="help__h2">Pyetje të shpeshta</h2>
       <div className="help__list">

@@ -55,7 +55,7 @@ export const RESPONSE_MATERIALS_MAX = 30;
 export const staffRoleDescriptions: Record<StaffRole, string> = {
   ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe auditimi i veprimeve.',
   INFORMACION:
-    'Verifikon pagesat, printon kërkesën dhe ua dërgon specialistëve, verifikon pagesën për fletët e përgjigjes dhe shqyrton ankimet.',
+    'Verifikon pagesat, printon kërkesën dhe ua dërgon specialistëve, verifikon pagesën për kopjet dhe shqyrton ankimet.',
   SPECIALIST:
     'Zgjidh kërkesat e dërguara institucionit të vet: ngarkon përgjigjen dhe vendos numrin e fletëve. Specialisti i fundit i dërgon qytetarit faturën e përbashkët.',
   NENSHKRUES:
