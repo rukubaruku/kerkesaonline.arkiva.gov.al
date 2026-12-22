@@ -27,6 +27,7 @@ import {
   ROLE_GROUPS,
   confirmPaymentSchema,
   forwardSchema,
+  institutionEnum,
   responsePagesSchema,
   staffMessageSchema,
   staffNoteSchema,
@@ -48,10 +49,10 @@ const responseFileSchema = zod.object({
   type: zod.enum(['SHKRESE_PERCJELLESE', 'MATERIAL_PERGJIGJE']).default('SHKRESE_PERCJELLESE'),
 });
 /** Superadmini zgjedh institucionin kur vepron në vend të specialistit; specialisti përdor gjithmonë të vetin */
-const institutionField = zod.enum(['AQSH', 'ASHV', 'FA', 'MB']).optional();
+const institutionField = institutionEnum.optional();
 const assignmentFileSchema = zod.object({ institution: institutionField });
 const assignmentSubmitSchema = responsePagesSchema.extend({ institution: institutionField });
-const appealForwardSchema = zod.object({ institutions: zod.array(zod.enum(['AQSH', 'ASHV', 'FA', 'MB'])).optional() });
+const appealForwardSchema = zod.object({ institutions: zod.array(institutionEnum).optional() });
 
 const activeSchema = zod.object({ active: zod.boolean() });
 
@@ -152,11 +153,11 @@ export class StaffRequestsController {
     res.end(pdf);
   }
 
-  /* Informacioni: plotësimi, refuzimi dhe dërgimi te specialistët */
+  /* Informacioni dhe Përgjegjësi i sektorit: plotësimi, refuzimi dhe shpërndarja te specialistët */
 
   @Post(':id/return')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.payment)
+  @Roles(...ROLE_GROUPS.payment, ...ROLE_GROUPS.distributor)
   returnForCompletion(
     @CurrentStaff() staff: Staff,
     @Param('id', uuid) id: string,
@@ -178,7 +179,7 @@ export class StaffRequestsController {
 
   @Post(':id/forward')
   @HttpCode(200)
-  @Roles(...ROLE_GROUPS.payment)
+  @Roles(...ROLE_GROUPS.distributor)
   forward(
     @CurrentStaff() staff: Staff,
     @Param('id', uuid) id: string,
@@ -288,9 +289,16 @@ export class StaffRequestsController {
     return this.service.rejectAppeal(staff, id, body.message);
   }
 
-  @Post(':id/appeal/forward')
+  @Post(':id/appeal/escalate')
   @HttpCode(200)
   @Roles(...ROLE_GROUPS.payment)
+  escalateAppeal(@CurrentStaff() staff: Staff, @Param('id', uuid) id: string) {
+    return this.service.escalateAppeal(staff, id);
+  }
+
+  @Post(':id/appeal/forward')
+  @HttpCode(200)
+  @Roles(...ROLE_GROUPS.distributor)
   forwardAppeal(
     @CurrentStaff() staff: Staff,
     @Param('id', uuid) id: string,

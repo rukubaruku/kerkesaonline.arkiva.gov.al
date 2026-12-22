@@ -59,7 +59,7 @@ export const staffApi = {
     `/api/staff/requests/${id}/pages/invoice.pdf${lang === 'en' ? '?lang=en' : ''}`,
   returnRequest: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/return`, json('POST', { message })),
-  /** Informacioni ua dërgon kërkesën specialistëve të institucioneve të zgjedhura */
+  /** Përgjegjësi i sektorit ua shpërndan kërkesën specialistëve të institucioneve të zgjedhura */
   forward: (id: string, institutions: Institution[]) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/forward`, json('POST', { institutions })),
   /** Specialisti: përgjigjja e institucionit të vet (superadmini jep institucionin) */
@@ -89,6 +89,7 @@ export const staffApi = {
   sendResponse: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/response/send`, json('POST')),
   rejectAppeal: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/appeal/reject`, json('POST', { message })),
+  escalateAppeal: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/appeal/escalate`, json('POST')),
   forwardAppeal: (id: string, institutions?: Institution[]) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/appeal/forward`, json('POST', { institutions })),
   reject: (id: string, message: string) =>

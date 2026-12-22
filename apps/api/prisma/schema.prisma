@@ -16,15 +16,19 @@ datasource db {
 // Rolet ruhen si JSON te Staff.roles; ky enum shërben vetëm si dokumentim
 enum StaffRole {
   ADMIN // Superadmin: çdo veprim në sistem dhe regjistri i veprimeve
-  INFORMACION // Informacioni: verifikon pagesat, printon kërkesën dhe ua dërgon specialistëve
-  SPECIALIST // Zgjidhësi i kërkesës në një institucion (AQSH, ASHV, FA, MB)
+  INFORMACION // Informacioni: verifikon pagesat, printon kërkesën për protokoll, shqyrton ankimet
+  PERGJEGJES_SEKTORI // Përgjegjësi i sektorit: ua shpërndan kërkesën dhe ankimin e pranuar specialistëve
+  SPECIALIST // Zgjidhësi i kërkesës në një institucion (AQSH, ASHV Tiranë/Fier/Lezhë/Elbasan, FA, MB)
   NENSHKRUES // Nënshkruan elektronikisht përgjigjen dhe ia dërgon qytetarit
 }
 
 // Institucioni ku punon specialisti; një kërkesë mund t'u dërgohet disa institucioneve
 enum Institution {
   AQSH
-  ASHV
+  ASHV_TIRANE
+  ASHV_FIER
+  ASHV_LEZHE
+  ASHV_ELBASAN
   FA
   MB
 }

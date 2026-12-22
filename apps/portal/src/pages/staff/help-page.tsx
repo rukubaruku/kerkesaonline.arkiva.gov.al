@@ -9,12 +9,11 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
   {
     role: 'INFORMACION',
     file: 'informacioni',
-    title: 'Pagesat, printimi, dërgimi te specialistët dhe ankimet',
+    title: 'Pagesat, printimi dhe ankimet',
     topics: [
       'Kontrolli i mandatit dhe i dokumentacionit',
       'Pranimi, kthimi për plotësim ose refuzimi',
       'Printimi i kërkesës për protokoll',
-      'Dërgimi te specialistët e AQSH, ASHV, FA, MB',
       'Verifikimi i pagesës për kopjet',
       'Shqyrtimi i ankimeve',
     ],
@@ -55,8 +54,8 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
   },
 ];
 
-const ALL: StaffRole[] = ['INFORMACION', 'SPECIALIST', 'NENSHKRUES', 'ADMIN'];
-const STAFF: StaffRole[] = ['INFORMACION', 'SPECIALIST', 'NENSHKRUES'];
+const ALL: StaffRole[] = ['INFORMACION', 'PERGJEGJES_SEKTORI', 'SPECIALIST', 'NENSHKRUES', 'ADMIN'];
+const STAFF: StaffRole[] = ['INFORMACION', 'PERGJEGJES_SEKTORI', 'SPECIALIST', 'NENSHKRUES'];
 
 /** Pyetjet e shpeshta; secili sheh vetëm ato të roleve të veta */
 const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
@@ -101,9 +100,19 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
     roles: ['INFORMACION'],
   },
   {
-    q: 'Kujt ia dërgoj kërkesën?',
-    a: 'Te „Dërgo te specialistët” zgjidhni një ose më shumë institucione (AQSH, ASHV, FA, MB), sipas asaj që kërkohet. Specialistët e secilit institucion e shohin menjëherë te „Për zgjidhje”.',
+    q: 'Kush ua dërgon kërkesën specialistëve?',
+    a: 'Përgjegjësi i sektorit. Pasi konfirmoni pagesën, kërkesa i shkon automatikisht te „Për shpërndarje”. Ju e printoni për protokoll.',
     roles: ['INFORMACION'],
+  },
+  {
+    q: 'Kujt ia shpërndaj kërkesën?',
+    a: 'Te „Shpërndaje te specialistët” zgjidhni një ose më shumë institucione (AQSH, ASHV Tiranë, ASHV Fier, ASHV Lezhë, ASHV Elbasan, FA, MB), sipas asaj që kërkohet. Specialistët e secilit institucion e shohin menjëherë te „Për zgjidhje”.',
+    roles: ['PERGJEGJES_SEKTORI'],
+  },
+  {
+    q: 'Mungojnë dokumente te kërkesa.',
+    a: 'Shtypni „Kërko dokumente shtesë” dhe shkruani çfarë mungon. Qytetari i plotëson pa paguar sërish dhe kërkesa kthehet te „Për shpërndarje”.',
+    roles: ['PERGJEGJES_SEKTORI'],
   },
   {
     q: 'Kush e dërgon faturën e fletëve?',
@@ -142,7 +151,7 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   },
   {
     q: 'Si trajtohet ankimi?',
-    a: 'Informacioni e refuzon me arsye ose ua kthen specialistëve. Specialistët ngarkojnë dokumentet e rishikuara, Nënshkruesi ngarkon shkresën e re të nënshkruar dhe ia dërgon qytetarit pa pagesë të re.',
+    a: 'Informacioni e refuzon me arsye ose e pranon për rishqyrtim. Ankimi i pranuar del te „Ankime për shpërndarje” dhe Përgjegjësi i sektorit zgjedh specialistët. Specialistët ngarkojnë dokumentet e rishikuara, Nënshkruesi ngarkon shkresën e re të nënshkruar dhe ia dërgon qytetarit pa pagesë të re.',
     roles: ALL,
   },
   {
@@ -191,6 +200,7 @@ export function StaffHelpPage() {
                 Udhëzues hap pas hapi me pamje nga ekrani: hyrja në panel, menutë dhe çdo veprim që bëni në rolin tuaj.
               </p>
               <div className="staff-help__manuals">
+                {mine.length === 0 && <p className="muted">Manuali për rolin tuaj po përgatitet.</p>}
                 {mine.map((m) => (
                   <a key={m.role} className="btn btn--primary" href={manualUrl(m.file)} target="_blank" rel="noopener">
                     <FileDown size={16} aria-hidden />
@@ -214,6 +224,7 @@ export function StaffHelpPage() {
         </div>
 
         <h2 className="help__h2">{materials.length > 1 ? 'Videot udhëzuese' : 'Videoja udhëzuese'}</h2>
+        {materials.length === 0 && <p className="staff-help__note">Videoja për rolin tuaj po përgatitet.</p>}
         {admin && (
           <p className="staff-help__note">
             Si Superadmin shihni edhe materialet e roleve të tjera, që të ndihmoni kolegët.

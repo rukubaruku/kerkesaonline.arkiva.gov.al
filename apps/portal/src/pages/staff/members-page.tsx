@@ -6,6 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Check, CheckCircle2, Copy, KeyRound, Pencil, UserPlus, X } from 'lucide-react';
 import {
   INSTITUTIONS,
+  institutionLabel,
+  institutionLabels,
   STAFF_ROLES,
   staffMemberSchema,
   staffRoleDescriptions,
@@ -197,12 +199,12 @@ function MemberDialog({
                       onChange={() => setValue('institution', i, { shouldValidate: !!errors.institution })}
                     />
                     <Check size={14} aria-hidden className="chip__tick" />
-                    {i}
+                    {institutionLabels[i]}
                   </label>
                 ))}
               </div>
               <p className="field__hint">
-                Specialisti sheh vetëm kërkesat që Informacioni ia dërgon këtij institucioni.
+                Specialisti sheh vetëm kërkesat që Përgjegjësi i sektorit ia shpërndan këtij institucioni.
               </p>
               {errors.institution && (
                 <p className="field__error" role="alert">
@@ -370,7 +372,7 @@ export function MembersPage() {
                       {m.roles.map((r) => (
                         <span key={r} className="role-tag" data-role={r}>
                           {staffRoleLabels[r]}
-                          {r === 'SPECIALIST' && m.institution && ` · ${m.institution}`}
+                          {r === 'SPECIALIST' && m.institution && ` · ${institutionLabel(m.institution)}`}
                         </span>
                       ))}
                     </div>

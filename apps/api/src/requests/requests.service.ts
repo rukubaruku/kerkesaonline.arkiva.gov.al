@@ -16,6 +16,7 @@ import {
   biographicIssues,
   emptyBiographicForm,
   formatLek,
+  institutionLabel,
   onlySchool,
   serviceLabels,
   type BiographicForm,
@@ -451,7 +452,7 @@ export class RequestsService {
       });
       await notifyStaff(
         tx,
-        await staffIdsWithRoles(tx, ['INFORMACION']),
+        await staffIdsWithRoles(tx, ['INFORMACION', 'PERGJEGJES_SEKTORI']),
         request.id,
         `Qytetari e plotësoi dhe e ridërgoi kërkesën ${request.code}.`,
       );
@@ -780,7 +781,7 @@ export class RequestsService {
             files: r.responses[0].files.map((f) => ({
               id: f.id,
               type: f.type as ResponseFileType | 'PERGJIGJE_SPECIALISTI',
-              institution: f.assignment?.institution ?? null,
+              institution: f.assignment ? institutionLabel(f.assignment.institution) : null,
               originalName: f.originalName,
               mimeType: f.mimeType,
               sizeBytes: f.sizeBytes,

@@ -37,6 +37,7 @@ import {
   invoiceStatusLabels,
   requestDocLabels,
   staffStatusLabels,
+  institutionLabel,
   institutionLabels,
   type Institution,
   type StaffAssignment,
@@ -248,7 +249,7 @@ function ConfirmPayment({
   );
 }
 
-/** Informacioni zgjedh institucionet (AQSH, ASHV, FA, MB) që zgjidhin kërkesën ose rishqyrtojnë ankimin */
+/** Përgjegjësi i sektorit zgjedh institucionet (AQSH, ASHV Tiranë/Fier/Lezhë/Elbasan, FA, MB) që zgjidhin kërkesën ose rishqyrtojnë ankimin */
 function ForwardForm({
   detail,
   appeal,
@@ -269,7 +270,9 @@ function ForwardForm({
   });
   return (
     <div className="action-form enter forward-form">
-      <h3 className="action-form__title">{appeal ? 'Ktheje te specialistët' : 'Dërgo te specialistët'}</h3>
+      <h3 className="action-form__title">
+        {appeal ? 'Shpërndaje ankimin te specialistët' : 'Shpërndaje te specialistët'}
+      </h3>
       <p className="muted" style={{ fontSize: 13.5 }}>
         {appeal
           ? 'Specialistët e institucioneve të zgjedhura rishqyrtojnë përgjigjen. Përgjigjja e rishikuar nënshkruhet dhe i dërgohet qytetarit pa pagesë të re.'
@@ -300,7 +303,7 @@ function ForwardForm({
           loading={m.isPending}
           onClick={() => (list.length ? m.mutate() : setError('Zgjidhni të paktën një institucion'))}
         >
-          <Forward size={16} aria-hidden /> Dërgo
+          <Forward size={16} aria-hidden /> Shpërndaje
         </Button>
       </div>
     </div>
@@ -330,36 +333,39 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const admin = me.roles.includes('ADMIN');
   const info = can(me.roles, 'payment');
   const signer = can(me.roles, 'signer');
+  const distributor = can(me.roles, 'distributor');
   const specialist = me.roles.includes('SPECIALIST');
-  const names = detail.assignments.map((a) => a.institution).join(', ');
+  const names = detail.assignments.map((a) => institutionLabel(a.institution)).join(', ');
 
   const allowed = {
     confirm: info && (s === 'NE_VERIFIKIM' || s === 'PRET_PAGESEN') && !!inv && inv.status !== 'E_KONFIRMUAR',
     rejectSlip: info && s === 'NE_VERIFIKIM' && inv?.status === 'MANDAT_I_NGARKUAR',
-    forward: info && s === 'PRANUAR',
-    return: info && s === 'PRANUAR',
+    forward: distributor && s === 'PRANUAR',
+    return: (info || distributor) && s === 'PRANUAR',
     reject: (admin && OPEN_STATUSES.includes(s)) || (info && ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PRANUAR'].includes(s)),
   };
   const text =
-    s === 'PRANUAR' && info
-      ? 'Printoni kërkesën dhe dërgojeni në protokoll (numri i protokollit shkruhet në kërkesën e printuar). Pastaj zgjidhni institucionet dhe dërgojeni te specialistët.'
-      : s === 'PRANUAR'
-        ? 'Pagesa u konfirmua. Informacioni e dërgon kërkesën te specialistët.'
-        : s === 'PER_PLOTESIM'
-          ? 'Në pritje të dokumenteve shtesë nga qytetari.'
-          : s === 'NE_SHQYRTIM' && !specialist
-            ? `Kërkesa është te specialistët (${names}). ${
-                detail.appealForwarded
-                  ? 'Përgjigjet e rishikuara shkojnë te Nënshkruesi, pa pagesë të re.'
-                  : 'Kur specialisti i fundit të dërgojë përgjigjen, qytetarit i shkon fatura e përbashkët e fletëve.'
-              }`
-            : s === 'PRET_FOTOKOPJET' && signer && !info
-              ? 'Qytetari paguan fletët e përgjigjes dhe Informacioni verifikon pagesën. Përgjigjen e nënshkruar mund ta ngarkoni që tani; dërgimi aktivizohet pas konfirmimit të pagesës.'
-              : s === 'PRET_FOTOKOPJET' && !info
-                ? 'Qytetari paguan fletët e përgjigjes. Informacioni verifikon pagesën.'
-                : s === 'PER_DERGIM' && !signer
-                  ? 'Nënshkruesi nënshkruan përgjigjen dhe ia dërgon qytetarit.'
-                  : null;
+    s === 'PRANUAR' && distributor
+      ? 'Pagesa u konfirmua. Zgjidhni institucionet përkatëse dhe shpërndajeni kërkesën te specialistët.'
+      : s === 'PRANUAR' && info
+        ? 'Printoni kërkesën dhe dërgojeni në protokoll (numri i protokollit shkruhet në kërkesën e printuar). Përgjegjësi i sektorit ua shpërndan specialistëve.'
+        : s === 'PRANUAR'
+          ? 'Pagesa u konfirmua. Përgjegjësi i sektorit ua shpërndan kërkesën specialistëve.'
+          : s === 'PER_PLOTESIM'
+            ? 'Në pritje të dokumenteve shtesë nga qytetari.'
+            : s === 'NE_SHQYRTIM' && !specialist
+              ? `Kërkesa është te specialistët (${names}). ${
+                  detail.appealForwarded
+                    ? 'Përgjigjet e rishikuara shkojnë te Nënshkruesi, pa pagesë të re.'
+                    : 'Kur specialisti i fundit të dërgojë përgjigjen, qytetarit i shkon fatura e përbashkët e fletëve.'
+                }`
+              : s === 'PRET_FOTOKOPJET' && signer && !info
+                ? 'Qytetari paguan fletët e përgjigjes dhe Informacioni verifikon pagesën. Përgjigjen e nënshkruar mund ta ngarkoni që tani; dërgimi aktivizohet pas konfirmimit të pagesës.'
+                : s === 'PRET_FOTOKOPJET' && !info
+                  ? 'Qytetari paguan fletët e përgjigjes. Informacioni verifikon pagesën.'
+                  : s === 'PER_DERGIM' && !signer
+                    ? 'Nënshkruesi nënshkruan përgjigjen dhe ia dërgon qytetarit.'
+                    : null;
   if (!Object.values(allowed).some(Boolean) && !text && !done) return null;
 
   const finish = (label: string) => (d: StaffRequestDetail) => {
@@ -387,13 +393,15 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
         {mode === 'confirm' ? (
           <ConfirmPayment
             detail={detail}
-            onDone={finish('Pagesa u konfirmua. Printoni kërkesën dhe dërgojeni te specialistët.')}
+            onDone={finish(
+              'Pagesa u konfirmua. Printoni kërkesën për protokoll; Përgjegjësi i sektorit ua shpërndan specialistëve.',
+            )}
             onCancel={() => setMode(null)}
           />
         ) : mode === 'forward' ? (
           <ForwardForm
             detail={detail}
-            onDone={finish('Kërkesa u dërgua te specialistët.')}
+            onDone={finish('Kërkesa iu shpërnda specialistëve.')}
             onCancel={() => setMode(null)}
           />
         ) : mode ? (
@@ -423,7 +431,7 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
             )}
             {allowed.forward && (
               <Button size="sm" onClick={() => setMode('forward')}>
-                <Forward size={16} aria-hidden /> Dërgo te specialistët
+                <Forward size={16} aria-hidden /> Shpërndaje te specialistët
               </Button>
             )}
             {allowed.return && (
@@ -535,7 +543,7 @@ function AssignmentPart({ detail, me, a }: { detail: StaffRequestDetail; me: Sta
     detail.status === 'NE_SHQYRTIM' &&
     (me.roles.includes('ADMIN') || (me.roles.includes('SPECIALIST') && me.institution === a.institution));
   const others = detail.assignments.filter((x) => x.id !== a.id);
-  const waiting = others.filter((x) => !x.submittedAt).map((x) => x.institution);
+  const waiting = others.filter((x) => !x.submittedAt).map((x) => institutionLabel(x.institution));
   const last = waiting.length === 0;
   const price = pagePrice(detail.serviceType);
   const othersPages = others.reduce((n, x) => n + (x.pages ?? 0), 0);
@@ -715,8 +723,8 @@ function AssignmentPart({ detail, me, a }: { detail: StaffRequestDetail; me: Sta
                     : total === 0
                       ? 'Nuk ka fletë për t’u paguar. Përgjigjet i kalojnë direkt Nënshkruesit.'
                       : `Fatura: ${others
-                          .map((x) => `${x.institution} ${x.pages ?? 0}`)
-                          .concat(`${a.institution} ${n}`)
+                          .map((x) => `${institutionLabel(x.institution)} ${x.pages ?? 0}`)
+                          .concat(`${institutionLabel(a.institution)} ${n}`)
                           .join(
                             ' + ',
                           )} = ${total} fletë × ${formatLek(price)} = ${formatLek(total * price)}. Qytetari e merr me email. Pas dërgimit numri i fletëve nuk ndryshohet.`}
@@ -811,7 +819,7 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
   if (!inv) return null;
   const breakdown =
     detail.round === 1 && detail.assignments.length > 1
-      ? detail.assignments.map((a) => `${a.institution} ${a.pages ?? 0}`).join(' + ') + ' = '
+      ? detail.assignments.map((a) => `${institutionLabel(a.institution)} ${a.pages ?? 0}`).join(' + ') + ' = '
       : '';
 
   return (
@@ -1098,17 +1106,25 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
   );
 }
 
-/** Ankimi i qytetarit: Informacioni e refuzon ose ua kthen specialistëve */
+/** Ankimi i qytetarit: Informacioni e refuzon ose e pranon; Përgjegjësi i sektorit ua shpërndan specialistëve */
 function AppealPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const a = detail.appeal;
-  const [mode, setMode] = useState<'reject' | 'forward' | null>(null);
-  if (!a) return null;
-  const open = a.status === 'HAPUR';
-  const deciding = open && detail.status === 'RISHIKIM' && can(me.roles, 'payment');
+  const [mode, setMode] = useState<'reject' | 'forward' | 'escalate' | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const done = (d: StaffRequestDetail) => {
     updateDetail(d);
     setMode(null);
   };
+  const escalate = useMutation({
+    mutationFn: () => staffApi.escalateAppeal(detail.id),
+    onSuccess: done,
+    onError: (e) => setError(errorText(e)),
+  });
+  if (!a) return null;
+  const open = a.status === 'HAPUR';
+  const pending = open && detail.status === 'RISHIKIM';
+  const deciding = pending && !a.forwardedAt && can(me.roles, 'payment');
+  const distributing = pending && !!a.forwardedAt && can(me.roles, 'distributor');
 
   return (
     <section className="panel appeal" data-open={open || undefined}>
@@ -1126,7 +1142,7 @@ function AppealPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }
         </div>
         <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
           Bërë më {formatDateTime(a.createdAt)}
-          {a.forwardedAt && ` · Kthyer te specialistët më ${formatDateTime(a.forwardedAt)}`}
+          {a.forwardedAt && ` · Pranuar për rishqyrtim më ${formatDateTime(a.forwardedAt)}`}
         </p>
         <blockquote className="appeal__reason">{a.reason}</blockquote>
         {a.decisionNote && (
@@ -1140,25 +1156,68 @@ function AppealPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }
             )}
           </p>
         )}
-        {open && detail.status !== 'RISHIKIM' && (
+        {open && (detail.status !== 'RISHIKIM' || (a.forwardedAt && !distributing)) && (
           <p className="muted" style={{ fontSize: 13.5 }}>
-            {detail.status === 'NE_SHQYRTIM'
-              ? 'Te specialistët për rishqyrtim. Përgjigjja e rishikuar nënshkruhet dhe dërgohet pa pagesë të re.'
-              : detail.status === 'PER_DERGIM'
-                ? 'Përgjigjja e rishikuar është te Nënshkruesi. Nuk ka pagesë të re.'
-                : null}
+            {detail.status === 'RISHIKIM'
+              ? 'Ankimi u pranua për rishqyrtim. Përgjegjësi i sektorit zgjedh specialistët që e rishqyrtojnë.'
+              : detail.status === 'NE_SHQYRTIM'
+                ? 'Te specialistët për rishqyrtim. Përgjigjja e rishikuar nënshkruhet dhe dërgohet pa pagesë të re.'
+                : detail.status === 'PER_DERGIM'
+                  ? 'Përgjigjja e rishikuar është te Nënshkruesi. Nuk ka pagesë të re.'
+                  : null}
           </p>
         )}
+        {distributing &&
+          (mode === 'forward' ? (
+            <ForwardForm detail={detail} appeal onDone={done} onCancel={() => setMode(null)} />
+          ) : (
+            <>
+              <p className="muted" style={{ fontSize: 13.5 }}>
+                Informacioni e pranoi ankimin. Zgjidhni specialistët që e rishqyrtojnë përgjigjen.
+              </p>
+              <div className="action-list action-list--row">
+                <Button size="sm" onClick={() => setMode('forward')}>
+                  <Forward size={16} aria-hidden /> Shpërndaje te specialistët
+                </Button>
+              </div>
+            </>
+          ))}
 
         {deciding &&
           (mode === 'reject' ? (
             <MessageForm mode="reject-appeal" detail={detail} onDone={done} onCancel={() => setMode(null)} />
-          ) : mode === 'forward' ? (
-            <ForwardForm detail={detail} appeal onDone={done} onCancel={() => setMode(null)} />
+          ) : mode === 'escalate' ? (
+            <div className="action-form enter">
+              <h3 className="action-form__title">Pranoje ankimin për rishqyrtim?</h3>
+              <p className="muted" style={{ fontSize: 13.5 }}>
+                Ankimi i kalon Përgjegjësit të sektorit, që zgjedh specialistët për rishqyrtim. Qytetari njoftohet me
+                email. Përgjigjja e rishikuar dërgohet pa pagesë të re.
+              </p>
+              {error && (
+                <p className="field__error" role="alert">
+                  <AlertCircle size={14} aria-hidden />
+                  {error}
+                </p>
+              )}
+              <div className="action-form__buttons">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setMode(null)}>
+                  Anulo
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={escalate.isPending}
+                  onClick={() => escalate.mutate()}
+                  autoFocus
+                >
+                  Po, pranoje
+                </Button>
+              </div>
+            </div>
           ) : (
             <div className="action-list action-list--row">
-              <Button size="sm" onClick={() => setMode('forward')}>
-                <Forward size={16} aria-hidden /> Ktheje te specialistët
+              <Button size="sm" onClick={() => setMode('escalate')}>
+                <Forward size={16} aria-hidden /> Pranoje për rishqyrtim
               </Button>
               <Button size="sm" variant="ghost" className="btn--danger-text" onClick={() => setMode('reject')}>
                 Refuzo ankimin

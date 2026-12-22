@@ -2,7 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AlertCircle, Paperclip, Scale, Search, Zap } from 'lucide-react';
-import { defaultQueueTab, queueTabLabel, queueTabsFor, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
+import {
+  defaultQueueTab,
+  institutionLabel,
+  queueTabLabel,
+  queueTabsFor,
+  type QueueTab,
+  type StaffRequestRow,
+} from '@arkiva/shared';
 import { Alert } from '../../components/form';
 import { StatusBadge } from '../request/request-page';
 import { formatDate } from '../request/format';
@@ -13,14 +20,15 @@ const EMPTY: Record<QueueTab, string> = {
   'te-gjitha': 'Nuk ka ende kërkesa.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
-  'per-specialistet': 'Nuk ka kërkesa për t’u dërguar te specialistët.',
+  'per-specialistet': 'Nuk ka kërkesa për shpërndarje te specialistët.',
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
   'te-specialistet': 'Nuk ka kërkesa te specialistët.',
   'per-zgjidhje': 'Nuk ka kërkesa për zgjidhje.',
   'te-pergjigjura': 'Nuk ka kërkesa të përgjigjura që presin mbylljen.',
   'pagese-pergjigje': 'Nuk ka kërkesa në pritje të pagesës për kopjet.',
   'per-nenshkrim': 'Nuk ka përgjigje për nënshkrim.',
-  ankime: 'Nuk ka ankime.',
+  ankime: 'Nuk ka ankime për shqyrtim.',
+  'ankime-shperndarje': 'Nuk ka ankime për shpërndarje.',
   perfunduar: 'Nuk ka kërkesa të përfunduara.',
   refuzuar: 'Nuk ka kërkesa të refuzuara.',
 };
@@ -193,7 +201,7 @@ export function QueuePage() {
                             data-done={x.done || undefined}
                             title={x.done ? 'Përgjigjja u dërgua' : 'Në punë'}
                           >
-                            {x.institution}
+                            {institutionLabel(x.institution)}
                           </span>
                         ))}
                       </span>
