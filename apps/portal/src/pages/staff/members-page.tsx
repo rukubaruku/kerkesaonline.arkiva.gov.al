@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -161,22 +161,53 @@ function MemberDialog({
               const checked = roles.includes(r);
               const locked = self && r === 'ADMIN';
               return (
-                <label key={r} className="role-option" data-checked={checked || undefined}>
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={locked}
-                    onChange={() =>
-                      setValue('roles', checked ? roles.filter((x) => x !== r) : [...roles, r], {
-                        shouldValidate: !!errors.roles,
-                      })
-                    }
-                  />
-                  <span>
-                    <strong>{staffRoleLabels[r]}</strong>
-                    <small>{locked ? 'Nuk mund t’ia hiqni vetes këtë rol.' : staffRoleDescriptions[r]}</small>
-                  </span>
-                </label>
+                <Fragment key={r}>
+                  <label className="role-option" data-checked={checked || undefined}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={locked}
+                      onChange={() =>
+                        setValue('roles', checked ? roles.filter((x) => x !== r) : [...roles, r], {
+                          shouldValidate: !!errors.roles,
+                        })
+                      }
+                    />
+                    <span>
+                      <strong>{staffRoleLabels[r]}</strong>
+                      <small>{locked ? 'Nuk mund t’ia hiqni vetes këtë rol.' : staffRoleDescriptions[r]}</small>
+                    </span>
+                  </label>
+                  {r === 'SPECIALIST' && checked && (
+                    <div
+                      className="role-sub enter"
+                      role="radiogroup"
+                      aria-label="Institucioni"
+                      aria-invalid={!!errors.institution || undefined}
+                    >
+                      <div className="chips__list">
+                        {INSTITUTIONS.map((i) => (
+                          <label key={i} className="chip" data-checked={institution === i || undefined}>
+                            <input
+                              type="radio"
+                              name="institution"
+                              checked={institution === i}
+                              onChange={() => setValue('institution', i, { shouldValidate: !!errors.institution })}
+                            />
+                            <Check size={14} aria-hidden className="chip__tick" />
+                            {institutionLabels[i]}
+                          </label>
+                        ))}
+                      </div>
+                      {errors.institution && (
+                        <p className="field__error" role="alert">
+                          <AlertCircle size={14} aria-hidden />
+                          {errors.institution.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </Fragment>
               );
             })}
             {errors.roles && (
@@ -186,34 +217,6 @@ function MemberDialog({
               </p>
             )}
           </fieldset>
-          {roles.includes('SPECIALIST') && (
-            <fieldset className="chips" aria-invalid={!!errors.institution || undefined}>
-              <legend className="field__label">Institucioni i specialistit</legend>
-              <div className="chips__list">
-                {INSTITUTIONS.map((i) => (
-                  <label key={i} className="chip" data-checked={institution === i || undefined}>
-                    <input
-                      type="radio"
-                      name="institution"
-                      checked={institution === i}
-                      onChange={() => setValue('institution', i, { shouldValidate: !!errors.institution })}
-                    />
-                    <Check size={14} aria-hidden className="chip__tick" />
-                    {institutionLabels[i]}
-                  </label>
-                ))}
-              </div>
-              <p className="field__hint">
-                Specialisti sheh vetëm kërkesat që Përgjegjësi i sektorit ia shpërndan këtij institucioni.
-              </p>
-              {errors.institution && (
-                <p className="field__error" role="alert">
-                  <AlertCircle size={14} aria-hidden />
-                  {errors.institution.message}
-                </p>
-              )}
-            </fieldset>
-          )}
           {!member && (
             <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>
               Sistemi krijon një fjalëkalim të përkohshëm që e shihni vetëm ju, një herë.

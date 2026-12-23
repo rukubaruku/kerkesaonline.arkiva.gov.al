@@ -48,7 +48,7 @@ export const institutionEnum = z.enum(INSTITUTION_ENUM);
 /**
  * Kush bën çfarë. Superadmini (ADMIN) lejohet kudo, pa u shtuar këtu.
  * - payment: Informacioni: verifikon pagesat, printon kërkesën për protokoll, shqyrton ankimet
- * - distributor: Përgjegjësi i sektorit: ua shpërndan kërkesën dhe ankimin e pranuar specialistëve
+ * - distributor: Përgjegjësi i sektorit: cakton specialistët për kërkesën dhe për ankimin e pranuar
  * - specialist: Specialisti: zgjidh kërkesën për institucionin e vet, ngarkon përgjigjen dhe vendos fletët
  * - signer: Nënshkruesi: nënshkruan përgjigjen jashtë sistemit, e ngarkon dhe ia dërgon qytetarit
  */
@@ -72,7 +72,7 @@ export const staffRoleDescriptions: Record<StaffRole, string> = {
   ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe auditimi i veprimeve.',
   INFORMACION: 'Verifikon pagesat, printon kërkesën për protokoll, verifikon pagesën për kopjet dhe shqyrton ankimet.',
   PERGJEGJES_SEKTORI:
-    'Shpërndan kërkesat e paguara dhe ankimet e pranuara te specialistët e institucioneve përkatëse (AQSH, ASHV, FA, MB).',
+    'Cakton specialistët e institucioneve përkatëse (AQSH, ASHV, FA, MB) për kërkesat e paguara dhe për ankimet e pranuara.',
   SPECIALIST:
     'Zgjidh kërkesat e dërguara institucionit të vet: ngarkon përgjigjen dhe vendos numrin e fletëve. Specialisti i fundit i dërgon qytetarit faturën e përbashkët.',
   NENSHKRUES:
@@ -202,7 +202,7 @@ export const responsePagesSchema = z.object({
 });
 export type ResponsePagesInput = z.input<typeof responsePagesSchema>;
 
-/** Përgjegjësi i sektorit ua shpërndan kërkesën një ose disa institucioneve */
+/** Përgjegjësi i sektorit cakton specialistët e një ose disa institucioneve */
 export const forwardSchema = z.object({
   institutions: z
     .array(institutionEnum)
@@ -231,7 +231,7 @@ export type QueueTab =
   | 'pagese-pergjigje'
   | 'per-nenshkrim'
   | 'ankime'
-  | 'ankime-shperndarje'
+  | 'ankime-caktim'
   | 'perfunduar'
   | 'refuzuar';
 
@@ -240,10 +240,10 @@ export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] 
   { key: 'te-gjitha', label: 'Të gjitha', roles: ['INFORMACION', 'PERGJEGJES_SEKTORI', 'NENSHKRUES', 'SPECIALIST'] },
   { key: 'verifikim', label: 'Verifikim pagese', roles: ['INFORMACION'] },
   { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['INFORMACION'] },
-  // Pagesa u konfirmua: Informacioni e printon për protokoll, Përgjegjësi i sektorit ua shpërndan specialistëve
-  { key: 'per-specialistet', label: 'Për shpërndarje', roles: ['PERGJEGJES_SEKTORI', 'INFORMACION'] },
+  // Pagesa u konfirmua: Informacioni e printon për protokoll, Përgjegjësi i sektorit cakton specialistët
+  { key: 'per-specialistet', label: 'Për caktim', roles: ['PERGJEGJES_SEKTORI', 'INFORMACION'] },
   // Ankimet që Informacioni ia kaloi Përgjegjësit të sektorit për rishqyrtim
-  { key: 'ankime-shperndarje', label: 'Ankime për shpërndarje', roles: ['PERGJEGJES_SEKTORI'] },
+  { key: 'ankime-caktim', label: 'Ankime për caktim', roles: ['PERGJEGJES_SEKTORI'] },
   { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['INFORMACION', 'PERGJEGJES_SEKTORI'] },
   { key: 'te-specialistet', label: 'Te specialistët', roles: ['INFORMACION', 'PERGJEGJES_SEKTORI', 'NENSHKRUES'] },
   // Specialisti: kërkesat ku institucioni i tij ende nuk ka dërguar përgjigjen
@@ -466,7 +466,7 @@ export const auditActionLabels: Record<string, string> = {
   PAGES_SET: 'Shënoi përgjigje pa fletë për pagesë',
   PAGES_PAYMENT_CONFIRMED: 'Konfirmoi pagesën për kopjet',
   PAYMENT_SLIP_REJECTED: 'Refuzoi mandatin',
-  REQUEST_FORWARDED: 'Ua shpërndau kërkesën specialistëve',
+  REQUEST_FORWARDED: 'Caktoi specialistët për kërkesën',
   SPECIALIST_SUBMITTED: 'Dërgoi përgjigjen e institucionit',
   SPECIALIST_REOPENED: 'Rihapi përgjigjen e institucionit',
   REQUEST_RETURNED: 'Ktheu kërkesën për plotësim',
@@ -477,7 +477,7 @@ export const auditActionLabels: Record<string, string> = {
   RESPONSE_SENT: 'I dërgoi përgjigjen qytetarit',
   APPEAL_REJECTED: 'Nuk e pranoi ankimin',
   APPEAL_ESCALATED: 'Ia kaloi ankimin Përgjegjësit të sektorit',
-  APPEAL_FORWARDED: 'Ua shpërndau ankimin specialistëve',
+  APPEAL_FORWARDED: 'Caktoi specialistët për ankimin',
   ID_APPROVED: 'Miratoi kartën e identitetit',
   ID_REJECTED: 'Refuzoi kartën e identitetit',
   REQUEST_SUBMITTED: 'Qytetari dërgoi kërkesën',

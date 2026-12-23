@@ -270,9 +270,7 @@ function ForwardForm({
   });
   return (
     <div className="action-form enter forward-form">
-      <h3 className="action-form__title">
-        {appeal ? 'Shpërndaje ankimin te specialistët' : 'Shpërndaje te specialistët'}
-      </h3>
+      <h3 className="action-form__title">{appeal ? 'Cakto specialistët për ankimin' : 'Cakto specialistët'}</h3>
       <p className="muted" style={{ fontSize: 13.5 }}>
         {appeal
           ? 'Specialistët e institucioneve të zgjedhura rishqyrtojnë përgjigjen. Përgjigjja e rishikuar nënshkruhet dhe i dërgohet qytetarit pa pagesë të re.'
@@ -303,7 +301,7 @@ function ForwardForm({
           loading={m.isPending}
           onClick={() => (list.length ? m.mutate() : setError('Zgjidhni të paktën një institucion'))}
         >
-          <Forward size={16} aria-hidden /> Shpërndaje
+          <Forward size={16} aria-hidden /> Cakto
         </Button>
       </div>
     </div>
@@ -346,11 +344,11 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   };
   const text =
     s === 'PRANUAR' && distributor
-      ? 'Pagesa u konfirmua. Zgjidhni institucionet përkatëse dhe shpërndajeni kërkesën te specialistët.'
+      ? 'Pagesa u konfirmua. Zgjidhni institucionet përkatëse dhe caktoni specialistët.'
       : s === 'PRANUAR' && info
-        ? 'Printoni kërkesën dhe dërgojeni në protokoll (numri i protokollit shkruhet në kërkesën e printuar). Përgjegjësi i sektorit ua shpërndan specialistëve.'
+        ? 'Printoni kërkesën dhe dërgojeni në protokoll (numri i protokollit shkruhet në kërkesën e printuar). Përgjegjësi i sektorit cakton specialistët.'
         : s === 'PRANUAR'
-          ? 'Pagesa u konfirmua. Përgjegjësi i sektorit ua shpërndan kërkesën specialistëve.'
+          ? 'Pagesa u konfirmua. Përgjegjësi i sektorit cakton specialistët për kërkesën.'
           : s === 'PER_PLOTESIM'
             ? 'Në pritje të dokumenteve shtesë nga qytetari.'
             : s === 'NE_SHQYRTIM' && !specialist
@@ -394,16 +392,12 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
           <ConfirmPayment
             detail={detail}
             onDone={finish(
-              'Pagesa u konfirmua. Printoni kërkesën për protokoll; Përgjegjësi i sektorit ua shpërndan specialistëve.',
+              'Pagesa u konfirmua. Printoni kërkesën për protokoll; Përgjegjësi i sektorit cakton specialistët.',
             )}
             onCancel={() => setMode(null)}
           />
         ) : mode === 'forward' ? (
-          <ForwardForm
-            detail={detail}
-            onDone={finish('Kërkesa iu shpërnda specialistëve.')}
-            onCancel={() => setMode(null)}
-          />
+          <ForwardForm detail={detail} onDone={finish('Specialistët u caktuan.')} onCancel={() => setMode(null)} />
         ) : mode ? (
           <MessageForm
             mode={mode as MessageMode}
@@ -431,7 +425,7 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
             )}
             {allowed.forward && (
               <Button size="sm" onClick={() => setMode('forward')}>
-                <Forward size={16} aria-hidden /> Shpërndaje te specialistët
+                <Forward size={16} aria-hidden /> Cakto specialistët
               </Button>
             )}
             {allowed.return && (
@@ -1106,7 +1100,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
   );
 }
 
-/** Ankimi i qytetarit: Informacioni e refuzon ose e pranon; Përgjegjësi i sektorit ua shpërndan specialistëve */
+/** Ankimi i qytetarit: Informacioni e refuzon ose e pranon; Përgjegjësi i sektorit cakton specialistët */
 function AppealPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const a = detail.appeal;
   const [mode, setMode] = useState<'reject' | 'forward' | 'escalate' | null>(null);
@@ -1177,7 +1171,7 @@ function AppealPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }
               </p>
               <div className="action-list action-list--row">
                 <Button size="sm" onClick={() => setMode('forward')}>
-                  <Forward size={16} aria-hidden /> Shpërndaje te specialistët
+                  <Forward size={16} aria-hidden /> Cakto specialistët
                 </Button>
               </div>
             </>

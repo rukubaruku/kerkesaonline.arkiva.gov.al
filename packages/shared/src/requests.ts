@@ -46,7 +46,7 @@ export const staffStatusLabels: Record<RequestStatus, string> = {
   PRET_PAGESEN: 'Pret pagesën e tarifës',
   NE_VERIFIKIM: 'Mandati për verifikim',
   PER_PLOTESIM: 'Te qytetari për plotësim',
-  PRANUAR: 'Për shpërndarje te specialistët',
+  PRANUAR: 'Për caktimin e specialistëve',
   NE_SHQYRTIM: 'Te specialistët',
   PRET_FOTOKOPJET: 'Pret pagesën për kopjet',
   PER_DERGIM: 'Për nënshkrim',

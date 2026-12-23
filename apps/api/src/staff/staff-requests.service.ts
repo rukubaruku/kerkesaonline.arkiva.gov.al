@@ -197,8 +197,8 @@ export class StaffRequestsService {
       // Ankimet që pret vendimin e Informacionit
       case 'ankime':
         return { status: 'RISHIKIM', appeals: { some: { status: 'HAPUR', forwardedAt: null } } };
-      // Ankimet e pranuara, që Përgjegjësi i sektorit ua shpërndan specialistëve
-      case 'ankime-shperndarje':
+      // Ankimet e pranuara, që Përgjegjësi i sektorit cakton specialistët
+      case 'ankime-caktim':
         return { status: 'RISHIKIM', appeals: { some: { status: 'HAPUR', forwardedAt: { not: null } } } };
       case 'perfunduar':
         return { status: 'PERFUNDUAR' };
@@ -552,7 +552,7 @@ export class StaffRequestsService {
           tx,
           await staffIdsWithRoles(tx, ['PERGJEGJES_SEKTORI']),
           r.id,
-          `Kërkesë e re për shpërndarje: ${r.code}. Pagesa u konfirmua.`,
+          `Kërkesë e re për caktim: ${r.code}. Pagesa u konfirmua.`,
           staff.id,
         );
       });
@@ -590,9 +590,9 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /* ───────────── Përgjegjësi i sektorit: shpërndarja te specialistët ───────────── */
+  /* ───────────── Përgjegjësi i sektorit: caktimi i specialistëve ───────────── */
 
-  /** Mungojnë dokumente: qytetari i plotëson dhe e ridërgon pa paguar sërish; kërkesa kthehet për shpërndarje */
+  /** Mungojnë dokumente: qytetari i plotëson dhe e ridërgon pa paguar sërish; kërkesa kthehet për caktim */
   async returnForCompletion(staff: Staff, id: string, message: string) {
     const r = await this.load(id);
     await this.prisma.$transaction(async (tx) => {
@@ -607,14 +607,14 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /** Përgjegjësi i sektorit ua shpërndan kërkesën e paguar një ose disa institucioneve */
+  /** Përgjegjësi i sektorit cakton specialistët e një ose disa institucioneve për kërkesën e paguar */
   async forward(staff: Staff, id: string, institutions: Institution[]) {
     const r = await this.load(id);
     const round = currentRound(r) + 1;
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, r, ['PRANUAR'], 'NE_SHQYRTIM', staff, {
         message: null,
-        internalNote: `${staffName(staff)} ua shpërndau specialistëve: ${institutionList(institutions)}`,
+        internalNote: `${staffName(staff)} caktoi specialistët: ${institutionList(institutions)}`,
       });
       await tx.assignment.createMany({
         data: institutions.map((institution) => ({ requestId: r.id, institution, round })),
@@ -973,7 +973,7 @@ export class StaffRequestsService {
         tx,
         await staffIdsWithRoles(tx, ['PERGJEGJES_SEKTORI']),
         r.id,
-        `Ankim për shpërndarje: ${r.code}. Zgjidhni specialistët që e rishqyrtojnë.`,
+        `Ankim për caktim: ${r.code}. Zgjidhni specialistët që e rishqyrtojnë.`,
         staff.id,
       );
     });
@@ -984,7 +984,7 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /** Përgjegjësi i sektorit ua shpërndan ankimin e pranuar specialistëve (raund i ri, pa pagesë të re) */
+  /** Përgjegjësi i sektorit cakton specialistët për ankimin e pranuar (raund i ri, pa pagesë të re) */
   async forwardAppeal(staff: Staff, id: string, institutions?: Institution[]) {
     const r = await this.load(id);
     const appeal = this.openAppeal(r);
@@ -997,7 +997,7 @@ export class StaffRequestsService {
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, r, ['RISHIKIM'], 'NE_SHQYRTIM', staff, {
         message: 'Ankimi juaj iu kalua specialistëve për rishqyrtim.',
-        internalNote: `${staffName(staff)} ua shpërndau ankimin specialistëve: ${institutionList(list)}`,
+        internalNote: `${staffName(staff)} caktoi specialistët për ankimin: ${institutionList(list)}`,
         data: { appealForwarded: true },
       });
       await tx.assignment.createMany({ data: list.map((institution) => ({ requestId: r.id, institution, round })) });

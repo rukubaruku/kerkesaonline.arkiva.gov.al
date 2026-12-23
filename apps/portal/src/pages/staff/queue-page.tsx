@@ -20,7 +20,7 @@ const EMPTY: Record<QueueTab, string> = {
   'te-gjitha': 'Nuk ka ende kërkesa.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
-  'per-specialistet': 'Nuk ka kërkesa për shpërndarje te specialistët.',
+  'per-specialistet': 'Nuk ka kërkesa për caktimin e specialistëve.',
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
   'te-specialistet': 'Nuk ka kërkesa te specialistët.',
   'per-zgjidhje': 'Nuk ka kërkesa për zgjidhje.',
@@ -28,7 +28,7 @@ const EMPTY: Record<QueueTab, string> = {
   'pagese-pergjigje': 'Nuk ka kërkesa në pritje të pagesës për kopjet.',
   'per-nenshkrim': 'Nuk ka përgjigje për nënshkrim.',
   ankime: 'Nuk ka ankime për shqyrtim.',
-  'ankime-shperndarje': 'Nuk ka ankime për shpërndarje.',
+  'ankime-caktim': 'Nuk ka ankime për caktim.',
   perfunduar: 'Nuk ka kërkesa të përfunduara.',
   refuzuar: 'Nuk ka kërkesa të refuzuara.',
 };

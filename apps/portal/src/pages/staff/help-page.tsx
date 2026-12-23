@@ -101,17 +101,17 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   },
   {
     q: 'Kush ua dërgon kërkesën specialistëve?',
-    a: 'Përgjegjësi i sektorit. Pasi konfirmoni pagesën, kërkesa i shkon automatikisht te „Për shpërndarje”. Ju e printoni për protokoll.',
+    a: 'Përgjegjësi i sektorit. Pasi konfirmoni pagesën, kërkesa i shkon automatikisht te „Për caktim”. Ju e printoni për protokoll.',
     roles: ['INFORMACION'],
   },
   {
-    q: 'Kujt ia shpërndaj kërkesën?',
-    a: 'Te „Shpërndaje te specialistët” zgjidhni një ose më shumë institucione (AQSH, ASHV Tiranë, ASHV Fier, ASHV Lezhë, ASHV Elbasan, FA, MB), sipas asaj që kërkohet. Specialistët e secilit institucion e shohin menjëherë te „Për zgjidhje”.',
+    q: 'Si i caktoj specialistët?',
+    a: 'Te „Cakto specialistët” zgjidhni një ose më shumë institucione (AQSH, ASHV Tiranë, ASHV Fier, ASHV Lezhë, ASHV Elbasan, FA, MB), sipas asaj që kërkohet. Specialistët e secilit institucion e shohin menjëherë te „Për zgjidhje”.',
     roles: ['PERGJEGJES_SEKTORI'],
   },
   {
     q: 'Mungojnë dokumente te kërkesa.',
-    a: 'Shtypni „Kërko dokumente shtesë” dhe shkruani çfarë mungon. Qytetari i plotëson pa paguar sërish dhe kërkesa kthehet te „Për shpërndarje”.',
+    a: 'Shtypni „Kërko dokumente shtesë” dhe shkruani çfarë mungon. Qytetari i plotëson pa paguar sërish dhe kërkesa kthehet te „Për caktim”.',
     roles: ['PERGJEGJES_SEKTORI'],
   },
   {
@@ -151,7 +151,7 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   },
   {
     q: 'Si trajtohet ankimi?',
-    a: 'Informacioni e refuzon me arsye ose e pranon për rishqyrtim. Ankimi i pranuar del te „Ankime për shpërndarje” dhe Përgjegjësi i sektorit zgjedh specialistët. Specialistët ngarkojnë dokumentet e rishikuara, Nënshkruesi ngarkon shkresën e re të nënshkruar dhe ia dërgon qytetarit pa pagesë të re.',
+    a: 'Informacioni e refuzon me arsye ose e pranon për rishqyrtim. Ankimi i pranuar del te „Ankime për caktim” dhe Përgjegjësi i sektorit zgjedh specialistët. Specialistët ngarkojnë dokumentet e rishikuara, Nënshkruesi ngarkon shkresën e re të nënshkruar dhe ia dërgon qytetarit pa pagesë të re.',
     roles: ALL,
   },
   {

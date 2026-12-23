@@ -153,7 +153,7 @@ export class StaffRequestsController {
     res.end(pdf);
   }
 
-  /* Informacioni dhe Përgjegjësi i sektorit: plotësimi, refuzimi dhe shpërndarja te specialistët */
+  /* Informacioni dhe Përgjegjësi i sektorit: plotësimi, refuzimi dhe caktimi i specialistëve */
 
   @Post(':id/return')
   @HttpCode(200)

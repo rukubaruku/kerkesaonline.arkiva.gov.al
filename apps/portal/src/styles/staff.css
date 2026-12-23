@@ -1257,6 +1257,21 @@ a.staff-user:hover {
   border-color: var(--err);
 }
 
+/* Institucionet e specialistit, menjëherë poshtë rolit Specialist */
+.role-sub {
+  margin: -4px 0 4px 41px;
+  display: grid;
+  gap: 6px;
+}
+.role-sub[aria-invalid] .chip {
+  border-color: var(--err);
+}
+@media (max-width: 520px) {
+  .role-sub {
+    margin-left: 12px;
+  }
+}
+
 .temp-pass {
   border: 1px solid var(--ok);
   background: var(--ok-soft);

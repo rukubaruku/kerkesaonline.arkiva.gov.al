@@ -17,7 +17,7 @@ datasource db {
 enum StaffRole {
   ADMIN // Superadmin: çdo veprim në sistem dhe regjistri i veprimeve
   INFORMACION // Informacioni: verifikon pagesat, printon kërkesën për protokoll, shqyrton ankimet
-  PERGJEGJES_SEKTORI // Përgjegjësi i sektorit: ua shpërndan kërkesën dhe ankimin e pranuar specialistëve
+  PERGJEGJES_SEKTORI // Përgjegjësi i sektorit: cakton specialistët për kërkesën dhe për ankimin e pranuar
   SPECIALIST // Zgjidhësi i kërkesës në një institucion (AQSH, ASHV Tiranë/Fier/Lezhë/Elbasan, FA, MB)
   NENSHKRUES // Nënshkruan elektronikisht përgjigjen dhe ia dërgon qytetarit
 }
