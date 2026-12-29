@@ -27,6 +27,9 @@ import {
   type ResponseFileType,
   APPEAL_DAYS,
   appealDeadline,
+  revisionText,
+  type RevisionOutcome,
+  type RevisionReason,
 } from '@arkiva/shared';
 import { env } from '../common/env';
 import { notifyStaff, staffIdsWithRoles } from '../staff/staff-notify';
@@ -55,7 +58,7 @@ export const REQUEST_DOCS_WHERE = {
 const DETAIL_INCLUDE = {
   ...FORM_INCLUDE,
   documents: { where: REQUEST_DOCS_WHERE, orderBy: { createdAt: 'asc' } },
-  // Përgjigjja shfaqet vetëm pasi Nënshkruesi e dërgon
+  // Përgjigjja shfaqet vetëm pasi i dërgohet qytetarit (fletët e paguara)
   responses: {
     where: { publishedAt: { not: null } },
     orderBy: { version: 'desc' },
@@ -231,11 +234,16 @@ export class RequestsService {
       cityOrVillage: form.cityOrVillage || null,
       personalDocs: form.personalDocs,
       personalDocsPeriod: form.personalDocsPeriod || null,
+      personalDocsFromYear: form.personalDocsFromYear,
+      personalDocsToYear: form.personalDocsToYear,
       schoolLevels: form.schoolLevels,
-      schoolMode: form.schoolMode,
+      // Forma e studimit ka kuptim vetëm për arsimin e mesëm
+      schoolMode: form.schoolLevels.includes('I_MESEM') ? form.schoolMode : null,
       schoolName: form.schoolName || null,
       schoolBranch: form.schoolBranch || null,
       schoolPeriod: form.schoolPeriod || null,
+      schoolFromYear: form.schoolFromYear,
+      schoolToYear: form.schoolToYear,
       registryNumber: form.registryNumber || null,
       studyRightGrant: form.studyRightGrant,
       appointmentDismissal: form.appointmentDismissal,
@@ -245,7 +253,13 @@ export class RequestsService {
       appointmentToYear: exact ? null : form.appointmentToYear,
       persecution: form.persecution,
       persecutionPeriod: form.persecutionPeriod || null,
+      persecutionFromYear: form.persecutionFromYear,
+      persecutionToYear: form.persecutionToYear,
+      persecutionCity: form.persecutionCity || null,
       veteran: form.veteran,
+      veteranFromYear: form.veteranFromYear,
+      veteranToYear: form.veteranToYear,
+      veteranDecree: form.veteranDecree || null,
       notes: form.notes || null,
     };
 
@@ -261,6 +275,8 @@ export class RequestsService {
         data: form.workPeriods.map((w, i) => ({
           requestId: id,
           institution: w.institution,
+          appointedBy: w.appointedBy || null,
+          place: w.place || null,
           fromYear: w.fromYear,
           toYear: w.toYear,
           sortOrder: i,
@@ -406,7 +422,7 @@ export class RequestsService {
     const inv = feeInvoice(request);
     const paid = inv?.status === 'E_KONFIRMUAR';
     // Pas pagesës, kërkesa kthehet te Informacioni, që t'ua dërgojë specialistëve
-    const to = paid ? 'PRANUAR' : inv?.status === 'MANDAT_I_NGARKUAR' ? 'NE_VERIFIKIM' : 'PRET_PAGESEN';
+    const to = paid ? 'NE_SHQYRTIM' : inv?.status === 'MANDAT_I_NGARKUAR' ? 'NE_VERIFIKIM' : 'PRET_PAGESEN';
     const now = new Date();
     let deadlineAt: Date | undefined;
     if (paid) {
@@ -452,7 +468,7 @@ export class RequestsService {
       });
       await notifyStaff(
         tx,
-        await staffIdsWithRoles(tx, ['INFORMACION', 'PERGJEGJES_SEKTORI']),
+        await staffIdsWithRoles(tx, ['INFORMACION', 'SEKTORI']),
         request.id,
         `Qytetari e plotësoi dhe e ridërgoi kërkesën ${request.code}.`,
       );
@@ -470,15 +486,16 @@ export class RequestsService {
     return appealDeadline(resp.publishedAt) > new Date();
   }
 
-  async appeal(citizenId: string, id: string, reason: string): Promise<BiographicRequestDetail> {
+  async appeal(citizenId: string, id: string, reasons: RevisionReason[]): Promise<BiographicRequestDetail> {
+    const reason = revisionText(reasons);
     const r = await this.load(citizenId, id);
     if (!this.canAppeal(r)) {
       const resp = r.responses[0];
       throw new ConflictException({
         message:
           resp && r.appeals.some((a) => a.responseVersion === resp.version)
-            ? 'Keni bërë tashmë ankim për këtë përgjigje'
-            : `Ankimi bëhet brenda ${APPEAL_DAYS} ditëve kalendarike nga dërgimi i përgjigjes`,
+            ? 'Keni kërkuar tashmë rishikim për këtë përgjigje'
+            : `Rishikimi kërkohet brenda ${APPEAL_DAYS} ditëve kalendarike nga dërgimi i përgjigjes`,
       });
     }
     await this.prisma.$transaction(async (tx) => {
@@ -487,14 +504,16 @@ export class RequestsService {
         data: { status: 'RISHIKIM' },
       });
       if (moved.count !== 1) throw new ConflictException({ message: 'Kërkesa u ndryshua. Rifreskoni faqen.' });
-      await tx.appeal.create({ data: { requestId: r.id, responseVersion: r.responses[0]!.version, reason } });
+      await tx.appeal.create({
+        data: { requestId: r.id, responseVersion: r.responses[0]!.version, reason, reasons: reasons as never },
+      });
       await tx.statusHistory.create({
         data: {
           requestId: r.id,
           fromStatus: 'PERFUNDUAR',
           toStatus: 'RISHIKIM',
           changedByActor: 'QYTETAR',
-          messageToCitizen: `Ankim për përgjigjen: ${reason}`,
+          messageToCitizen: `Kartelë rishikimi: ${reason}`,
         },
       });
       await tx.auditLog.create({
@@ -510,7 +529,7 @@ export class RequestsService {
         tx,
         await staffIdsWithRoles(tx, ['INFORMACION']),
         r.id,
-        `Qytetari bëri ankim për përgjigjen e kërkesës ${r.code}.`,
+        `Kartelë rishikimi për kërkesën ${r.code}: printojeni për protokoll.`,
       );
     });
     return this.get(citizenId, id);
@@ -792,6 +811,8 @@ export class RequestsService {
         ? {
             id: r.appeals[0].id,
             reason: r.appeals[0].reason,
+            reasons: Array.isArray(r.appeals[0].reasons) ? (r.appeals[0].reasons as unknown as RevisionReason[]) : [],
+            outcome: (r.appeals[0].outcome as RevisionOutcome | null) ?? null,
             status: r.appeals[0].status,
             createdAt: r.appeals[0].createdAt.toISOString(),
             forwardedAt: r.appeals[0].forwardedAt?.toISOString() ?? null,
@@ -839,14 +860,24 @@ export function requestToForm(r: FormSource): BiographicForm {
       cityOrVillage: b.cityOrVillage ?? '',
       personalDocs: jsonList(b.personalDocs),
       personalDocsPeriod: b.personalDocsPeriod ?? '',
+      personalDocsFromYear: b.personalDocsFromYear,
+      personalDocsToYear: b.personalDocsToYear,
       schoolLevels: jsonList(b.schoolLevels),
       schoolMode: b.schoolMode,
       schoolName: b.schoolName ?? '',
       schoolBranch: b.schoolBranch ?? '',
       schoolPeriod: b.schoolPeriod ?? '',
+      schoolFromYear: b.schoolFromYear,
+      schoolToYear: b.schoolToYear,
       registryNumber: b.registryNumber ?? '',
       studyRightGrant: b.studyRightGrant,
-      workPeriods: b.workPeriods.map((w) => ({ institution: w.institution, fromYear: w.fromYear, toYear: w.toYear })),
+      workPeriods: b.workPeriods.map((w) => ({
+        institution: w.institution,
+        appointedBy: w.appointedBy ?? '',
+        place: w.place ?? '',
+        fromYear: w.fromYear,
+        toYear: w.toYear,
+      })),
       appointmentDismissal: b.appointmentDismissal,
       appointmentExactDate: b.appointmentExactDate,
       appointmentDate: isoDate(b.appointmentDate),
@@ -854,7 +885,13 @@ export function requestToForm(r: FormSource): BiographicForm {
       appointmentToYear: b.appointmentToYear,
       persecution: jsonList(b.persecution),
       persecutionPeriod: b.persecutionPeriod ?? '',
+      persecutionFromYear: b.persecutionFromYear,
+      persecutionToYear: b.persecutionToYear,
+      persecutionCity: b.persecutionCity ?? '',
       veteran: jsonList(b.veteran),
+      veteranFromYear: b.veteranFromYear,
+      veteranToYear: b.veteranToYear,
+      veteranDecree: b.veteranDecree ?? '',
       notes: b.notes ?? '',
     }),
     ...(p && {

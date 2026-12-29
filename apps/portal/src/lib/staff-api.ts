@@ -8,7 +8,7 @@ import type {
   ResponseFileType,
   StaffNotificationItem,
   ConfirmPaymentInput,
-  Institution,
+  RevisionOutcome,
   StaffLoginChallenge,
   StaffLoginInput,
   StaffLoginResult,
@@ -59,25 +59,9 @@ export const staffApi = {
     `/api/staff/requests/${id}/pages/invoice.pdf${lang === 'en' ? '?lang=en' : ''}`,
   returnRequest: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/return`, json('POST', { message })),
-  /** Përgjegjësi i sektorit cakton specialistët për kërkesën të institucioneve të zgjedhura */
-  forward: (id: string, institutions: Institution[]) =>
-    request<StaffRequestDetail>(`/staff/requests/${id}/forward`, json('POST', { institutions })),
-  /** Specialisti: përgjigjja e institucionit të vet (superadmini jep institucionin) */
-  uploadAssignmentFile: (id: string, file: File, institution?: Institution) => {
-    const form = new FormData();
-    if (institution) form.append('institution', institution);
-    form.append('file', file);
-    return request<StaffRequestDetail>(`/staff/requests/${id}/assignment/files`, { method: 'POST', body: form });
-  },
-  removeAssignmentFile: (id: string, docId: string, institution?: Institution) =>
-    request<StaffRequestDetail>(
-      `/staff/requests/${id}/assignment/files/${docId}${institution ? `?institution=${institution}` : ''}`,
-      { method: 'DELETE' },
-    ),
-  submitAssignment: (id: string, pages: number, institution?: Institution) =>
-    request<StaffRequestDetail>(`/staff/requests/${id}/assignment/submit`, json('POST', { pages, institution })),
-  reopenAssignment: (id: string, institution?: Institution) =>
-    request<StaffRequestDetail>(`/staff/requests/${id}/assignment/reopen`, json('POST', { institution })),
+  /** Informacioni: numri i fletëve të përgjigjes; me fletë, qytetarit i shkon fatura */
+  setPages: (id: string, pages: number) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/pages`, json('POST', { pages })),
   uploadResponseFile: (id: string, type: ResponseFileType, file: File) => {
     const form = new FormData();
     form.append('type', type);
@@ -86,18 +70,19 @@ export const staffApi = {
   },
   removeResponseFile: (id: string, docId: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/response/files/${docId}`, { method: 'DELETE' }),
-  sendResponse: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/response/send`, json('POST')),
+  /** Përgjigjja e ngarkuar është gati; qytetari e merr pasi të paguajë fletët */
+  responseReady: (id: string, outcome?: RevisionOutcome) =>
+    request<StaffRequestDetail>(`/staff/requests/${id}/response/ready`, json('POST', { outcome })),
   rejectAppeal: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/appeal/reject`, json('POST', { message })),
-  escalateAppeal: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/appeal/escalate`, json('POST')),
-  forwardAppeal: (id: string, institutions?: Institution[]) =>
-    request<StaffRequestDetail>(`/staff/requests/${id}/appeal/forward`, json('POST', { institutions })),
+  acceptAppeal: (id: string) => request<StaffRequestDetail>(`/staff/requests/${id}/appeal/accept`, json('POST')),
+  revisionCardUrl: (id: string) => `/api/staff/requests/${id}/appeal/card.pdf`,
   reject: (id: string, message: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/reject`, json('POST', { message })),
   addNote: (id: string, text: string) =>
     request<StaffRequestDetail>(`/staff/requests/${id}/notes`, json('POST', { text })),
   documentUrl: (docId: string) => `/api/staff/documents/${docId}`,
-  dossierUrl: (id: string) => `/api/staff/requests/${id}/dossier.pdf`,
+  dossierUrl: (id: string, download = false) => `/api/staff/requests/${id}/dossier.pdf${download ? '?download=1' : ''}`,
 
   notifications: () => request<StaffNotificationItem[]>('/staff/notifications'),
   readNotification: (id: string) => request<void>(`/staff/notifications/${id}/read`, json('POST')),

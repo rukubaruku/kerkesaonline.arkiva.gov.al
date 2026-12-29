@@ -7,6 +7,7 @@ import {
   FEES,
   formatLek,
   personalDocLabels,
+  personalDocOptions,
   persecutionLabels,
   schoolLevelLabels,
   schoolModeLabels,
@@ -14,8 +15,12 @@ import {
   previousIndicationLabels,
   propertyDocLabels,
   propertyPeriodLabels,
+  REVISION_REASONS,
+  revisionNeedsDetail,
+  revisionReasonLabels,
   type BiographicForm,
   type Priority,
+  type RevisionReasonType,
   type ServiceType,
 } from '@arkiva/shared';
 
@@ -246,6 +251,10 @@ class Sheet {
   }
 }
 
+/** Periudha me vite; te kërkesat e vjetra, teksti i lirë */
+const years = (from: number | null, to: number | null, legacy = '') =>
+  from || to ? [from, to].filter(Boolean).join('–') : legacy;
+
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' ');
 
 /* ───────────── Formulari ───────────── */
@@ -385,13 +394,20 @@ function biographicBody(s: Sheet, f: BiographicForm) {
   ]);
 
   s.label('1.', 'Dokumente personale:');
-  s.checks(Object.entries(personalDocLabels).map(([k, v]) => [v, f.personalDocs.includes(k as never)]));
-  s.fields([['Periudha kohore', f.personalDocsPeriod, 1]]);
+  // Aktet e martesës dhe vdekjes shfaqen vetëm te kërkesat e vjetra që i kanë zgjedhur
+  s.checks(
+    Object.entries(personalDocLabels)
+      .filter(([k]) => k in personalDocOptions || f.personalDocs.includes(k as never))
+      .map(([k, v]) => [v, f.personalDocs.includes(k as never)]),
+  );
+  s.fields([['Periudha kohore', years(f.personalDocsFromYear, f.personalDocsToYear, f.personalDocsPeriod), 1]]);
 
   s.label('2.', 'Dokumenta shkollore:');
   s.checks([
     ...Object.entries(schoolLevelLabels).map(([k, v]) => [v, f.schoolLevels.includes(k as never)] as [string, boolean]),
-    ...Object.entries(schoolModeLabels).map(([k, v]) => [v, f.schoolMode === k] as [string, boolean]),
+    ...(f.schoolMode || f.schoolLevels.includes('I_MESEM')
+      ? Object.entries(schoolModeLabels).map(([k, v]) => [v, f.schoolMode === k] as [string, boolean])
+      : []),
     ['Dhënie të drejte studimi', f.studyRightGrant],
   ]);
   s.fields([
@@ -399,18 +415,25 @@ function biographicBody(s: Sheet, f: BiographicForm) {
     ['Dega', f.schoolBranch, 1.4],
   ]);
   s.fields([
-    ['Periudha', f.schoolPeriod, 1],
+    ['Periudha', years(f.schoolFromYear, f.schoolToYear, f.schoolPeriod), 1],
     ['Amza nr.', f.registryNumber, 1],
   ]);
 
   s.label('3.', 'Vite pune:');
-  const periods = f.workPeriods.length ? f.workPeriods : [{ institution: '', fromYear: null, toYear: null }];
-  for (const w of periods)
+  const periods = f.workPeriods.length
+    ? f.workPeriods
+    : [{ institution: '', appointedBy: '', place: '', fromYear: null, toYear: null }];
+  for (const w of periods) {
     s.fields([
       ['Institucioni', w.institution, 3],
       ['Nga', w.fromYear ? String(w.fromYear) : '', 0.6],
       ['Deri', w.toYear ? String(w.toYear) : '', 0.6],
     ]);
+    s.fields([
+      ['Institucioni që ka dhënë emërimin', w.appointedBy, 2.4],
+      ['Qyteti / Fshati', w.place, 1.8],
+    ]);
+  }
   s.ensure(52);
   s.checks([['Emërim / Largim / Pushim', f.appointmentDismissal]], L);
   const exact = f.appointmentDismissal && f.appointmentExactDate;
@@ -422,10 +445,17 @@ function biographicBody(s: Sheet, f: BiographicForm) {
 
   s.label('4.', 'Ish të përndjekur politikë:');
   s.checks(Object.entries(persecutionLabels).map(([k, v]) => [v, f.persecution.includes(k as never)]));
-  s.fields([['Periudha kohore', f.persecutionPeriod, 1]]);
+  s.fields([
+    ['Periudha kohore', years(f.persecutionFromYear, f.persecutionToYear, f.persecutionPeriod), 1],
+    ['Qyteti', f.persecutionCity, 1],
+  ]);
 
   s.label('5.', 'Veteranë:');
   s.checks(Object.entries(veteranLabels).map(([k, v]) => [v, f.veteran.includes(k as never)]));
+  s.fields([
+    ['Periudha kohore', years(f.veteranFromYear, f.veteranToYear), 1],
+    ['Nr. i dekretit', f.veteranDecree, 1],
+  ]);
 
   s.label('6.', 'Shënime specifike për të dhënat që kërkoni:');
   if (f.notes) s.paragraph(f.notes, { indent: 14 });
@@ -883,4 +913,109 @@ export async function renderDossier(data: DossierData): Promise<Buffer> {
   });
 
   return Buffer.from(await out.save());
+}
+
+/* ───────────── Kartela e rishikimit ───────────── */
+
+export interface RevisionCardData {
+  code: string;
+  applicant: string;
+  /** Data kur qytetari e dërgoi kartelën */
+  createdAt: Date;
+  reasons: { type: RevisionReasonType; detail: string }[];
+  outcome: 'POZITIVE' | 'NEGATIVE' | null;
+}
+
+/** Formulari tip për rishikimin e kërkesave social-juridike; nr. i protokollit shkruhet me dorë */
+export async function renderRevisionCard(data: RevisionCardData): Promise<Buffer> {
+  const { doc, done } = newDoc(`Kartela e rishikimit ${data.code}`);
+  const s = new Sheet(doc, 'DREJTORIA E SHËRBIMEVE ARKIVORE');
+  s.page();
+  s.y += 14;
+  doc
+    .font('b')
+    .fontSize(11.5)
+    .fillColor(INK)
+    .text('Formular tip për rishikimin e kërkesave social-juridike të qytetarëve', L, s.y, {
+      width: W,
+      align: 'center',
+    });
+  s.y = doc.y + 18;
+
+  s.fields([
+    ['Kërkuesi', data.applicant, 3],
+    ['Kodi i kërkesës në Arkiva Online', data.code, 2],
+  ]);
+  s.fields([
+    ['Nr. prot.', '', 1],
+    ['Datë', '', 1],
+    ['Data e rishikimit', day(data.createdAt), 1],
+  ]);
+  s.y += 6;
+
+  s.label('', 'Arsyeja e rishikimit');
+  s.y += 2;
+  for (const type of REVISION_REASONS) {
+    const r = data.reasons.find((x) => x.type === type);
+    s.ensure(revisionNeedsDetail(type) ? 46 : 34);
+    s.check(L + 14, s.y, !!r, revisionReasonLabels[type], 10);
+    s.y += 17;
+    if (revisionNeedsDetail(type)) {
+      doc
+        .font('r')
+        .fontSize(9)
+        .fillColor(MUTED)
+        .text('Cilëso', L + 28, s.y + 1, { lineBreak: false });
+      const x = L + 66;
+      const w = L + W - x;
+      const text = r?.detail ?? '';
+      doc.font('b').fontSize(9.5).fillColor(INK);
+      const h = text ? doc.heightOfString(text, { width: w }) : 12;
+      doc.text(text || ' ', x, s.y, { width: w });
+      s.y += Math.max(h, 12) + 2;
+      doc
+        .moveTo(x, s.y)
+        .lineTo(L + W, s.y)
+        .lineWidth(0.5)
+        .strokeColor(LINE)
+        .dash(1.5, { space: 1.5 })
+        .stroke()
+        .undash();
+      s.y += 10;
+    } else {
+      s.note('(bashkëlidh fotokopje dhe shkresë përcjellëse të marrë më përpara)', L + 28);
+      s.y += 4;
+    }
+  }
+
+  s.y += 14;
+  s.ensure(40);
+  doc
+    .font('b')
+    .fontSize(10.5)
+    .fillColor(INK)
+    .text('Kërkesa u rishikua dhe u kthye përgjigje:', L, s.y, { lineBreak: false });
+  let x = L + 260;
+  x = s.check(x, s.y, data.outcome === 'POZITIVE', 'Pozitive', 10.5);
+  s.check(x + 24, s.y, data.outcome === 'NEGATIVE', 'Negative', 10.5);
+
+  const fy = A4.h - 70;
+  doc
+    .moveTo(L, fy)
+    .lineTo(L + W, fy)
+    .lineWidth(0.8)
+    .strokeColor(INK)
+    .stroke();
+  doc
+    .font('r')
+    .fontSize(8)
+    .fillColor(INK)
+    .text(
+      'Rruga "Jordan Misja" 8303 Tiranë, Albania; Tel.: +355 4 660 1001; www.arkiva.gov.al; dpa@arkiva.gov.al',
+      L,
+      fy + 6,
+      { width: W, align: 'center' },
+    );
+  doc.end();
+  return done;
 }

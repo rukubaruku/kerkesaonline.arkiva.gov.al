@@ -15,17 +15,15 @@ import type {
    Paneli i punonjësit: rolet, skemat e veprimeve, përgjigjet e API-t
    ───────────────────────────────────────────────────────────── */
 
-export type StaffRole = 'ADMIN' | 'INFORMACION' | 'PERGJEGJES_SEKTORI' | 'SPECIALIST' | 'NENSHKRUES';
+export type StaffRole = 'ADMIN' | 'INFORMACION' | 'SEKTORI';
 
-export const STAFF_ROLES: StaffRole[] = ['ADMIN', 'INFORMACION', 'PERGJEGJES_SEKTORI', 'SPECIALIST', 'NENSHKRUES'];
-const STAFF_ROLE_ENUM = ['ADMIN', 'INFORMACION', 'PERGJEGJES_SEKTORI', 'SPECIALIST', 'NENSHKRUES'] as const;
+export const STAFF_ROLES: StaffRole[] = ['ADMIN', 'INFORMACION', 'SEKTORI'];
+const STAFF_ROLE_ENUM = ['ADMIN', 'INFORMACION', 'SEKTORI'] as const;
 
 export const staffRoleLabels: Record<StaffRole, string> = {
   ADMIN: 'Superadmin',
   INFORMACION: 'Informacioni',
-  PERGJEGJES_SEKTORI: 'Përgjegjësi i sektorit',
-  SPECIALIST: 'Specialist',
-  NENSHKRUES: 'Nënshkruesi',
+  SEKTORI: 'Sektori i Shërbimit ndaj Qytetarëve',
 };
 
 /** Institucionet ku punojnë specialistët; një kërkesë mund t'u dërgohet disa prej tyre */
@@ -47,16 +45,13 @@ export const institutionEnum = z.enum(INSTITUTION_ENUM);
 
 /**
  * Kush bën çfarë. Superadmini (ADMIN) lejohet kudo, pa u shtuar këtu.
- * - payment: Informacioni: verifikon pagesat, printon kërkesën për protokoll, shqyrton ankimet
- * - distributor: Përgjegjësi i sektorit: cakton specialistët për kërkesën dhe për ankimin e pranuar
- * - specialist: Specialisti: zgjidh kërkesën për institucionin e vet, ngarkon përgjigjen dhe vendos fletët
- * - signer: Nënshkruesi: nënshkruan përgjigjen jashtë sistemit, e ngarkon dhe ia dërgon qytetarit
+ * - payment: Informacioni: verifikon pagesat, printon kërkesën për protokoll, vendos fletët e përgjigjes,
+ *   ngarkon përgjigjen e nënshkruar dhe shqyrton kartelat e rishikimit
+ * - sector: Sektori i Shërbimit ndaj Qytetarëve: shkarkon kërkesën dhe ua dërgon me email atyre që e zgjidhin
  */
 export const ROLE_GROUPS = {
   payment: ['INFORMACION'],
-  distributor: ['PERGJEGJES_SEKTORI'],
-  specialist: ['SPECIALIST'],
-  signer: ['NENSHKRUES'],
+  sector: ['SEKTORI'],
 } satisfies Record<string, StaffRole[]>;
 export type RoleGroup = keyof typeof ROLE_GROUPS;
 
@@ -70,13 +65,10 @@ export const RESPONSE_MATERIALS_MAX = 30;
 /** Çfarë bën secili rol, siç shfaqet te faqja e punonjësve */
 export const staffRoleDescriptions: Record<StaffRole, string> = {
   ADMIN: 'Çdo veprim në sistem, menaxhimi i punonjësve dhe auditimi i veprimeve.',
-  INFORMACION: 'Verifikon pagesat, printon kërkesën për protokoll, verifikon pagesën për kopjet dhe shqyrton ankimet.',
-  PERGJEGJES_SEKTORI:
-    'Cakton specialistët e institucioneve përkatëse (AQSH, ASHV, FA, MB) për kërkesat e paguara dhe për ankimet e pranuara.',
-  SPECIALIST:
-    'Zgjidh kërkesat e dërguara institucionit të vet: ngarkon përgjigjen dhe vendos numrin e fletëve. Specialisti i fundit i dërgon qytetarit faturën e përbashkët.',
-  NENSHKRUES:
-    'Ngarkon shkresën e nënshkruar elektronikisht me përmbledhjen e përgjigjes dhe ia dërgon qytetarit, bashkë me dokumentet e specialistëve, pasi të paguhen kopjet.',
+  INFORMACION:
+    'Verifikon pagesat, printon kërkesën për protokoll, vendos numrin e fletëve të përgjigjes, ngarkon përgjigjen e nënshkruar dhe shqyrton kartelat e rishikimit.',
+  SEKTORI:
+    'Merr kërkesat e pranuara, i shkarkon dhe ua dërgon me email punonjësve që i zgjidhin. Sheh gjendjen e çdo kërkese.',
 };
 
 export const STAFF_PASSWORD_MIN = 8;
@@ -107,11 +99,7 @@ export const staffMemberSchema = z
       .transform((r) => [...new Set(r)]),
     institution: institutionEnum.nullable().default(null),
   })
-  .superRefine((v, ctx) => {
-    if (v.roles.includes('SPECIALIST') && !v.institution)
-      ctx.addIssue({ code: 'custom', path: ['institution'], message: 'Zgjidhni institucionin e specialistit' });
-  })
-  .transform((v) => ({ ...v, institution: v.roles.includes('SPECIALIST') ? v.institution : null }));
+  .transform((v) => ({ ...v, institution: null }));
 export type StaffMemberInput = z.input<typeof staffMemberSchema>;
 
 /** Punonjësi ndryshon fjalëkalimin e vet (edhe të përkohshmin, në hyrjen e parë) */
@@ -202,15 +190,6 @@ export const responsePagesSchema = z.object({
 });
 export type ResponsePagesInput = z.input<typeof responsePagesSchema>;
 
-/** Përgjegjësi i sektorit cakton specialistët e një ose disa institucioneve */
-export const forwardSchema = z.object({
-  institutions: z
-    .array(institutionEnum)
-    .min(1, 'Zgjidhni të paktën një institucion')
-    .transform((r) => INSTITUTIONS.filter((i) => r.includes(i))),
-});
-export type ForwardInput = z.input<typeof forwardSchema>;
-
 /** Mesazh për qytetarin: refuzim mandati, kthim për plotësim, refuzim kërkese */
 export const staffMessageSchema = z.object({
   message: message(10, 'shpjegimin për qytetarin', 'Shpjegimi për qytetarin'),
@@ -223,52 +202,42 @@ export type QueueTab =
   | 'te-gjitha'
   | 'verifikim'
   | 'pret-pagesen'
-  | 'per-specialistet'
   | 'plotesim'
-  | 'te-specialistet'
-  | 'per-zgjidhje'
-  | 'te-pergjigjura'
+  | 'te-sektori'
   | 'pagese-pergjigje'
-  | 'per-nenshkrim'
-  | 'ankime'
-  | 'ankime-caktim'
+  | 'pret-pergjigjen'
+  | 'rishikime'
   | 'perfunduar'
   | 'refuzuar';
 
-/** Menutë e faqes së kërkesave; superadmini i sheh të gjitha. Specialisti sheh vetëm kërkesat e institucionit të vet. */
+/** Menutë e faqes së kërkesave; superadmini i sheh të gjitha */
 export const QUEUE_TABS: { key: QueueTab; label: string; roles: StaffRole[] }[] = [
-  { key: 'te-gjitha', label: 'Të gjitha', roles: ['INFORMACION', 'PERGJEGJES_SEKTORI', 'NENSHKRUES', 'SPECIALIST'] },
+  { key: 'te-gjitha', label: 'Të gjitha', roles: ['INFORMACION', 'SEKTORI'] },
   { key: 'verifikim', label: 'Verifikim pagese', roles: ['INFORMACION'] },
   { key: 'pret-pagesen', label: 'Në pritje të pagesës', roles: ['INFORMACION'] },
-  // Pagesa u konfirmua: Informacioni e printon për protokoll, Përgjegjësi i sektorit cakton specialistët
-  { key: 'per-specialistet', label: 'Për caktim', roles: ['PERGJEGJES_SEKTORI', 'INFORMACION'] },
-  // Ankimet që Informacioni ia kaloi Përgjegjësit të sektorit për rishqyrtim
-  { key: 'ankime-caktim', label: 'Ankime për caktim', roles: ['PERGJEGJES_SEKTORI'] },
-  { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['INFORMACION', 'PERGJEGJES_SEKTORI'] },
-  { key: 'te-specialistet', label: 'Te specialistët', roles: ['INFORMACION', 'PERGJEGJES_SEKTORI', 'NENSHKRUES'] },
-  // Specialisti: kërkesat ku institucioni i tij ende nuk ka dërguar përgjigjen
-  { key: 'per-zgjidhje', label: 'Për zgjidhje', roles: ['SPECIALIST'] },
-  // Specialisti: përgjigjja e institucionit u dërgua, kërkesa ende nuk është mbyllur
-  { key: 'te-pergjigjura', label: 'Të përgjigjura', roles: ['SPECIALIST'] },
-  { key: 'pagese-pergjigje', label: 'Pagesa e kopjeve', roles: ['INFORMACION', 'NENSHKRUES'] },
-  { key: 'per-nenshkrim', label: 'Për nënshkrim', roles: ['NENSHKRUES', 'INFORMACION'] },
-  { key: 'ankime', label: 'Ankime', roles: ['INFORMACION'] },
-  { key: 'perfunduar', label: 'Përfunduar', roles: ['INFORMACION', 'PERGJEGJES_SEKTORI', 'NENSHKRUES', 'SPECIALIST'] },
+  // Pagesa u konfirmua: kërkesa është te Sektori derisa Informacioni të vendosë fletët e përgjigjes
+  { key: 'te-sektori', label: 'Te Sektori', roles: ['INFORMACION', 'SEKTORI'] },
+  { key: 'plotesim', label: 'Për plotësim dokumentesh', roles: ['INFORMACION', 'SEKTORI'] },
+  { key: 'pagese-pergjigje', label: 'Pagesa e kopjeve', roles: ['INFORMACION'] },
+  // Fletët u paguan (ose nuk ka): pritet përgjigjja e nënshkruar
+  { key: 'pret-pergjigjen', label: 'Pret përgjigjen e nënshkruar', roles: ['INFORMACION'] },
+  { key: 'rishikime', label: 'Rishikime', roles: ['INFORMACION'] },
+  { key: 'perfunduar', label: 'Përfunduar', roles: ['INFORMACION', 'SEKTORI'] },
   { key: 'refuzuar', label: 'Refuzuar', roles: ['INFORMACION'] },
 ];
 
 export const queueTabsFor = (roles: StaffRole[]) =>
   QUEUE_TABS.filter((t) => roles.includes('ADMIN') || t.roles.some((r) => roles.includes(r)));
 
-export const queueTabLabel = (t: { key: QueueTab; label: string }, _roles?: StaffRole[]) => t.label;
+/** Sektori e sheh menunë e kërkesave të veta si "Për trajtim" */
+export const queueTabLabel = (t: { key: QueueTab; label: string }, roles?: StaffRole[]) =>
+  t.key === 'te-sektori' && roles?.length === 1 && roles[0] === 'SEKTORI' ? 'Për trajtim' : t.label;
 
 /** Menuja që hapet e para, sipas rolit */
 export function defaultQueueTab(roles: StaffRole[]): QueueTab {
   if (roles.includes('ADMIN')) return 'te-gjitha';
   if (roles.includes('INFORMACION')) return 'verifikim';
-  if (roles.includes('PERGJEGJES_SEKTORI')) return 'per-specialistet';
-  if (roles.includes('SPECIALIST')) return 'per-zgjidhje';
-  if (roles.includes('NENSHKRUES')) return 'per-nenshkrim';
+  if (roles.includes('SEKTORI')) return 'te-sektori';
   return 'te-gjitha';
 }
 
@@ -311,8 +280,10 @@ export interface StaffRequestRow {
   hasSlip: boolean;
   /** Institucionet e raundit aktual; done = specialisti ka dërguar përgjigjen */
   institutions: { institution: Institution; done: boolean }[];
-  /** Kërkesa iu kthye specialistëve për shkak të një ankimi */
+  /** Kërkesa po trajtohet sërish pas një kartele rishikimi */
   appealForwarded: boolean;
+  /** Kur e shkarkoi kërkesën Sektori */
+  sectorDownloadedAt: string | null;
 }
 
 export interface StaffQueueResponse {
@@ -437,10 +408,13 @@ export interface StaffRequestDetail {
   pagesFound: number | null;
   /** Fatura e fletëve të përgjigjes */
   pagesInvoice: StaffInvoice | null;
-  /** Ankimi i fundit i qytetarit për përgjigjen */
+  /** Kartela e fundit e rishikimit nga qytetari */
   appeal: (RequestAppeal & { decidedBy: string | null }) | null;
-  /** Ankimi iu kthye specialistëve: përgjigjja e rishikuar dërgohet pa pagesë të re */
+  /** Kartela e rishikimit u pranua: kërkesa trajtohet sërish nga Sektori */
   appealForwarded: boolean;
+  /** Kur e shkarkoi kërkesën Sektori, dhe kush */
+  sectorDownloadedAt: string | null;
+  sectorDownloadedBy: string | null;
   history: StaffHistoryEntry[];
   notes: StaffNote[];
 }
@@ -464,6 +438,8 @@ export const auditActionLabels: Record<string, string> = {
   PAYMENT_CONFIRMED: 'Konfirmoi pagesën',
   PAGES_INVOICE_ISSUED: 'Lëshoi faturën për kopjet',
   PAGES_SET: 'Shënoi përgjigje pa fletë për pagesë',
+  REQUEST_DOWNLOADED: 'Shkarkoi kërkesën',
+  RESPONSE_READY: 'Shënoi përgjigjen si gati',
   PAGES_PAYMENT_CONFIRMED: 'Konfirmoi pagesën për kopjet',
   PAYMENT_SLIP_REJECTED: 'Refuzoi mandatin',
   REQUEST_FORWARDED: 'Caktoi specialistët për kërkesën',
@@ -475,9 +451,10 @@ export const auditActionLabels: Record<string, string> = {
   RESPONSE_FILE_UPLOADED: 'Ngarkoi skedar përgjigjeje',
   RESPONSE_FILE_REMOVED: 'Hoqi skedar përgjigjeje',
   RESPONSE_SENT: 'I dërgoi përgjigjen qytetarit',
-  APPEAL_REJECTED: 'Nuk e pranoi ankimin',
+  APPEAL_REJECTED: 'Nuk e pranoi kartelën e rishikimit',
   APPEAL_ESCALATED: 'Ia kaloi ankimin Përgjegjësit të sektorit',
-  APPEAL_FORWARDED: 'Caktoi specialistët për ankimin',
+  APPEAL_FORWARDED: 'Pranoi kartelën e rishikimit',
+  APPEAL_PRINTED: 'Printoi kartelën e rishikimit',
   ID_APPROVED: 'Miratoi kartën e identitetit',
   ID_REJECTED: 'Refuzoi kartën e identitetit',
   REQUEST_SUBMITTED: 'Qytetari dërgoi kërkesën',

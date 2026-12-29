@@ -15,7 +15,13 @@ import {
   requestStatusLabels,
   staffStatusLabels,
   pagesReviewLabel,
+  REVISION_NOTICE,
+  REVISION_REASONS,
+  revisionNeedsDetail,
+  revisionOutcomeLabels,
+  revisionReasonLabels,
   type BiographicRequestDetail,
+  type RevisionReasonType,
 } from '@arkiva/shared';
 import { Alert, Button, Field } from '../../components/form';
 import { Textarea } from '../../components/choice';
@@ -46,22 +52,30 @@ export function StatusBadge({
   );
 }
 
-/** Ankimi për përgjigjen: brenda 14 ditëve kalendarike nga dërgimi, një herë për çdo përgjigje */
+/** Rishikimi i përgjigjes: kartela e rishikimit, brenda 14 ditëve kalendarike nga dërgimi, një herë për çdo përgjigje */
 function AppealBox({ detail: d }: { detail: BiographicRequestDetail }) {
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
+  const [picked, setPicked] = useState<Partial<Record<RevisionReasonType, string>>>({});
+  const [ack, setAck] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const reasons = REVISION_REASONS.filter((t) => t in picked).map((type) => ({
+    type,
+    detail: (picked[type] ?? '').trim(),
+  }));
   const m = useMutation({
-    mutationFn: () => api.appeal(d.id, reason.trim()),
+    mutationFn: () => api.appeal(d.id, { reasons, acknowledged: ack }),
     onSuccess: (next) => {
       queryClient.setQueryData(['request', d.id], next);
       setOpen(false);
     },
-    onError: (e) =>
-      setError(e instanceof ApiError ? (e.fieldErrors.reason ?? e.message) : 'Ankimi nuk u dërgua. Provoni përsëri.'),
+    onError: (e) => {
+      if (e instanceof ApiError && Object.keys(e.fieldErrors).length) setErrors(e.fieldErrors);
+      setError(e instanceof ApiError ? e.message : 'Kartela nuk u dërgua. Provoni përsëri.');
+    },
   });
   const a = d.appeal;
-  // Ankimi i mëparshëm shfaqet derisa qytetari të mund të ankohet sërish (për përgjigjen e rishikuar)
+  // Kartela e mëparshme shfaqet derisa qytetari të mund të kërkojë sërish rishikim (për përgjigjen e rishikuar)
   if (a && !(d.canAppeal && a.status !== 'HAPUR')) {
     return (
       <div className="appeal-box" data-status={a.status}>
@@ -76,18 +90,29 @@ function AppealBox({ detail: d }: { detail: BiographicRequestDetail }) {
           <div>
             <h3>
               {a.status === 'HAPUR'
-                ? 'Ankimi juaj po shqyrtohet'
+                ? 'Kërkesa juaj për rishikim po shqyrtohet'
                 : a.status === 'PRANUAR'
-                  ? 'Ankimi u pranua: përgjigjja u rishikua'
-                  : 'Ankimi nuk u pranua'}
+                  ? `Kërkesa u rishikua dhe u kthye përgjigje${a.outcome ? ` ${revisionOutcomeLabels[a.outcome].toLowerCase()}` : ''}`
+                  : 'Kërkesa për rishikim nuk u pranua'}
             </h3>
             <p>
-              Bërë më {formatDate(a.createdAt)}
+              Dërguar më {formatDate(a.createdAt)}
               {a.decidedAt && ` · Vendosur më ${formatDate(a.decidedAt)}`}
             </p>
           </div>
         </div>
-        <p className="appeal-box__reason">{a.reason}</p>
+        {a.reasons.length ? (
+          <ul className="revision-reasons">
+            {a.reasons.map((x) => (
+              <li key={x.type}>
+                <strong>{revisionReasonLabels[x.type]}</strong>
+                {x.detail && <span>{x.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="appeal-box__reason">{a.reason}</p>
+        )}
         {a.status === 'REFUZUAR' && a.decisionNote && (
           <p className="appeal-box__decision">
             <strong>Arsyeja:</strong> {a.decisionNote}
@@ -96,7 +121,7 @@ function AppealBox({ detail: d }: { detail: BiographicRequestDetail }) {
         {a.status === 'HAPUR' && (
           <p className="muted" style={{ fontSize: 13.5, margin: 0 }}>
             {a.forwardedAt
-              ? 'Ankimi u pranua për rishqyrtim nga specialistët e arkivit. Përgjigjja e rishikuar do t’ju dërgohet këtu, pa pagesë shtesë.'
+              ? 'Kërkesa për rishikim u pranua dhe po trajtohet. Kur përgjigjja e rishikuar të jetë gati, do t’ju dërgohet fatura për fletët e saj.'
               : 'Do t’ju njoftojmë me email kur të shqyrtohet.'}
           </p>
         )}
@@ -106,6 +131,26 @@ function AppealBox({ detail: d }: { detail: BiographicRequestDetail }) {
   if (!d.canAppeal || !d.response) return null;
   const until = appealDeadline(d.response.publishedAt);
 
+  const toggle = (t: RevisionReasonType) =>
+    setPicked((p) => {
+      const next = { ...p };
+      if (t in next) delete next[t];
+      else next[t] = '';
+      return next;
+    });
+
+  const submit = () => {
+    const e: Record<string, string> = {};
+    if (!reasons.length) e.reasons = 'Zgjidhni arsyen e rishikimit';
+    reasons.forEach((r, i) => {
+      if (revisionNeedsDetail(r.type) && r.detail.length < 3) e[`reasons.${i}.detail`] = 'Cilësoni çfarë kërkoni';
+    });
+    if (!ack) e.acknowledged = 'Konfirmoni që e keni lexuar njoftimin';
+    setErrors(e);
+    setError(null);
+    if (!Object.keys(e).length) m.mutate();
+  };
+
   return (
     <div className="appeal-box">
       {!open ? (
@@ -113,52 +158,96 @@ function AppealBox({ detail: d }: { detail: BiographicRequestDetail }) {
           <div>
             <h3>Nuk jeni dakord me përgjigjen?</h3>
             <p>
-              Mund të bëni ankim për rishikim të përgjigjes brenda {APPEAL_DAYS} ditëve kalendarike, deri më{' '}
-              {formatDate(until.toISOString())}.
+              Mund të kërkoni rishikim të përgjigjes brenda {APPEAL_DAYS} ditëve kalendarike, deri më{' '}
+              {formatDate(until.toISOString())}, duke plotësuar kartelën e rishikimit.
             </p>
           </div>
           <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
-            <Scale size={16} aria-hidden /> Bëj ankim
+            <Scale size={16} aria-hidden /> Kërko rishikim
           </Button>
         </div>
       ) : (
         <form
+          className="revision-form"
           onSubmit={(e) => {
             e.preventDefault();
-            const t = reason.trim();
-            if (!t) return setError('Arsyeja e ankimit nuk mund të jetë bosh');
-            if (t.length < 20) return setError('Shpjegoni arsyen e ankimit (të paktën 20 karaktere)');
-            setError(null);
-            m.mutate();
+            submit();
           }}
           noValidate
         >
-          <h3>Ankim për rishikim të përgjigjes</h3>
-          <Field
-            label="Arsyeja e ankimit"
-            hint="Shpjegoni pse nuk jeni dakord me përgjigjen dhe çfarë kërkoni të rishikohet. Ankimi bëhet një herë për çdo përgjigje."
-            error={error ?? undefined}
-          >
-            {({ id, describedBy, invalid }) => (
-              <Textarea
-                id={id}
-                aria-describedby={describedBy}
-                invalid={invalid}
-                rows={5}
-                maxLength={3000}
-                value={reason}
-                placeholder="P.sh. Përgjigjja nuk përfshin regjistrin e vitit 1975, ku babai im ka punuar në NB Tiranë."
-                onChange={(e) => setReason(e.target.value)}
-                autoFocus
-              />
+          <h3>Kartela e rishikimit</h3>
+          <p className="muted" style={{ fontSize: 13.5, marginTop: 4 }}>
+            Zgjidhni arsyen e rishikimit dhe cilësoni çfarë kërkoni. Kartela protokollohet dhe trajtohet si kërkesa; për
+            përgjigjen e rishikuar paguani fletët e saj.
+          </p>
+          <fieldset className="revision-form__reasons" data-field="reasons">
+            <legend className="field__label">Arsyeja e rishikimit</legend>
+            {REVISION_REASONS.map((t) => {
+              const on = t in picked;
+              const i = reasons.findIndex((r) => r.type === t);
+              const err = i >= 0 ? errors[`reasons.${i}.detail`] : undefined;
+              return (
+                <div key={t} className="revision-form__reason" data-checked={on || undefined}>
+                  <label className="check">
+                    <input type="checkbox" checked={on} onChange={() => toggle(t)} />
+                    <span>
+                      {revisionReasonLabels[t]}
+                      {!revisionNeedsDetail(t) && (
+                        <small className="block muted">
+                          Bashkëlidhni fotokopjen dhe shkresën përcjellëse të marrë më përpara.
+                        </small>
+                      )}
+                    </span>
+                  </label>
+                  {on && revisionNeedsDetail(t) && (
+                    <Field label="Cilëso" error={err}>
+                      {({ id, describedBy, invalid }) => (
+                        <Textarea
+                          id={id}
+                          aria-describedby={describedBy}
+                          invalid={invalid}
+                          rows={2}
+                          maxLength={1000}
+                          value={picked[t] ?? ''}
+                          onChange={(e) => setPicked((p) => ({ ...p, [t]: e.target.value }))}
+                        />
+                      )}
+                    </Field>
+                  )}
+                </div>
+              );
+            })}
+            {errors.reasons && (
+              <p className="field__error" role="alert">
+                <AlertCircle size={14} aria-hidden />
+                {errors.reasons}
+              </p>
             )}
-          </Field>
+          </fieldset>
+          <Alert tone="warn" icon={<AlertCircle size={18} />} title="Kujdes">
+            <p>{REVISION_NOTICE}</p>
+          </Alert>
+          <label className="check" style={{ marginTop: 12 }} data-field="acknowledged">
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+            <span>E kuptova: rishikimi nuk ndryshon objektin e kërkesës.</span>
+          </label>
+          {errors.acknowledged && (
+            <p className="field__error" role="alert">
+              <AlertCircle size={14} aria-hidden />
+              {errors.acknowledged}
+            </p>
+          )}
+          {error && (
+            <div style={{ marginTop: 12 }}>
+              <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />
+            </div>
+          )}
           <div className="appeal-box__buttons">
             <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
               Anulo
             </Button>
             <Button type="submit" size="sm" loading={m.isPending}>
-              Dërgo ankimin
+              Dërgo kartelën
             </Button>
           </div>
         </form>
@@ -233,8 +322,8 @@ function RequestStatusView({ detail: d }: { detail: BiographicRequestDetail }) {
                   title="Pagesa u konfirmua. Kërkesa është në trajtim."
                 >
                   <p>
-                    Kërkesën e trajtojnë specialistët e arkivit. Kur përgjigjja të jetë gati, do të merrni me email
-                    faturën për fletët e saj.
+                    Kërkesën e trajton Sektori i Shërbimit ndaj Qytetarëve. Kur përgjigjja të jetë gati, do të merrni me
+                    email faturën për fletët e saj.
                   </p>
                 </Alert>
               </div>

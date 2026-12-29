@@ -1178,7 +1178,7 @@ a.staff-user:hover {
   color: var(--teal-ink);
 }
 
-.role-tag[data-role='NENSHKRUES'] {
+.role-tag[data-role='SEKTORI'] {
   background: var(--violet-soft);
   color: var(--violet-ink);
 }
@@ -1732,4 +1732,41 @@ button.assign-link:disabled {
 }
 .forward-form .chips {
   margin: 10px 0 4px;
+}
+
+/* Mjetet në krye të kërkesës: shkarko (Sektori) dhe printo */
+.staff-page__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+/* Arsyet e kartelës së rishikimit */
+.revision-reasons {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.revision-reasons li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.revision-reasons li span {
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.pages-form {
+  display: grid;
+  gap: 10px;
 }

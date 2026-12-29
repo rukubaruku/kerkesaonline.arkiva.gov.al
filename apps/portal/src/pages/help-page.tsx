@@ -114,7 +114,7 @@ const GROUPS: { title: string; items: Faq[] }[] = [
         q: 'Si e ndjek kërkesën time?',
         a: [
           'Në llogari, te „Kërkesat e mia”, shihni statusin e çdo kërkese. Për çdo hap merrni njoftim me email dhe te zilja në krye të faqes.',
-          'Statuset kryesore: Paguani tarifën → Pagesa në verifikim → Në trajtim → Paguani për kopjet → Përgjigjja po nënshkruhet → E përfunduar. Nëse bëni ankim, kërkesa kalon në “Ankim në shqyrtim”.',
+          'Statuset kryesore: Paguani tarifën → Pagesa në verifikim → Në trajtim → Paguani për kopjet → Përgjigjja po nënshkruhet → E përfunduar. Nëse kërkoni rishikim, kërkesa kalon në “Rishikim në shqyrtim”.',
         ],
       },
       {
@@ -144,8 +144,8 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Çfarë është pagesa për kopjet?',
         a: [
-          `Kur përgjigjja është gati, specialistët e arkivit numërojnë fletët e saj. Kur përgjigjja vjen nga më shumë se një institucion, merrni një faturë të përbashkët. Çdo fletë kushton ${formatLek(FEES.BIOGRAFIKE.copy)} për të dhëna biografike dhe ${formatLek(FEES.PRONESORE.copy)} për të dhëna pronësore.`,
-          'Fatura ju vjen me email dhe shfaqet në llogari. Paguani në bankë me kodin e faturës dhe ngarkoni mandatin. Nëse përgjigjja nuk ka fletë për t’u paguar, nuk paguani asgjë.',
+          `Kur përgjigjja është gati, arkivi numëron fletët e saj dhe ju dërgon faturën. Çdo fletë kushton ${formatLek(FEES.BIOGRAFIKE.copy)} për të dhëna biografike dhe ${formatLek(FEES.PRONESORE.copy)} për të dhëna pronësore.`,
+          'Fatura ju vjen me email dhe shfaqet në llogari. Paguani në bankë me kodin e faturës dhe ngarkoni mandatin. Përgjigjen e merrni pasi të konfirmohet pagesa. Nëse përgjigjja nuk ka fletë për t’u paguar, nuk paguani asgjë.',
         ],
       },
       {
@@ -168,7 +168,8 @@ const GROUPS: { title: string; items: Faq[] }[] = [
       {
         q: 'Nuk jam dakord me përgjigjen.',
         a: [
-          `Brenda ${APPEAL_DAYS} ditëve kalendarike nga marrja e përgjigjes mund të bëni ankim, te faqja e kërkesës, me butonin “Bëj ankim”. Ankimi bëhet një herë për çdo përgjigje dhe përgjigjja e rishikuar vjen pa pagesë shtesë.`,
+          `Brenda ${APPEAL_DAYS} ditëve kalendarike nga marrja e përgjigjes mund të kërkoni rishikim, te faqja e kërkesës, me butonin “Kërko rishikim”. Plotësoni kartelën e rishikimit: zgjidhni arsyen dhe cilësoni çfarë kërkoni. Rishikimi kërkohet një herë për çdo përgjigje; për përgjigjen e rishikuar paguani fletët e saj.`,
+          'Nëse ndryshoni objektin e kërkesës (kërkoni të dhëna të tjera), kërkesa trajtohet si aplikim i ri me procedurën e përzgjedhur.',
         ],
       },
       {

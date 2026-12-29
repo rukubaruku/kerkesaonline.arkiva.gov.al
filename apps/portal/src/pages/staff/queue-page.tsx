@@ -2,14 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AlertCircle, Paperclip, Scale, Search, Zap } from 'lucide-react';
-import {
-  defaultQueueTab,
-  institutionLabel,
-  queueTabLabel,
-  queueTabsFor,
-  type QueueTab,
-  type StaffRequestRow,
-} from '@arkiva/shared';
+import { defaultQueueTab, queueTabLabel, queueTabsFor, type QueueTab, type StaffRequestRow } from '@arkiva/shared';
 import { Alert } from '../../components/form';
 import { StatusBadge } from '../request/request-page';
 import { formatDate } from '../request/format';
@@ -20,15 +13,11 @@ const EMPTY: Record<QueueTab, string> = {
   'te-gjitha': 'Nuk ka ende kërkesa.',
   verifikim: 'Nuk ka mandate për verifikim.',
   'pret-pagesen': 'Nuk ka kërkesa në pritje të pagesës.',
-  'per-specialistet': 'Nuk ka kërkesa për caktimin e specialistëve.',
+  'te-sektori': 'Nuk ka kërkesa për trajtim.',
   plotesim: 'Nuk ka kërkesa te qytetari për plotësim dokumentesh.',
-  'te-specialistet': 'Nuk ka kërkesa te specialistët.',
-  'per-zgjidhje': 'Nuk ka kërkesa për zgjidhje.',
-  'te-pergjigjura': 'Nuk ka kërkesa të përgjigjura që presin mbylljen.',
   'pagese-pergjigje': 'Nuk ka kërkesa në pritje të pagesës për kopjet.',
-  'per-nenshkrim': 'Nuk ka përgjigje për nënshkrim.',
-  ankime: 'Nuk ka ankime për shqyrtim.',
-  'ankime-caktim': 'Nuk ka ankime për caktim.',
+  'pret-pergjigjen': 'Nuk ka kërkesa që presin përgjigjen e nënshkruar.',
+  rishikime: 'Nuk ka kartela rishikimi për shqyrtim.',
   perfunduar: 'Nuk ka kërkesa të përfunduara.',
   refuzuar: 'Nuk ka kërkesa të refuzuara.',
 };
@@ -187,23 +176,18 @@ export function QueuePage() {
                       </span>
                     )}
                     {r.appealForwarded && (
-                      <span className="flag flag--warn" title="Rishqyrtim pas ankimit">
+                      <span className="flag flag--warn" title="Rishikim">
                         <Scale size={13} aria-hidden />
-                        <span className="sr-only">Rishqyrtim pas ankimit</span>
+                        <span className="sr-only">Rishikim</span>
                       </span>
                     )}
-                    {r.status === 'NE_SHQYRTIM' && r.institutions.length > 0 && (
-                      <span className="inst-tags">
-                        {r.institutions.map((x) => (
-                          <span
-                            key={x.institution}
-                            className="inst-tag"
-                            data-done={x.done || undefined}
-                            title={x.done ? 'Përgjigjja u dërgua' : 'Në punë'}
-                          >
-                            {institutionLabel(x.institution)}
-                          </span>
-                        ))}
+                    {(r.status === 'NE_SHQYRTIM' || r.status === 'PRANUAR') && (
+                      <span
+                        className="inst-tag"
+                        data-done={r.sectorDownloadedAt ? true : undefined}
+                        title={r.sectorDownloadedAt ? 'Sektori e ka shkarkuar' : 'Sektori nuk e ka shkarkuar ende'}
+                      >
+                        {r.sectorDownloadedAt ? 'Shkarkuar' : 'E re'}
                       </span>
                     )}
                   </td>

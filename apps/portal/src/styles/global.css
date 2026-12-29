@@ -166,6 +166,29 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Kursori: shigjetë mbi tekst; vija e shkrimit vetëm te fushat ku shkruhet; dora te çdo gjë që klikohet */
+body {
+  cursor: default;
+}
+
+input:not([type='checkbox'], [type='radio'], [type='file'], [type='submit'], [type='button'], [type='range']),
+textarea,
+[contenteditable='true'] {
+  cursor: text;
+}
+
+a[href],
+button:not(:disabled),
+select:not(:disabled),
+summary,
+label:has(> input:not(:disabled)),
+input[type='checkbox']:not(:disabled),
+input[type='radio']:not(:disabled),
+[role='button'],
+[role='tab'] {
+  cursor: pointer;
+}
+
 h1,
 h2,
 h3 {

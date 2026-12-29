@@ -16,10 +16,8 @@ datasource db {
 // Rolet ruhen si JSON te Staff.roles; ky enum shërben vetëm si dokumentim
 enum StaffRole {
   ADMIN // Superadmin: çdo veprim në sistem dhe regjistri i veprimeve
-  INFORMACION // Informacioni: verifikon pagesat, printon kërkesën për protokoll, shqyrton ankimet
-  PERGJEGJES_SEKTORI // Përgjegjësi i sektorit: cakton specialistët për kërkesën dhe për ankimin e pranuar
-  SPECIALIST // Zgjidhësi i kërkesës në një institucion (AQSH, ASHV Tiranë/Fier/Lezhë/Elbasan, FA, MB)
-  NENSHKRUES // Nënshkruan elektronikisht përgjigjen dhe ia dërgon qytetarit
+  INFORMACION // Informacioni: pagesat, printimi, fletët e përgjigjes, ngarkimi i përgjigjes, rishikimet
+  SEKTORI // Sektori i Shërbimit ndaj Qytetarëve: shkarkon kërkesën dhe ua dërgon me email zgjidhësve
 }
 
 // Institucioni ku punon specialisti; një kërkesë mund t'u dërgohet disa institucioneve
@@ -69,14 +67,14 @@ enum RequestStatus {
   NE_VERIFIKIM
   PER_PLOTESIM
   REFUZUAR
-  PRANUAR // pagesa u konfirmua: Informacioni e printon dhe ua dërgon specialistëve
-  NE_SHQYRTIM // te specialistët e institucioneve
+  PRANUAR // rrjedha e mëparshme; pagesa e konfirmuar tani e çon kërkesën direkt te NE_SHQYRTIM
+  NE_SHQYRTIM // te Sektori: e shkarkon dhe e dërgon për zgjidhje; Informacioni vendos fletët
   NE_MIRATIM // rrjedha e vjetër, nuk përdoret më
   PERGJIGJE_GATI // rrjedha e vjetër, nuk përdoret më
-  PRET_FOTOKOPJET // fatura e përbashkët e fletëve iu dërgua qytetarit; Nënshkruesi mund të përgatitet
-  PER_DERGIM // fletët u paguan (ose s'ka fletë): Nënshkruesi nënshkruan dhe dërgon përgjigjen
+  PRET_FOTOKOPJET // fatura e fletëve iu dërgua qytetarit; përgjigjja mbahet derisa të paguhet
+  PER_DERGIM // fletët u paguan (ose s'ka fletë): përgjigjja dërgohet sapo Informacioni ta shënojë gati
   PERFUNDUAR
-  RISHIKIM // qytetari ka bërë ankim për përgjigjen
+  RISHIKIM // qytetari ka dërguar kartelën e rishikimit
 }
 
 enum AppealStatus {
@@ -159,7 +157,11 @@ enum DocumentType {
   KARTE_ID_SELFIE // foto e fytyrës, e bërë me kamerë gjatë regjistrimit
   KARTE_IDENTITETI // e kërkuesit, e ngarkuar te kërkesa
   TRUNG_FAMILJAR
-  AKT_TRASHEGIMIE
+  AKT_TRASHEGIMIE // dëshmi trashëgimie
+  CERTIFIKATE_FAMILJARE
+  CERTIFIKATE_MARTESE
+  CERTIFIKATE_VDEKJE
+  TESTAMENT
   CERTIFIKATE // pronësore: certifikatë familjare, martese, trungu ose vdekjeje
   DOKUMENT_ZYRTAR // pronësore: dëshmi trashëgimie ose vendim gjykate
   KONTRATE
@@ -331,6 +333,7 @@ model Staff {
   notifications     StaffNotification[]
   decidedAppeals    Appeal[]            @relation("AppealDecider")
   assignments       Assignment[]
+  sectorDownloads   Request[]           @relation("SectorDownloads")
 }
 
 // ─────────────────────────────── Kërkesa ───────────────────────────────
@@ -393,6 +396,9 @@ model Request {
   assignments          Assignment[]
   // Ankimi i përcjellë te përgjegjësi: përgjigjja e rishikuar dërgohet pa pagesë të re
   appealForwarded      Boolean               @default(false)
+  sectorDownloadedAt   DateTime? // Kur e shkarkoi kërkesën Sektori
+  sectorDownloadedById String?               @db.Char(36)
+  sectorDownloadedBy   Staff?                @relation("SectorDownloads", fields: [sectorDownloadedById], references: [id])
 
   @@index([status, deadlineAt])
   @@index([citizenId])
@@ -408,8 +414,10 @@ model BiographicDetails {
   cityOrVillage String? // Qyteti/Fshati
 
   // 1. Dokumente personale
-  personalDocs       Json? // PersonalDocType[]
-  personalDocsPeriod String?
+  personalDocs         Json? // PersonalDocType[]
+  personalDocsPeriod   String? // tekst i lirë te kërkesat e vjetra
+  personalDocsFromYear Int?
+  personalDocsToYear   Int?
 
   // 2. Dokumenta shkollore
   schoolLevels    Json? // SchoolLevel[]
@@ -417,6 +425,8 @@ model BiographicDetails {
   schoolName      String?
   schoolBranch    String?
   schoolPeriod    String?
+  schoolFromYear  Int?
+  schoolToYear    Int?
   registryNumber  String? // Amza Nr.
   studyRightGrant Boolean     @default(false)
 
@@ -428,11 +438,17 @@ model BiographicDetails {
   appointmentToYear    Int?
 
   // 4. Ish të përndjekur politikë
-  persecution       Json? // PersecutionType[]
-  persecutionPeriod String?
+  persecution         Json? // PersecutionType[]
+  persecutionPeriod   String?
+  persecutionFromYear Int?
+  persecutionToYear   Int?
+  persecutionCity     String?
 
   // 5. Veteranë
-  veteran Json? // VeteranType[]
+  veteran         Json? // VeteranType[]
+  veteranFromYear Int?
+  veteranToYear   Int?
+  veteranDecree   String? // nr. i dekretit, opsional
 
   // 6. Shënime specifike
   notes String? @db.Text
@@ -446,6 +462,8 @@ model WorkPeriod {
   requestId   String            @db.Char(36)
   details     BiographicDetails @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
   institution String
+  appointedBy String? // institucioni që ka dhënë emërimin
+  place       String? // qyteti ose fshati
   fromYear    Int?
   toYear      Int?
   sortOrder   Int               @default(0)
@@ -628,6 +646,8 @@ model Appeal {
   decidedBy       Staff?       @relation("AppealDecider", fields: [decidedById], references: [id])
   decidedAt       DateTime?
   decisionNote    String?      @db.Text
+  reasons         Json? // Arsyet e kartelës së rishikimit: [{ type, detail }]
+  outcome         String?      @db.VarChar(10) // POZITIVE | NEGATIVE
   createdAt       DateTime     @default(now())
 
   @@unique([requestId, responseVersion])

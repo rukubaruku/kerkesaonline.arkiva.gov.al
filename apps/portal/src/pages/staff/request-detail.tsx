@@ -5,12 +5,14 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   CheckCircle2,
+  Download,
   ExternalLink,
   FileDown,
   FileText,
   Hourglass,
   Lock,
   Pencil,
+  Printer,
   ReceiptText,
   Send,
   Stamp,
@@ -38,14 +40,14 @@ import {
   requestDocLabels,
   staffStatusLabels,
   institutionLabel,
-  institutionLabels,
-  type Institution,
-  type StaffAssignment,
+  revisionOutcomeLabels,
+  revisionReasonLabels,
+  type RevisionOutcome,
   type StaffDocument,
   type StaffRequestDetail,
 } from '@arkiva/shared';
 import { Alert, Button, Field, Input } from '../../components/form';
-import { Chips, Textarea } from '../../components/choice';
+import { Textarea } from '../../components/choice';
 import { ApiError, queryClient } from '../../lib/api';
 import { errorText, staffApi, useStaffMe } from '../../lib/staff-api';
 import { StatusBadge } from '../request/request-page';
@@ -90,8 +92,8 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 
 /* ───────────── Veprimet ───────────── */
 
-type Mode = 'confirm' | 'forward' | 'reject-slip' | 'return' | 'reject' | 'reject-pages-slip' | 'reject-appeal';
-type MessageMode = Exclude<Mode, 'confirm' | 'forward'>;
+type Mode = 'confirm' | 'reject-slip' | 'return' | 'reject' | 'reject-pages-slip' | 'reject-appeal';
+type MessageMode = Exclude<Mode, 'confirm'>;
 
 const messageCopy: Record<
   MessageMode,
@@ -108,7 +110,7 @@ const messageCopy: Record<
   return: {
     title: 'Kërko dokumente shtesë',
     label: 'Mesazhi për qytetarin',
-    hint: 'Qytetari e merr me email, shton dokumentet dhe e ridërgon pa paguar sërish. Kërkesa kthehet te ju.',
+    hint: 'Qytetari e merr me email, shton dokumentet dhe e ridërgon pa paguar sërish. Kërkesa kthehet te Sektori.',
     button: 'Kthe te qytetari',
     placeholder:
       'P.sh. Certifikata familjare nuk tregon lidhjen me gjyshin. Ngarkoni certifikatën e lindjes së prindit.',
@@ -131,12 +133,12 @@ const messageCopy: Record<
     min: 10,
   },
   'reject-appeal': {
-    title: 'Refuzo ankimin',
+    title: 'Refuzo kartelën e rishikimit',
     label: 'Arsyeja për qytetarin',
     hint: 'Përgjigjja mbetet ajo që u dërgua. Qytetari njoftohet me email.',
-    button: 'Refuzo ankimin',
+    button: 'Refuzo rishikimin',
     placeholder:
-      'P.sh. Përgjigjja përfshin të gjitha dokumentet që u gjetën në fondin përkatës për periudhën e kërkuar.',
+      'P.sh. Të dhënat e kërkuara ndryshojnë objektin e kërkesës. Bëni një kërkesë të re me procedurën përkatëse.',
     min: 10,
   },
 };
@@ -233,8 +235,8 @@ function ConfirmPayment({
     <div className="action-form">
       <h3 className="action-form__title">Konfirmo pagesën</h3>
       <p className="muted" style={{ fontSize: 13.5 }}>
-        Mandati përputhet me faturën dhe dokumentacioni është i plotë? Kërkesa pranohet dhe qytetari njoftohet me email.
-        Pastaj e printoni, e dërgoni në protokoll dhe ua kaloni specialistëve.
+        Mandati përputhet me faturën dhe dokumentacioni është i plotë? Kërkesa pranohet, qytetari njoftohet me email dhe
+        kërkesa i kalon automatikisht Sektorit. Pastaj e printoni, merrni numrin e protokollit dhe ia dorëzoni Sektorit.
       </p>
       {m.error && <Alert tone="error" icon={<AlertCircle size={18} />} title={errorText(m.error)} />}
       <div className="action-form__buttons">
@@ -243,65 +245,6 @@ function ConfirmPayment({
         </Button>
         <Button type="button" size="sm" loading={m.isPending} onClick={() => m.mutate()} autoFocus>
           Po, konfirmo
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** Përgjegjësi i sektorit zgjedh institucionet (AQSH, ASHV Tiranë/Fier/Lezhë/Elbasan, FA, MB) që zgjidhin kërkesën ose rishqyrtojnë ankimin */
-function ForwardForm({
-  detail,
-  appeal,
-  onDone,
-  onCancel,
-}: {
-  detail: StaffRequestDetail;
-  appeal?: boolean;
-  onDone: (d: StaffRequestDetail) => void;
-  onCancel: () => void;
-}) {
-  const [list, setList] = useState<Institution[]>(() => detail.assignments.map((a) => a.institution));
-  const [error, setError] = useState<string | null>(null);
-  const m = useMutation({
-    mutationFn: () => (appeal ? staffApi.forwardAppeal(detail.id, list) : staffApi.forward(detail.id, list)),
-    onSuccess: onDone,
-    onError: (e) => setError(errorText(e)),
-  });
-  return (
-    <div className="action-form enter forward-form">
-      <h3 className="action-form__title">{appeal ? 'Cakto specialistët për ankimin' : 'Cakto specialistët'}</h3>
-      <p className="muted" style={{ fontSize: 13.5 }}>
-        {appeal
-          ? 'Specialistët e institucioneve të zgjedhura rishqyrtojnë përgjigjen. Përgjigjja e rishikuar nënshkruhet dhe i dërgohet qytetarit pa pagesë të re.'
-          : 'Zgjidhni një ose më shumë institucione. Secili specialist ngarkon përgjigjen e vet dhe numrin e fletëve; specialisti i fundit i dërgon qytetarit faturën e përbashkët.'}
-      </p>
-      <Chips
-        legend="Institucionet"
-        options={institutionLabels}
-        value={list}
-        onChange={(v) => {
-          setList(v);
-          setError(null);
-        }}
-      />
-      {error && (
-        <p className="field__error" role="alert">
-          <AlertCircle size={14} aria-hidden />
-          {error}
-        </p>
-      )}
-      <div className="action-form__buttons">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-          Anulo
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          loading={m.isPending}
-          onClick={() => (list.length ? m.mutate() : setError('Zgjidhni të paktën një institucion'))}
-        >
-          <Forward size={16} aria-hidden /> Cakto
         </Button>
       </div>
     </div>
@@ -323,6 +266,23 @@ const OPEN_STATUSES = [
   'PER_DERGIM',
 ];
 
+/** Sektori e shkarkon kërkesën për ta dërguar me email te ata që e zgjidhin; shkarkimi regjistrohet */
+function DownloadRequest({ detail, primary }: { detail: StaffRequestDetail; primary?: boolean }) {
+  return (
+    <a
+      href={staffApi.dossierUrl(detail.id, true)}
+      download={`Kerkesa-${detail.code}.pdf`}
+      className={`btn ${primary ? 'btn--primary' : 'btn--secondary'} btn--sm`}
+      onClick={() =>
+        // Shënimi i shkarkimit shfaqet pasi serveri ta regjistrojë
+        window.setTimeout(() => queryClient.invalidateQueries({ queryKey: ['staff-request', detail.id] }), 1500)
+      }
+    >
+      <Download size={16} aria-hidden /> Shkarko kërkesën
+    </a>
+  );
+}
+
 function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -330,40 +290,38 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const inv = detail.invoice;
   const admin = me.roles.includes('ADMIN');
   const info = can(me.roles, 'payment');
-  const signer = can(me.roles, 'signer');
-  const distributor = can(me.roles, 'distributor');
-  const specialist = me.roles.includes('SPECIALIST');
-  const names = detail.assignments.map((a) => institutionLabel(a.institution)).join(', ');
+  const sector = can(me.roles, 'sector');
+  const atSector = s === 'PRANUAR' || s === 'NE_SHQYRTIM';
 
   const allowed = {
     confirm: info && (s === 'NE_VERIFIKIM' || s === 'PRET_PAGESEN') && !!inv && inv.status !== 'E_KONFIRMUAR',
     rejectSlip: info && s === 'NE_VERIFIKIM' && inv?.status === 'MANDAT_I_NGARKUAR',
-    forward: distributor && s === 'PRANUAR',
-    return: (info || distributor) && s === 'PRANUAR',
-    reject: (admin && OPEN_STATUSES.includes(s)) || (info && ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PRANUAR'].includes(s)),
+    download: sector && atSector,
+    return: (info || sector) && atSector && !detail.appealForwarded,
+    reject:
+      (admin && OPEN_STATUSES.includes(s)) ||
+      (info &&
+        (['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'PRANUAR'].includes(s) ||
+          (s === 'NE_SHQYRTIM' && !detail.appealForwarded))),
   };
+  const downloaded = detail.sectorDownloadedAt
+    ? `Sektori e shkarkoi më ${formatDateTime(detail.sectorDownloadedAt)}${detail.sectorDownloadedBy ? ` (${detail.sectorDownloadedBy})` : ''}.`
+    : '';
+  const revision = detail.appealForwarded ? 'Rishikim: ' : '';
   const text =
-    s === 'PRANUAR' && distributor
-      ? 'Pagesa u konfirmua. Zgjidhni institucionet përkatëse dhe caktoni specialistët.'
-      : s === 'PRANUAR' && info
-        ? 'Printoni kërkesën dhe dërgojeni në protokoll (numri i protokollit shkruhet në kërkesën e printuar). Përgjegjësi i sektorit cakton specialistët.'
-        : s === 'PRANUAR'
-          ? 'Pagesa u konfirmua. Përgjegjësi i sektorit cakton specialistët për kërkesën.'
+    atSector && sector && !info
+      ? `${revision}Shkarkoni kërkesën dhe dërgojani me email punonjësve që e zgjidhin. Përgjigjja kthehet me protokoll te Informacioni. ${downloaded}`
+      : atSector && info
+        ? `${revision}Kërkesa është te Sektori. Printojeni, merrni numrin e protokollit dhe ia dorëzoni Sektorit. Kur përgjigjja të vijë me protokoll, vendosni numrin e fletëve te „Përgjigjja për qytetarin”. ${downloaded}`
+        : atSector
+          ? `${revision}Kërkesa është te Sektori. ${downloaded}`
           : s === 'PER_PLOTESIM'
             ? 'Në pritje të dokumenteve shtesë nga qytetari.'
-            : s === 'NE_SHQYRTIM' && !specialist
-              ? `Kërkesa është te specialistët (${names}). ${
-                  detail.appealForwarded
-                    ? 'Përgjigjet e rishikuara shkojnë te Nënshkruesi, pa pagesë të re.'
-                    : 'Kur specialisti i fundit të dërgojë përgjigjen, qytetarit i shkon fatura e përbashkët e fletëve.'
-                }`
-              : s === 'PRET_FOTOKOPJET' && signer && !info
-                ? 'Qytetari paguan fletët e përgjigjes dhe Informacioni verifikon pagesën. Përgjigjen e nënshkruar mund ta ngarkoni që tani; dërgimi aktivizohet pas konfirmimit të pagesës.'
-                : s === 'PRET_FOTOKOPJET' && !info
-                  ? 'Qytetari paguan fletët e përgjigjes. Informacioni verifikon pagesën.'
-                  : s === 'PER_DERGIM' && !signer
-                    ? 'Nënshkruesi nënshkruan përgjigjen dhe ia dërgon qytetarit.'
-                    : null;
+            : s === 'PRET_FOTOKOPJET' && !info
+              ? 'Qytetari paguan fletët e përgjigjes. Informacioni verifikon pagesën dhe ngarkon përgjigjen e nënshkruar.'
+              : s === 'PER_DERGIM' && !info
+                ? 'Informacioni ngarkon përgjigjen e nënshkruar; qytetari e merr automatikisht.'
+                : null;
   if (!Object.values(allowed).some(Boolean) && !text && !done) return null;
 
   const finish = (label: string) => (d: StaffRequestDetail) => {
@@ -391,13 +349,9 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
         {mode === 'confirm' ? (
           <ConfirmPayment
             detail={detail}
-            onDone={finish(
-              'Pagesa u konfirmua. Printoni kërkesën për protokoll; Përgjegjësi i sektorit cakton specialistët.',
-            )}
+            onDone={finish('Pagesa u konfirmua dhe kërkesa i kaloi Sektorit. Printojeni për protokoll.')}
             onCancel={() => setMode(null)}
           />
-        ) : mode === 'forward' ? (
-          <ForwardForm detail={detail} onDone={finish('Specialistët u caktuan.')} onCancel={() => setMode(null)} />
         ) : mode ? (
           <MessageForm
             mode={mode as MessageMode}
@@ -423,11 +377,7 @@ function Actions({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
                 <XCircle size={16} aria-hidden /> Pagesa nuk është në rregull
               </Button>
             )}
-            {allowed.forward && (
-              <Button size="sm" onClick={() => setMode('forward')}>
-                <Forward size={16} aria-hidden /> Cakto specialistët
-              </Button>
-            )}
+            {allowed.download && <DownloadRequest detail={detail} primary />}
             {allowed.return && (
               <Button size="sm" variant="secondary" onClick={() => setMode('return')}>
                 <Undo2 size={16} aria-hidden /> Kërko dokumente shtesë
@@ -530,274 +480,123 @@ function useUploadPdfs(upload: (f: File) => Promise<StaffRequestDetail>, onError
   return { m, progress };
 }
 
-/** Pjesa e një institucioni: specialisti ngarkon përgjigjen, vendos fletët dhe e dërgon */
-function AssignmentPart({ detail, me, a }: { detail: StaffRequestDetail; me: StaffMe; a: StaffAssignment }) {
-  const appeal = detail.appealForwarded;
-  const mine =
-    detail.status === 'NE_SHQYRTIM' &&
-    (me.roles.includes('ADMIN') || (me.roles.includes('SPECIALIST') && me.institution === a.institution));
-  const others = detail.assignments.filter((x) => x.id !== a.id);
-  const waiting = others.filter((x) => !x.submittedAt).map((x) => institutionLabel(x.institution));
-  const last = waiting.length === 0;
-  const price = pagePrice(detail.serviceType);
-  const othersPages = others.reduce((n, x) => n + (x.pages ?? 0), 0);
-  const [pages, setPages] = useState(a.pages != null ? String(a.pages) : '');
-  const [pagesError, setPagesError] = useState<string | undefined>();
-  const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const n = Number(pages);
-  const valid = pages.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= MAX_RESPONSE_PAGES;
-  const editing = mine && !a.submittedAt;
-
-  const { m: upload, progress } = useUploadPdfs(
-    (f) => staffApi.uploadAssignmentFile(detail.id, f, a.institution),
-    setError,
-  );
-  const remove = useMutation({
-    mutationFn: (docId: string) => staffApi.removeAssignmentFile(detail.id, docId, a.institution),
-    onSuccess: updateDetail,
-    onError: (e) => setError(errorText(e)),
-  });
-  const submit = useMutation({
-    mutationFn: () => staffApi.submitAssignment(detail.id, appeal ? 0 : n, a.institution),
-    onSuccess: (d) => {
-      updateDetail(d);
-      setConfirming(false);
-    },
-    onError: (e) => {
-      setConfirming(false);
-      if (e instanceof ApiError && e.fieldErrors.pages) setPagesError(e.fieldErrors.pages);
-      else setError(errorText(e));
-    },
-  });
-  const reopen = useMutation({
-    mutationFn: () => staffApi.reopenAssignment(detail.id, a.institution),
-    onSuccess: updateDetail,
-    onError: (e) => setError(errorText(e)),
-  });
-  const busy = upload.isPending || remove.isPending;
-  const total = othersPages + (valid ? n : 0);
-  const submitLabel = !last
-    ? 'Dërgo përgjigjen'
-    : appeal || total === 0
-      ? 'Dërgo për nënshkrim'
-      : 'Dërgo përgjigjen dhe faturën qytetarit';
-
-  return (
-    <div className="response__part assignment" data-done={a.submittedAt ? true : undefined}>
-      <div className="response__label">
-        {a.submittedAt ? (
-          <CheckCircle2 size={16} aria-hidden className="text-ok" />
-        ) : (
-          <Hourglass size={16} aria-hidden />
-        )}
-        <div>
-          <strong>{institutionLabels[a.institution]}</strong>
-          <small>
-            {a.submittedAt
-              ? `Dërguar${a.submittedBy ? ` nga ${a.submittedBy}` : ''} më ${formatDateTime(a.submittedAt)}${
-                  !appeal && a.pages != null ? ` · ${a.pages} fletë` : ''
-                }`
-              : editing
-                ? `Ngarkoni përgjigjen e institucionit (PDF, deri në ${RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB)${
-                    appeal ? '.' : ' dhe shkruani numrin e fletëve të saj.'
-                  }`
-                : 'Në punë te specialisti'}
-          </small>
-        </div>
-      </div>
-
-      {error && (
-        <div style={{ marginBottom: 12 }}>
-          <Alert tone="error" icon={<AlertCircle size={18} />} title={error} />
-        </div>
-      )}
-
-      {a.files.length > 0 ? (
-        <ul className="rfiles">
-          {a.files.map((f) => (
-            <ResponseFileRow
-              key={f.id}
-              file={f}
-              busy={busy}
-              onRemove={editing ? () => remove.mutate(f.id) : undefined}
-            />
-          ))}
-        </ul>
-      ) : editing ? (
-        <p className="response__empty">Nuk është ngarkuar ende.</p>
-      ) : null}
-
-      {editing && (
-        <>
-          <div className="response__upload">
-            <UploadButton
-              label={a.files.length ? 'Shto skedar tjetër' : 'Ngarko përgjigjen (PDF)'}
-              accept="application/pdf"
-              multiple
-              busy={upload.isPending}
-              onFiles={(list) => {
-                setError(null);
-                upload.mutate(list);
-              }}
-            />
-            {progress && (
-              <span className="muted" style={{ fontSize: 13 }}>
-                {progress}
-              </span>
-            )}
-          </div>
-          <form
-            className="pages-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setError(null);
-              if (!a.files.length) return setError('Ngarkoni përgjigjen para se ta dërgoni');
-              if (!appeal) {
-                if (!pages.trim()) return setPagesError('Numri i fletëve nuk mund të jetë bosh');
-                if (!valid) return setPagesError(`Shkruani numrin e fletëve (0 deri në ${MAX_RESPONSE_PAGES})`);
-              }
-              if (last) setConfirming(true);
-              else submit.mutate();
-            }}
-            noValidate
-          >
-            {!appeal && (
-              <>
-                <label className="pages-form__field">
-                  <span>Numri i fletëve të përgjigjes suaj</span>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={MAX_RESPONSE_PAGES}
-                    step={1}
-                    value={pages}
-                    invalid={!!pagesError}
-                    aria-describedby={pagesError ? `pages-error-${a.id}` : undefined}
-                    onChange={(e) => {
-                      setPages(e.target.value);
-                      setConfirming(false);
-                      setPagesError(undefined);
-                    }}
-                  />
-                  {pagesError && (
-                    <p className="field__error" id={`pages-error-${a.id}`} role="alert">
-                      <AlertCircle size={14} aria-hidden />
-                      {pagesError}
-                    </p>
-                  )}
-                </label>
-                <div className="pages-form__total" aria-live="polite">
-                  {valid ? (
-                    <>
-                      {n} × {formatLek(price)} = <strong>{formatLek(n * price)}</strong>
-                    </>
-                  ) : (
-                    <span className="muted">Totali llogaritet vetë</span>
-                  )}
-                </div>
-              </>
-            )}
-            <p className="assignment__hint">
-              {last
-                ? appeal
-                  ? 'Jeni specialisti i fundit. Përgjigjet e rishikuara shkojnë te Nënshkruesi, pa pagesë të re.'
-                  : others.length
-                    ? 'Jeni specialisti i fundit. Me dërgimin, qytetarit i shkon fatura e përbashkët për fletët e të gjitha institucioneve.'
-                    : 'Me dërgimin, qytetarit i shkon fatura për fletët e përgjigjes.'
-                : `Pritet edhe përgjigjja e ${waiting.join(', ')}. Faturën e përbashkët ia dërgon qytetarit specialisti i fundit.`}
-            </p>
-            {confirming ? (
-              <div className="action-form enter">
-                <h3 className="action-form__title">{submitLabel}</h3>
-                <p className="muted" style={{ fontSize: 13.5 }}>
-                  {appeal
-                    ? 'Përgjigjet e rishikuara i kalojnë Nënshkruesit.'
-                    : total === 0
-                      ? 'Nuk ka fletë për t’u paguar. Përgjigjet i kalojnë direkt Nënshkruesit.'
-                      : `Fatura: ${others
-                          .map((x) => `${institutionLabel(x.institution)} ${x.pages ?? 0}`)
-                          .concat(`${institutionLabel(a.institution)} ${n}`)
-                          .join(
-                            ' + ',
-                          )} = ${total} fletë × ${formatLek(price)} = ${formatLek(total * price)}. Qytetari e merr me email. Pas dërgimit numri i fletëve nuk ndryshohet.`}
-                </p>
-                <div className="action-form__buttons">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>
-                    Anulo
-                  </Button>
-                  <Button type="button" size="sm" loading={submit.isPending} onClick={() => submit.mutate()} autoFocus>
-                    Po, dërgo
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="action-list" style={{ marginTop: 0 }}>
-                <Button type="submit" size="sm" loading={submit.isPending} disabled={busy}>
-                  <Send size={16} aria-hidden /> {submitLabel}
-                </Button>
-              </div>
-            )}
-          </form>
-        </>
-      )}
-
-      {mine && a.submittedAt && (
-        <button
-          type="button"
-          className="link-btn"
-          style={{ marginTop: 10, justifySelf: 'start', marginLeft: 0 }}
-          disabled={reopen.isPending}
-          onClick={() => reopen.mutate()}
-        >
-          <Pencil size={13} aria-hidden /> Rihape për ta ndryshuar
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** Përgjigjet e institucioneve të raundit aktual */
-function AssignmentsPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
-  const list = detail.assignments;
-  if (!list.length) return null;
-  const ready = list.filter((a) => a.submittedAt).length;
-  const total = list.reduce((n, a) => n + (a.pages ?? 0), 0);
+/** Përgjigjet e specialistëve nga rrjedha e mëparshme: vetëm për historik */
+function LegacyAssignments({ detail }: { detail: StaffRequestDetail }) {
+  const list = detail.assignments.filter((a) => a.files.length || a.submittedAt);
+  if (!list.length || detail.status === 'PERFUNDUAR') return null;
   return (
     <section className="panel response">
       <div className="panel__body">
-        <div className="response__head">
-          <h2 className="panel__title" style={{ fontSize: 17 }}>
-            Përgjigjet e specialistëve
-          </h2>
-          <span className="muted" style={{ fontSize: 13 }}>
-            {detail.round > 1 && 'Rishqyrtim pas ankimit · '}
-            {ready} nga {list.length} gati
-            {ready === list.length && !detail.appealForwarded && ` · ${total} fletë gjithsej`}
-          </span>
-        </div>
-        {can(me.roles, 'signer') && ['PRET_FOTOKOPJET', 'PER_DERGIM'].includes(detail.status) && (
-          <p className="muted" style={{ fontSize: 13.5, marginTop: 4 }}>
-            Shqyrtoni përgjigjet e specialistëve dhe ngarkoni te „Përgjigjja për qytetarin” shkresën tuaj të nënshkruar
-            elektronikisht, me përmbledhjen e përgjigjes. Qytetari merr shkresën bashkë me dokumentet e specialistëve.
-          </p>
-        )}
+        <h2 className="panel__title" style={{ fontSize: 17 }}>
+          Përgjigjet e specialistëve (para ndryshimit të rrjedhës)
+        </h2>
         {list.map((a) => (
-          <AssignmentPart key={`${a.id}-${a.submittedAt ?? ''}`} detail={detail} me={me} a={a} />
+          <div className="response__part" key={a.id}>
+            <div className="response__label">
+              <FileText size={16} aria-hidden />
+              <div>
+                <strong>{institutionLabel(a.institution)}</strong>
+                <small>
+                  {a.submittedAt
+                    ? `Dërguar${a.submittedBy ? ` nga ${a.submittedBy}` : ''} më ${formatDateTime(a.submittedAt)} · ${a.pages ?? 0} fletë`
+                    : 'Pa dërguar'}
+                </small>
+              </div>
+            </div>
+            <ul className="rfiles">
+              {a.files.map((f) => (
+                <ResponseFileRow key={f.id} file={f} />
+              ))}
+            </ul>
+          </div>
         ))}
       </div>
     </section>
   );
 }
 
-/** Fatura e përbashkët e fletëve: Informacioni verifikon mandatin e qytetarit */
+/** Informacioni vendos numrin e fletëve të përgjigjes që erdhi me protokoll */
+function PagesForm({
+  detail,
+  initial,
+  onCancel,
+}: {
+  detail: StaffRequestDetail;
+  initial?: number;
+  onCancel?: () => void;
+}) {
+  const [pages, setPages] = useState(initial !== undefined ? String(initial) : '');
+  const [error, setError] = useState<string | null>(null);
+  const price = pagePrice(detail.serviceType);
+  const n = Number(pages);
+  const valid = pages !== '' && Number.isInteger(n) && n >= 0 && n <= MAX_RESPONSE_PAGES;
+  const m = useMutation({
+    mutationFn: () => staffApi.setPages(detail.id, n),
+    onSuccess: (d) => {
+      updateDetail(d);
+      onCancel?.();
+    },
+    onError: (e) => setError(e instanceof ApiError ? (e.fieldErrors.pages ?? e.message) : errorText(e)),
+  });
+  return (
+    <form
+      className="pages-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!valid) return setError(`Shkruani numrin e fletëve, nga 0 deri në ${MAX_RESPONSE_PAGES}`);
+        setError(null);
+        m.mutate();
+      }}
+      noValidate
+    >
+      <Field
+        label="Numri i fletëve të përgjigjes"
+        hint={
+          valid && n > 0
+            ? `${n} × ${formatLek(price)} = ${formatLek(n * price)}. Qytetarit i shkon fatura me email.`
+            : valid
+              ? 'Pa fletë për t’u paguar: qytetari merr përgjigjen sapo ta ngarkoni.'
+              : `${formatLek(price)} për fletë`
+        }
+        error={error ?? undefined}
+      >
+        {(p) => (
+          <Input
+            id={p.id}
+            aria-describedby={p.describedBy}
+            invalid={p.invalid}
+            inputMode="numeric"
+            maxLength={4}
+            value={pages}
+            onChange={(e) => setPages(e.target.value.replace(/\D/g, ''))}
+            style={{ maxWidth: 140 }}
+          />
+        )}
+      </Field>
+      <div className="action-form__buttons" style={{ justifyContent: 'flex-start' }}>
+        <Button type="submit" size="sm" loading={m.isPending}>
+          <ReceiptText size={16} aria-hidden /> {n > 0 || pages === '' ? 'Dërgo faturën' : 'Ruaj'}
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            Anulo
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** Fatura e fletëve: Informacioni e lëshon dhe verifikon mandatin e qytetarit */
 function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const s = detail.status;
-  const inv = detail.pagesInvoice;
-  const canVerify = can(me.roles, 'payment') && s === 'PRET_FOTOKOPJET';
+  const info = can(me.roles, 'payment');
+  // Te rishikimi, fatura e mëparshme i përket përgjigjes së parë
+  const inv = s === 'NE_SHQYRTIM' ? null : detail.pagesInvoice;
+  const canVerify = info && s === 'PRET_FOTOKOPJET';
+  const canEdit = canVerify && !!inv && (inv.status === 'E_PAPAGUAR' || inv.status === 'E_REFUZUAR');
   const price = pagePrice(detail.serviceType);
-  const [mode, setMode] = useState<'confirm' | 'reject' | null>(null);
+  const [mode, setMode] = useState<'confirm' | 'reject' | 'edit' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const done = (d: StaffRequestDetail) => {
@@ -810,21 +609,20 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
     onSuccess: done,
     onError: (e) => setError(errorText(e)),
   });
-  if (!inv) return null;
-  const breakdown =
-    detail.round === 1 && detail.assignments.length > 1
-      ? detail.assignments.map((a) => `${institutionLabel(a.institution)} ${a.pages ?? 0}`).join(' + ') + ' = '
-      : '';
+  const setting = info && s === 'NE_SHQYRTIM';
+  const noPages = !inv && detail.pagesFound === 0 && ['PER_DERGIM', 'PERFUNDUAR'].includes(s);
+  if (!inv && !setting && !noPages) return null;
+  const ready = !!detail.response?.submittedAt && !detail.response.publishedAt;
 
   return (
     <div className="response__part pages-step">
       <div className="response__label">
         <ReceiptText size={16} aria-hidden />
         <div>
-          <strong>1. Fatura e fletëve të përgjigjes</strong>
+          <strong>1. Fletët e përgjigjes</strong>
           <small>
             {detail.serviceType === 'PRONESORE' ? 'Të dhëna pronësore' : 'Të dhëna biografike'}: {formatLek(price)} për
-            fletë. Fatura i shkon qytetarit me email dhe në llogari.
+            fletë. Kur përgjigjja vjen me protokoll, vendosni numrin e fletëve; fatura i shkon qytetarit me email.
           </small>
         </div>
       </div>
@@ -835,119 +633,154 @@ function PagesStep({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) 
         </div>
       )}
 
-      <div className="pages-invoice" data-status={inv.status}>
-        <dl className="facts facts--tight">
-          <div className="facts__row">
-            <dt>Fatura</dt>
-            <dd>
-              <span className="mono">{inv.referenceCode}</span>
-              <a
-                href={staffApi.pagesInvoiceUrl(detail.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="doc-link pages-invoice__pdf"
-              >
-                <FileText size={14} aria-hidden /> PDF
-              </a>
-            </dd>
-          </div>
-          <div className="facts__row">
-            <dt>Fletë</dt>
-            <dd>
-              {breakdown}
-              {inv.pages} × {formatLek(price)} = <strong>{formatLek(inv.amountLek)}</strong>
-            </dd>
-          </div>
-          <div className="facts__row">
-            <dt>Statusi</dt>
-            <dd>
-              <span
-                className={
-                  inv.status === 'E_KONFIRMUAR' ? 'text-ok' : inv.status === 'E_REFUZUAR' ? 'text-warn' : undefined
-                }
-              >
-                {inv.status === 'E_PAPAGUAR' ? 'Pret pagesën nga qytetari' : invoiceStatusLabels[inv.status]}
-              </span>
-              {inv.status === 'E_KONFIRMUAR' && inv.confirmedBy && (
-                <small className="block muted">
-                  {inv.confirmedBy}
-                  {inv.confirmedAt && `, ${formatDateTime(inv.confirmedAt)}`}
-                </small>
-              )}
-            </dd>
-          </div>
-          {inv.slip && (
-            <div className="facts__row">
-              <dt>Mandati</dt>
-              <dd>
-                <DocLink doc={inv.slip}>Hap mandatin</DocLink>
-                {inv.slipUploadedAt && (
-                  <small className="block muted">Ngarkuar më {formatDateTime(inv.slipUploadedAt)}</small>
-                )}
-              </dd>
-            </div>
-          )}
-        </dl>
-        {inv.status === 'E_REFUZUAR' && inv.rejectionNote && (
-          <p className="muted pages-invoice__note">Mandati i refuzuar: {inv.rejectionNote}</p>
-        )}
+      {setting && <PagesForm detail={detail} />}
+      {noPages && <p className="muted">Përgjigjja nuk ka fletë për t’u paguar.</p>}
 
-        {canVerify &&
-          inv.status === 'MANDAT_I_NGARKUAR' &&
-          (mode === 'reject' ? (
-            <MessageForm mode="reject-pages-slip" detail={detail} onDone={done} onCancel={() => setMode(null)} />
-          ) : mode === 'confirm' ? (
-            <div className="action-form">
-              <h3 className="action-form__title">Konfirmo pagesën për kopjet</h3>
-              <p className="muted" style={{ fontSize: 13.5 }}>
-                Mandati përputhet me faturën ({formatLek(inv.amountLek)})? Pas konfirmimit, Nënshkruesi nënshkruan
-                përgjigjen dhe ia dërgon qytetarit.
-              </p>
-              <div className="action-form__buttons">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setMode(null)}>
-                  Anulo
+      {inv && (
+        <div className="pages-invoice" data-status={inv.status}>
+          {mode === 'edit' ? (
+            <PagesForm detail={detail} initial={inv.pages ?? 0} onCancel={() => setMode(null)} />
+          ) : (
+            <dl className="facts facts--tight">
+              <div className="facts__row">
+                <dt>Fatura</dt>
+                <dd>
+                  <span className="mono">{inv.referenceCode}</span>
+                  <a
+                    href={staffApi.pagesInvoiceUrl(detail.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="doc-link pages-invoice__pdf"
+                  >
+                    <FileText size={14} aria-hidden /> PDF
+                  </a>
+                </dd>
+              </div>
+              <div className="facts__row">
+                <dt>Fletë</dt>
+                <dd>
+                  {inv.pages} × {formatLek(price)} = <strong>{formatLek(inv.amountLek)}</strong>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="link-btn"
+                      style={{ marginLeft: 12 }}
+                      onClick={() => setMode('edit')}
+                    >
+                      <Pencil size={13} aria-hidden /> Ndrysho
+                    </button>
+                  )}
+                </dd>
+              </div>
+              <div className="facts__row">
+                <dt>Statusi</dt>
+                <dd>
+                  <span
+                    className={
+                      inv.status === 'E_KONFIRMUAR' ? 'text-ok' : inv.status === 'E_REFUZUAR' ? 'text-warn' : undefined
+                    }
+                  >
+                    {inv.status === 'E_PAPAGUAR' ? 'Pret pagesën nga qytetari' : invoiceStatusLabels[inv.status]}
+                  </span>
+                  {inv.status === 'E_KONFIRMUAR' && inv.confirmedBy && (
+                    <small className="block muted">
+                      {inv.confirmedBy}
+                      {inv.confirmedAt && `, ${formatDateTime(inv.confirmedAt)}`}
+                    </small>
+                  )}
+                </dd>
+              </div>
+              {inv.slip && (
+                <div className="facts__row">
+                  <dt>Mandati</dt>
+                  <dd>
+                    <DocLink doc={inv.slip}>Hap mandatin</DocLink>
+                    {inv.slipUploadedAt && (
+                      <small className="block muted">Ngarkuar më {formatDateTime(inv.slipUploadedAt)}</small>
+                    )}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {inv.status === 'E_REFUZUAR' && inv.rejectionNote && (
+            <p className="muted pages-invoice__note">Mandati i refuzuar: {inv.rejectionNote}</p>
+          )}
+
+          {canVerify &&
+            inv.status === 'MANDAT_I_NGARKUAR' &&
+            (mode === 'reject' ? (
+              <MessageForm mode="reject-pages-slip" detail={detail} onDone={done} onCancel={() => setMode(null)} />
+            ) : mode === 'confirm' ? (
+              <div className="action-form">
+                <h3 className="action-form__title">Konfirmo pagesën për kopjet</h3>
+                <p className="muted" style={{ fontSize: 13.5 }}>
+                  Mandati përputhet me faturën ({formatLek(inv.amountLek)})?{' '}
+                  {ready
+                    ? 'Përgjigjja është gati: qytetari e merr menjëherë pas konfirmimit.'
+                    : 'Qytetari e merr përgjigjen sapo ta ngarkoni dhe ta shënoni gati.'}
+                </p>
+                <div className="action-form__buttons">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setMode(null)}>
+                    Anulo
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    loading={confirm.isPending}
+                    onClick={() => confirm.mutate()}
+                    autoFocus
+                  >
+                    Po, konfirmo
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="action-list">
+                <Button size="sm" onClick={() => setMode('confirm')}>
+                  <CheckCircle2 size={16} aria-hidden /> Konfirmo pagesën
                 </Button>
-                <Button type="button" size="sm" loading={confirm.isPending} onClick={() => confirm.mutate()} autoFocus>
-                  Po, konfirmo
+                <Button size="sm" variant="secondary" onClick={() => setMode('reject')}>
+                  <XCircle size={16} aria-hidden /> Pagesa nuk është në rregull
                 </Button>
               </div>
-            </div>
-          ) : (
-            <div className="action-list">
-              <Button size="sm" onClick={() => setMode('confirm')}>
-                <CheckCircle2 size={16} aria-hidden /> Konfirmo pagesën
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => setMode('reject')}>
-                <XCircle size={16} aria-hidden /> Pagesa nuk është në rregull
-              </Button>
-            </div>
-          ))}
-        {s === 'PRET_FOTOKOPJET' && inv.status !== 'MANDAT_I_NGARKUAR' && (
-          <p className="response__waiting" style={{ marginTop: 12 }}>
-            <Hourglass size={16} aria-hidden /> Në pritje të mandatit të pagesës nga qytetari.
-          </p>
-        )}
-      </div>
+            ))}
+          {s === 'PRET_FOTOKOPJET' && inv.status !== 'MANDAT_I_NGARKUAR' && mode !== 'edit' && (
+            <p className="response__waiting" style={{ marginTop: 12 }}>
+              <Hourglass size={16} aria-hidden /> Në pritje të mandatit të pagesës nga qytetari.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-/** Nënshkruesi ngarkon përgjigjen e nënshkruar elektronikisht dhe ia dërgon qytetarit */
+/**
+ * Informacioni ngarkon përgjigjen e nënshkruar elektronikisht (jashtë sistemit) dhe e shënon gati.
+ * Qytetari e merr automatikisht vetëm kur përgjigjja është gati dhe fletët janë paguar.
+ */
 function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const r = detail.response;
   const s = detail.status;
-  const signer = can(me.roles, 'signer');
-  const editable = signer && (s === 'PER_DERGIM' || s === 'PRET_FOTOKOPJET');
-  const canSend = signer && s === 'PER_DERGIM';
-  const pagesVisible = !!detail.pagesInvoice;
-  // Pas ankimit, përgjigjja e dërguar mbetet te qytetari derisa të dërgohet e rishikuara
+  const info = can(me.roles, 'payment');
+  const editable = info && ['NE_SHQYRTIM', 'PRET_FOTOKOPJET', 'PER_DERGIM'].includes(s);
+  const revision = detail.appeal?.status === 'HAPUR' && detail.appealForwarded;
+  // Pas rishikimit, përgjigjja e dërguar mbetet te qytetari derisa të dërgohet e rishikuara
   const sent = r?.publishedAt ? r : null;
   const draft = r && !r.publishedAt ? r : null;
-  const files = draft ? [...(draft.coverLetter ? [draft.coverLetter] : []), ...draft.materials] : [];
+  const cover = draft?.coverLetter ?? null;
+  const materials = draft?.materials ?? [];
+  const ready = !!draft?.submittedAt;
+  const [outcome, setOutcome] = useState<RevisionOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { m: upload, progress } = useUploadPdfs(
+  const { m: uploadCover, progress: coverProgress } = useUploadPdfs(
     (f) => staffApi.uploadResponseFile(detail.id, 'SHKRESE_PERCJELLESE', f),
+    setError,
+  );
+  const { m: uploadMaterial, progress: materialProgress } = useUploadPdfs(
+    (f) => staffApi.uploadResponseFile(detail.id, 'MATERIAL_PERGJIGJE', f),
     setError,
   );
   const remove = useMutation({
@@ -955,16 +788,18 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
     onSuccess: updateDetail,
     onError: (e) => setError(errorText(e)),
   });
-  const send = useMutation({
-    mutationFn: () => staffApi.sendResponse(detail.id),
+  const markReady = useMutation({
+    mutationFn: () => staffApi.responseReady(detail.id, outcome ?? undefined),
     onSuccess: updateDetail,
-    onError: (e) => setError(errorText(e)),
+    onError: (e) => setError(e instanceof ApiError ? (e.fieldErrors.outcome ?? e.message) : errorText(e)),
   });
 
-  if (!r && !editable && !pagesVisible && s !== 'PER_DERGIM') return null;
-  const busy = upload.isPending || remove.isPending;
+  const pagesVisible = !!detail.pagesInvoice || (info && s === 'NE_SHQYRTIM') || detail.pagesFound === 0;
+  if (!r && !editable && !pagesVisible) return null;
+  const busy = uploadCover.isPending || uploadMaterial.isPending || remove.isPending;
   const sentFiles = sent ? [...(sent.coverLetter ? [sent.coverLetter] : []), ...sent.materials] : [];
-  const step = (k: number) => (pagesVisible ? `${k}. ` : '');
+  const paid = s === 'PER_DERGIM';
+  const removable = editable && !markReady.isPending;
 
   return (
     <section className="panel response">
@@ -973,10 +808,9 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
           <h2 className="panel__title" style={{ fontSize: 17 }}>
             Përgjigjja për qytetarin
           </h2>
-          {sent?.publishedAt && (
+          {sent?.publishedAt && !draft && (
             <span className="text-ok" style={{ fontSize: 13 }}>
-              <Lock size={13} aria-hidden /> Dërguar{sent.approvedBy && ` nga ${sent.approvedBy}`} më{' '}
-              {formatDateTime(sent.publishedAt)}
+              <Lock size={13} aria-hidden /> Dërguar më {formatDateTime(sent.publishedAt)}
             </span>
           )}
         </div>
@@ -995,7 +829,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
               <Stamp size={16} aria-hidden />
               <div>
                 <strong>{draft || editable ? 'Përgjigjja e dërguar më parë' : 'Përgjigjja e dërguar'}</strong>
-                <small>Shkresa e nënshkruar dhe dokumentet e specialistëve. Qytetari i gjen në llogari.</small>
+                <small>Qytetari i gjen në llogari.</small>
               </div>
             </div>
             <ul className="rfiles">
@@ -1012,45 +846,54 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
               <div className="response__label">
                 <FileText size={16} aria-hidden />
                 <div>
-                  <strong>
-                    {step(2)}
-                    {sent ? 'Shkresa e nënshkruar pas ankimit' : 'Shkresa e nënshkruar'}
-                  </strong>
+                  <strong>2. {revision ? 'Përgjigjja e rishikuar, e nënshkruar' : 'Përgjigjja e nënshkruar'}</strong>
                   <small>
-                    Një shkresë PDF, e nënshkruar elektronikisht, me përmbledhjen e përgjigjes (deri në{' '}
-                    {RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB). Me dërgimin, qytetari merr shkresën dhe dokumentet që
-                    ngarkuan specialistët.
+                    Skanoni përgjigjen e protokolluar, dërgojeni me email për nënshkrim elektronik dhe ngarkoni këtu
+                    PDF-në e nënshkruar (deri në {RESPONSE_FILE_MAX_BYTES / 1024 / 1024} MB). Dokumentet shoqëruese janë
+                    opsionale.
                   </small>
                 </div>
               </div>
-              {files.length ? (
+              {cover || materials.length ? (
                 <ul className="rfiles">
-                  {files.map((f) => (
+                  {[...(cover ? [cover] : []), ...materials].map((f) => (
                     <ResponseFileRow
                       key={f.id}
                       file={f}
                       busy={busy}
-                      onRemove={editable ? () => remove.mutate(f.id) : undefined}
+                      onRemove={removable ? () => remove.mutate(f.id) : undefined}
                     />
                   ))}
                 </ul>
               ) : (
                 <p className="response__empty">Nuk është ngarkuar ende.</p>
               )}
-              {editable && (
+              {editable && !ready && (
                 <div className="response__upload">
                   <UploadButton
-                    label={files.length ? 'Zëvendëso shkresën' : 'Ngarko shkresën e nënshkruar (PDF)'}
+                    label={cover ? 'Zëvendëso përgjigjen' : 'Ngarko përgjigjen e nënshkruar (PDF)'}
                     accept="application/pdf"
-                    busy={upload.isPending}
+                    busy={uploadCover.isPending}
                     onFiles={(list) => {
                       setError(null);
-                      upload.mutate(list);
+                      uploadCover.mutate(list.slice(0, 1));
                     }}
                   />
-                  {progress && (
+                  {cover && (
+                    <UploadButton
+                      label="Shto dokument shoqërues"
+                      accept="application/pdf"
+                      multiple
+                      busy={uploadMaterial.isPending}
+                      onFiles={(list) => {
+                        setError(null);
+                        uploadMaterial.mutate(list);
+                      }}
+                    />
+                  )}
+                  {(coverProgress || materialProgress) && (
                     <span className="muted" style={{ fontSize: 13 }}>
-                      {progress}
+                      {coverProgress ?? materialProgress}
                     </span>
                   )}
                 </div>
@@ -1062,29 +905,65 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
                 <div className="response__label">
                   <Send size={16} aria-hidden />
                   <div>
-                    <strong>{step(3)}Dërgo te qytetari</strong>
+                    <strong>3. Përgjigjja është gati</strong>
                     <small>
-                      Qytetari njoftohet me email dhe e gjen përgjigjen në llogari. Mund të bëjë ankim brenda{' '}
-                      {APPEAL_DAYS} ditëve kalendarike.
+                      Qytetari e merr automatikisht {paid ? 'menjëherë' : 'sapo të konfirmohet pagesa e fletëve'}, me
+                      email dhe në llogari. Mund të kërkojë rishikim brenda {APPEAL_DAYS} ditëve kalendarike.
                     </small>
                   </div>
                 </div>
-                <div className="response__send">
-                  {!canSend ? (
-                    <span className="muted">
-                      Dërgimi aktivizohet pasi Informacioni të konfirmojë pagesën për fletët.
-                    </span>
-                  ) : (
-                    !files.length && <span className="muted">Ngarkoni shkresën që të aktivizohet dërgimi.</span>
-                  )}
-                  <Button
-                    loading={send.isPending}
-                    disabled={!files.length || busy || !canSend}
-                    onClick={() => send.mutate()}
-                  >
-                    <Send size={16} aria-hidden /> Dërgo te qytetari
-                  </Button>
-                </div>
+                {ready ? (
+                  <p className="response__waiting">
+                    {paid ? (
+                      <>
+                        <Hourglass size={16} aria-hidden /> Po i dërgohet qytetarit…
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 size={16} aria-hidden /> Gati që më {formatDateTime(draft!.submittedAt!)}. I
+                        dërgohet qytetarit sapo të konfirmohet pagesa e fletëve. Për ta ndryshuar, hiqni skedarin.
+                      </>
+                    )}
+                  </p>
+                ) : (
+                  <>
+                    {revision && (
+                      <div
+                        className="segmented"
+                        role="radiogroup"
+                        aria-label="Rezultati i rishikimit"
+                        style={{ marginBottom: 12 }}
+                      >
+                        <span className="field__label" style={{ marginRight: 10 }}>
+                          Kërkesa u rishikua dhe u kthye përgjigje:
+                        </span>
+                        {(Object.keys(revisionOutcomeLabels) as RevisionOutcome[]).map((o) => (
+                          <label key={o} data-checked={outcome === o || undefined}>
+                            <input type="radio" name="outcome" checked={outcome === o} onChange={() => setOutcome(o)} />
+                            {revisionOutcomeLabels[o]}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    <div className="response__send">
+                      {!cover ? (
+                        <span className="muted">Ngarkoni përgjigjen e nënshkruar që të aktivizohet.</span>
+                      ) : (
+                        s === 'NE_SHQYRTIM' && <span className="muted">Vendosni edhe numrin e fletëve te hapi 1.</span>
+                      )}
+                      <Button
+                        loading={markReady.isPending}
+                        disabled={!cover || busy || (revision && !outcome)}
+                        onClick={() => {
+                          setError(null);
+                          markReady.mutate();
+                        }}
+                      >
+                        <CheckCircle2 size={16} aria-hidden /> Përgjigjja është gati
+                      </Button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </>
@@ -1092,7 +971,7 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
 
         {!editable && !sent && !draft && s === 'PER_DERGIM' && (
           <div className="response__waiting">
-            <Hourglass size={16} aria-hidden /> Nënshkruesi nënshkruan përgjigjen dhe ia dërgon qytetarit.
+            <Hourglass size={16} aria-hidden /> Informacioni ngarkon përgjigjen e nënshkruar.
           </div>
         )}
       </div>
@@ -1100,45 +979,68 @@ function ResponsePanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe
   );
 }
 
-/** Ankimi i qytetarit: Informacioni e refuzon ose e pranon; Përgjegjësi i sektorit cakton specialistët */
+/** Kartela e rishikimit: Informacioni e printon për protokoll dhe ia kalon Sektorit, ose e refuzon */
 function AppealPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }) {
   const a = detail.appeal;
-  const [mode, setMode] = useState<'reject' | 'forward' | 'escalate' | null>(null);
+  const [mode, setMode] = useState<'reject' | 'accept' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const done = (d: StaffRequestDetail) => {
     updateDetail(d);
     setMode(null);
   };
-  const escalate = useMutation({
-    mutationFn: () => staffApi.escalateAppeal(detail.id),
+  const accept = useMutation({
+    mutationFn: () => staffApi.acceptAppeal(detail.id),
     onSuccess: done,
     onError: (e) => setError(errorText(e)),
   });
   if (!a) return null;
   const open = a.status === 'HAPUR';
-  const pending = open && detail.status === 'RISHIKIM';
-  const deciding = pending && !a.forwardedAt && can(me.roles, 'payment');
-  const distributing = pending && !!a.forwardedAt && can(me.roles, 'distributor');
+  const deciding = open && detail.status === 'RISHIKIM' && can(me.roles, 'payment');
+  const canPrint = can(me.roles, 'payment') || can(me.roles, 'sector');
 
   return (
     <section className="panel appeal" data-open={open || undefined}>
       <div className="panel__body">
         <div className="response__head">
           <h2 className="panel__title" style={{ fontSize: 17 }}>
-            <Scale size={18} aria-hidden /> Ankimi i qytetarit
+            <Scale size={18} aria-hidden /> Kartela e rishikimit
           </h2>
           <span
             className={a.status === 'REFUZUAR' ? 'text-err' : a.status === 'PRANUAR' ? 'text-ok' : 'text-warn'}
             style={{ fontSize: 13 }}
           >
             {appealStatusLabels[a.status]}
+            {a.outcome && ` · ${revisionOutcomeLabels[a.outcome]}`}
           </span>
         </div>
         <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-          Bërë më {formatDateTime(a.createdAt)}
-          {a.forwardedAt && ` · Pranuar për rishqyrtim më ${formatDateTime(a.forwardedAt)}`}
+          Dërguar më {formatDateTime(a.createdAt)}
+          {a.forwardedAt && ` · Pranuar më ${formatDateTime(a.forwardedAt)}`}
         </p>
-        <blockquote className="appeal__reason">{a.reason}</blockquote>
+        {a.reasons.length ? (
+          <ul className="revision-reasons">
+            {a.reasons.map((x) => (
+              <li key={x.type}>
+                <strong>{revisionReasonLabels[x.type]}</strong>
+                {x.detail && <span>{x.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <blockquote className="appeal__reason">{a.reason}</blockquote>
+        )}
+        {canPrint && (
+          <p style={{ margin: '10px 0 0' }}>
+            <a
+              href={staffApi.revisionCardUrl(detail.id)}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn--secondary btn--sm"
+            >
+              <FileDown size={16} aria-hidden /> Printo kartelën e rishikimit
+            </a>
+          </p>
+        )}
         {a.decisionNote && (
           <p className="appeal__decision">
             <strong>Vendimi:</strong> {a.decisionNote}
@@ -1150,42 +1052,22 @@ function AppealPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }
             )}
           </p>
         )}
-        {open && (detail.status !== 'RISHIKIM' || (a.forwardedAt && !distributing)) && (
+        {open && detail.status !== 'RISHIKIM' && (
           <p className="muted" style={{ fontSize: 13.5 }}>
-            {detail.status === 'RISHIKIM'
-              ? 'Ankimi u pranua për rishqyrtim. Përgjegjësi i sektorit zgjedh specialistët që e rishqyrtojnë.'
-              : detail.status === 'NE_SHQYRTIM'
-                ? 'Te specialistët për rishqyrtim. Përgjigjja e rishikuar nënshkruhet dhe dërgohet pa pagesë të re.'
-                : detail.status === 'PER_DERGIM'
-                  ? 'Përgjigjja e rishikuar është te Nënshkruesi. Nuk ka pagesë të re.'
-                  : null}
+            Rishikimi po trajtohet si kërkesa: Sektori e zgjidh, Informacioni vendos fletët dhe ngarkon përgjigjen e
+            rishikuar. Qytetari paguan fletët e reja.
           </p>
         )}
-        {distributing &&
-          (mode === 'forward' ? (
-            <ForwardForm detail={detail} appeal onDone={done} onCancel={() => setMode(null)} />
-          ) : (
-            <>
-              <p className="muted" style={{ fontSize: 13.5 }}>
-                Informacioni e pranoi ankimin. Zgjidhni specialistët që e rishqyrtojnë përgjigjen.
-              </p>
-              <div className="action-list action-list--row">
-                <Button size="sm" onClick={() => setMode('forward')}>
-                  <Forward size={16} aria-hidden /> Cakto specialistët
-                </Button>
-              </div>
-            </>
-          ))}
 
         {deciding &&
           (mode === 'reject' ? (
             <MessageForm mode="reject-appeal" detail={detail} onDone={done} onCancel={() => setMode(null)} />
-          ) : mode === 'escalate' ? (
+          ) : mode === 'accept' ? (
             <div className="action-form enter">
-              <h3 className="action-form__title">Pranoje ankimin për rishqyrtim?</h3>
+              <h3 className="action-form__title">Pranoje kartelën e rishikimit?</h3>
               <p className="muted" style={{ fontSize: 13.5 }}>
-                Ankimi i kalon Përgjegjësit të sektorit, që zgjedh specialistët për rishqyrtim. Qytetari njoftohet me
-                email. Përgjigjja e rishikuar dërgohet pa pagesë të re.
+                Printoni kartelën, merrni numrin e protokollit dhe ia dorëzoni Sektorit. Kërkesa i kalon Sektorit dhe
+                qytetari njoftohet me email. Përgjigjja e rishikuar paguhet sipas fletëve, si përgjigjja e parë.
               </p>
               {error && (
                 <p className="field__error" role="alert">
@@ -1197,24 +1079,18 @@ function AppealPanel({ detail, me }: { detail: StaffRequestDetail; me: StaffMe }
                 <Button type="button" variant="ghost" size="sm" onClick={() => setMode(null)}>
                   Anulo
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  loading={escalate.isPending}
-                  onClick={() => escalate.mutate()}
-                  autoFocus
-                >
-                  Po, pranoje
+                <Button type="button" size="sm" loading={accept.isPending} onClick={() => accept.mutate()} autoFocus>
+                  Po, ia kalo Sektorit
                 </Button>
               </div>
             </div>
           ) : (
             <div className="action-list action-list--row">
-              <Button size="sm" onClick={() => setMode('escalate')}>
-                <Forward size={16} aria-hidden /> Pranoje për rishqyrtim
+              <Button size="sm" onClick={() => setMode('accept')}>
+                <Forward size={16} aria-hidden /> Pranoje dhe kaloja Sektorit
               </Button>
               <Button size="sm" variant="ghost" className="btn--danger-text" onClick={() => setMode('reject')}>
-                Refuzo ankimin
+                Refuzo me arsye
               </Button>
             </div>
           ))}
@@ -1318,12 +1194,10 @@ export function StaffRequestPage() {
   }[];
   const s = d.status;
   const info = !!me && can(me.roles, 'payment');
-  const signer = !!me && can(me.roles, 'signer');
+  const sector = !!me && can(me.roles, 'sector');
   // Paneli që kërkon veprim nga roli shfaqet në krye
   const appealOpen = d.appeal?.status === 'HAPUR';
-  const responseFirst =
-    (info && s === 'PRET_FOTOKOPJET') || (signer && (s === 'PRET_FOTOKOPJET' || s === 'PER_DERGIM'));
-  const assignmentsFirst = (s === 'NE_SHQYRTIM' && !!me?.roles.includes('SPECIALIST')) || (signer && responseFirst);
+  const responseFirst = info && ['NE_SHQYRTIM', 'PRET_FOTOKOPJET', 'PER_DERGIM'].includes(s);
 
   return (
     <div className="staff-page">
@@ -1355,9 +1229,19 @@ export function StaffRequestPage() {
           </p>
         </div>
         {d.paymentConfirmedAt && (
-          <a href={staffApi.dossierUrl(d.id)} target="_blank" rel="noreferrer" className="btn btn--secondary">
-            <FileDown size={16} aria-hidden /> Printo kërkesën (PDF)
-          </a>
+          <div className="staff-page__tools">
+            {sector && <DownloadRequest detail={d} />}
+            {(info || !sector) && (
+              <a
+                href={staffApi.dossierUrl(d.id)}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn--secondary btn--sm"
+              >
+                <Printer size={16} aria-hidden /> Printo kërkesën
+              </a>
+            )}
+          </div>
         )}
       </div>
 
@@ -1365,7 +1249,6 @@ export function StaffRequestPage() {
         <div className="staff-grid__main">
           {me && appealOpen && <AppealPanel detail={d} me={me} />}
           {me && responseFirst && <ResponsePanel detail={d} me={me} />}
-          {me && assignmentsFirst && <AssignmentsPanel detail={d} me={me} />}
           {d.rejectionReason && (
             <Alert tone="error" icon={<XCircle size={18} />} title="Kërkesa u refuzua">
               {d.rejectionReason}
@@ -1477,7 +1360,7 @@ export function StaffRequestPage() {
             </div>
           </section>
 
-          {me && !assignmentsFirst && <AssignmentsPanel detail={d} me={me} />}
+          <LegacyAssignments detail={d} />
           {me && !responseFirst && <ResponsePanel detail={d} me={me} />}
           {me && !appealOpen && <AppealPanel detail={d} me={me} />}
 

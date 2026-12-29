@@ -5,48 +5,14 @@ import { useStaffMe } from '../../lib/staff-api';
 /** Materialet e panelit, në portal/public/udhezime-stafi: një manual dhe një video për çdo rol */
 const BASE = '/udhezime-stafi';
 
+// Manuali dhe videoja e Informacionit ribëhen sipas rrjedhës së re (Informacioni → Sektori → Informacioni)
 const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[] }[] = [
-  {
-    role: 'INFORMACION',
-    file: 'informacioni',
-    title: 'Pagesat, printimi dhe ankimet',
-    topics: [
-      'Kontrolli i mandatit dhe i dokumentacionit',
-      'Pranimi, kthimi për plotësim ose refuzimi',
-      'Printimi i kërkesës për protokoll',
-      'Verifikimi i pagesës për kopjet',
-      'Shqyrtimi i ankimeve',
-    ],
-  },
-  {
-    role: 'SPECIALIST',
-    file: 'specialisti',
-    title: 'Zgjidhja e kërkesave',
-    topics: [
-      'Kërkesat për zgjidhje të institucionit tuaj',
-      'Ngarkimi i përgjigjes (PDF)',
-      'Numri i fletëve të përgjigjes',
-      'Specialisti i fundit dhe fatura e përbashkët',
-      'Rihapja e përgjigjes',
-    ],
-  },
-  {
-    role: 'NENSHKRUES',
-    file: 'nenshkruesi',
-    title: 'Nënshkrimi dhe dërgimi i përgjigjes',
-    topics: [
-      'Kërkesat për nënshkrim',
-      'Shqyrtimi i përgjigjeve të specialistëve',
-      'Ngarkimi i shkresës së nënshkruar',
-      'Dërgimi te qytetari',
-    ],
-  },
   {
     role: 'ADMIN',
     file: 'superadmini',
     title: 'Punonjësit, auditimi dhe përkthimet',
     topics: [
-      'Shtimi i punonjësve, rolet dhe institucioni',
+      'Shtimi i punonjësve dhe rolet',
       'Fjalëkalimi i përkohshëm dhe çaktivizimi',
       'Auditimi i veprimeve',
       'Përkthimet në anglisht',
@@ -54,8 +20,8 @@ const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[
   },
 ];
 
-const ALL: StaffRole[] = ['INFORMACION', 'PERGJEGJES_SEKTORI', 'SPECIALIST', 'NENSHKRUES', 'ADMIN'];
-const STAFF: StaffRole[] = ['INFORMACION', 'PERGJEGJES_SEKTORI', 'SPECIALIST', 'NENSHKRUES'];
+const ALL: StaffRole[] = ['INFORMACION', 'SEKTORI', 'ADMIN'];
+const STAFF: StaffRole[] = ['INFORMACION', 'SEKTORI'];
 
 /** Pyetjet e shpeshta; secili sheh vetëm ato të roleve të veta */
 const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
@@ -85,6 +51,11 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
     roles: ALL,
   },
   {
+    q: 'Si kalon kërkesa nga një rol te tjetri?',
+    a: 'Informacioni verifikon pagesën dhe e pranon kërkesën; kërkesa i kalon automatikisht Sektorit. Informacioni e printon, merr numrin e protokollit dhe ia dorëzon Sektorit. Sektori e shkarkon dhe ua dërgon me email atyre që e zgjidhin. Përgjigjja kthehet me protokoll te Informacioni, që vendos fletët, ngarkon përgjigjen e nënshkruar dhe e shënon gati.',
+    roles: ALL,
+  },
+  {
     q: 'Si e verifikoj kërkuesin?',
     a: 'Te „Llogaria e qytetarit” shihni numrin dhe foton e kartës së identitetit nga regjistrimi. Krahasojini me të dhënat e kërkuesit para se të konfirmoni pagesën.',
     roles: ['INFORMACION'],
@@ -96,62 +67,37 @@ const FAQ: { q: string; a: string; roles: StaffRole[] }[] = [
   },
   {
     q: 'Ku vendoset numri i protokollit?',
-    a: 'Sistemi vetëm printon kërkesën („Printo kërkesën (PDF)”). Numrin e protokollit e shkruani në kërkesën e printuar; nuk hidhet në sistem.',
+    a: 'Sistemi vetëm printon kërkesën („Printo kërkesën”). Numrin e protokollit e shkruani në kërkesën e printuar; nuk hidhet në sistem.',
     roles: ['INFORMACION'],
   },
   {
-    q: 'Kush ua dërgon kërkesën specialistëve?',
-    a: 'Përgjegjësi i sektorit. Pasi konfirmoni pagesën, kërkesa i shkon automatikisht te „Për caktim”. Ju e printoni për protokoll.',
-    roles: ['INFORMACION'],
-  },
-  {
-    q: 'Si i caktoj specialistët?',
-    a: 'Te „Cakto specialistët” zgjidhni një ose më shumë institucione (AQSH, ASHV Tiranë, ASHV Fier, ASHV Lezhë, ASHV Elbasan, FA, MB), sipas asaj që kërkohet. Specialistët e secilit institucion e shohin menjëherë te „Për zgjidhje”.',
-    roles: ['PERGJEGJES_SEKTORI'],
+    q: 'Si e shkarkoj kërkesën?',
+    a: 'Hapni kërkesën te „Për trajtim” dhe shtypni „Shkarko kërkesën”. Skedari PDF shkarkohet në kompjuter dhe ua dërgoni me email atyre që e zgjidhin. Sistemi shënon kur e keni shkarkuar.',
+    roles: ['SEKTORI'],
   },
   {
     q: 'Mungojnë dokumente te kërkesa.',
-    a: 'Shtypni „Kërko dokumente shtesë” dhe shkruani çfarë mungon. Qytetari i plotëson pa paguar sërish dhe kërkesa kthehet te „Për caktim”.',
-    roles: ['PERGJEGJES_SEKTORI'],
+    a: 'Shtypni „Kërko dokumente shtesë” dhe shkruani çfarë mungon. Qytetari i plotëson pa paguar sërish dhe kërkesa kthehet te Sektori.',
+    roles: ['INFORMACION', 'SEKTORI'],
   },
   {
-    q: 'Kush e dërgon faturën e fletëve?',
-    a: 'Specialisti i fundit që dërgon përgjigjen. Sistemi mbledh fletët e të gjitha institucioneve dhe i dërgon qytetarit një faturë të përbashkët. Ju verifikoni mandatin e pagesës.',
-    roles: ['INFORMACION', 'SPECIALIST'],
+    q: 'Si vendosen fletët e përgjigjes?',
+    a: 'Kur përgjigjja vjen me protokoll, hapni kërkesën te „Te Sektori” dhe te „Përgjigjja për qytetarin” shkruani numrin e fletëve. Qytetarit i shkon fatura me email. Me 0 fletë, qytetari nuk paguan. Derisa qytetari të mos ketë ngarkuar mandatin, numrin mund ta ndryshoni.',
+    roles: ['INFORMACION'],
   },
   {
-    q: 'Çfarë skedari ngarkoj si përgjigje?',
-    a: 'Dokumentet që vërtetojnë përgjigjen, vetëm në PDF, deri në 20 MB për skedar. Mund të ngarkoni më shumë se një skedar. Qytetari i merr bashkë me shkresën e Nënshkruesit; specialistët e institucioneve të tjera nuk i shohin.',
-    roles: ['SPECIALIST'],
+    q: 'Kur e merr qytetari përgjigjen?',
+    a: 'Skanoni përgjigjen, dërgojeni me email për nënshkrim elektronik dhe ngarkoni PDF-në e nënshkruar. Shtypni „Përgjigjja është gati”. Qytetari e merr automatikisht sapo të konfirmohet pagesa e fletëve; nëse pagesa është konfirmuar më parë, e merr menjëherë.',
+    roles: ['INFORMACION'],
   },
   {
-    q: 'Gabova numrin e fletëve.',
-    a: 'Derisa të mos kenë dërguar përgjigjen të gjithë specialistët, shtypni „Rihape për ta ndryshuar” dhe dërgojeni sërish. Pasi del fatura, numri nuk ndryshohet më.',
-    roles: ['SPECIALIST'],
-  },
-  {
-    q: 'Përgjigjja nuk ka fletë për pagesë.',
-    a: 'Shkruani 0 te numri i fletëve. Nëse të gjitha institucionet kanë 0 fletë, qytetari nuk paguan dhe kërkesa kalon direkt te Nënshkruesi.',
-    roles: ['SPECIALIST'],
-  },
-  {
-    q: 'Çfarë ngarkoj si Nënshkrues?',
-    a: 'Vetëm një shkresë PDF me përmbledhjen e përgjigjes, të nënshkruar elektronikisht me mjetin tuaj. Dokumentet që vërtetojnë përgjigjen i ngarkojnë specialistët; kur dërgoni, qytetari merr shkresën tuaj bashkë me to.',
-    roles: ['NENSHKRUES'],
-  },
-  {
-    q: 'Pse nuk aktivizohet „Dërgo te qytetari”?',
-    a: 'Butoni aktivizohet pasi Informacioni të konfirmojë pagesën për fletët dhe pasi të keni ngarkuar shkresën e nënshkruar.',
-    roles: ['NENSHKRUES'],
-  },
-  {
-    q: 'Deri kur mund të ankohet qytetari?',
-    a: 'Brenda 14 ditëve kalendarike nga dërgimi i përgjigjes, një herë për çdo përgjigje. Përgjigjja e rishikuar dërgohet pa pagesë të re.',
+    q: 'Deri kur mund të kërkojë rishikim qytetari?',
+    a: 'Brenda 14 ditëve kalendarike nga dërgimi i përgjigjes, një herë për çdo përgjigje, duke plotësuar kartelën e rishikimit.',
     roles: ALL,
   },
   {
-    q: 'Si trajtohet ankimi?',
-    a: 'Informacioni e refuzon me arsye ose e pranon për rishqyrtim. Ankimi i pranuar del te „Ankime për caktim” dhe Përgjegjësi i sektorit zgjedh specialistët. Specialistët ngarkojnë dokumentet e rishikuara, Nënshkruesi ngarkon shkresën e re të nënshkruar dhe ia dërgon qytetarit pa pagesë të re.',
+    q: 'Si trajtohet kartela e rishikimit?',
+    a: 'Informacioni e printon kartelën për protokoll dhe ia kalon Sektorit, ose e refuzon me arsye. Rishikimi trajtohet si kërkesa: Sektori e zgjidh, Informacioni vendos fletët dhe qytetari i paguan. Kur ngarkoni përgjigjen e rishikuar, shënoni rezultatin: pozitive ose negative.',
     roles: ALL,
   },
   {

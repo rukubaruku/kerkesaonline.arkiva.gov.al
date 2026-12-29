@@ -3,15 +3,18 @@ import { AlertCircle, CheckCircle2, FileText, Paperclip, Trash2, Upload } from '
 import {
   REQUEST_DOC_MAX_BYTES,
   REQUEST_DOC_TYPES,
+  optionalDocs,
   requestDocLabels,
   requiredDocs,
   type RequestDocType,
   type RequestDocument,
 } from '@arkiva/shared';
 import { ApiError, api } from '../../lib/api';
+import { Select } from '../../components/choice';
 import type { DocsProps } from './types';
 
-const formatSize = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+const formatSize = (b: number) =>
+  b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
 
 function DocSlot({
   requestId,
@@ -91,7 +94,20 @@ function DocSlot({
         </div>
       </div>
 
-      {types.length > 1 && (
+      {types.length > 3 && (
+        <label className="doc__type">
+          <span className="field__label">Lloji i dokumentit</span>
+          <Select value={type} onChange={(e) => setType(e.target.value as RequestDocType)}>
+            {types.map((t) => (
+              <option key={t} value={t}>
+                {requestDocLabels[t]}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+
+      {types.length > 1 && types.length <= 3 && (
         <div className="segmented segmented--sm" role="radiogroup" aria-label="Lloji i dokumentit">
           {types.map((t) => (
             <label key={t} data-checked={type === t || undefined}>
@@ -114,7 +130,13 @@ function DocSlot({
                 {types.length > 1 && `${requestDocLabels[d.type]} · `}
                 {formatSize(d.sizeBytes)}
               </span>
-              <button type="button" className="icon-btn" onClick={() => remove(d)} aria-label={`Hiq ${d.originalName}`} title="Hiq">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => remove(d)}
+                aria-label={`Hiq ${d.originalName}`}
+                title="Hiq"
+              >
                 <Trash2 size={15} />
               </button>
             </li>
@@ -133,7 +155,13 @@ function DocSlot({
           aria-label={`Ngarko: ${title}`}
           data-slot={field}
         />
-        <button type="button" className="btn btn--secondary btn--sm" onClick={() => input.current?.click()} disabled={busy} aria-busy={busy || undefined}>
+        <button
+          type="button"
+          className="btn btn--secondary btn--sm"
+          onClick={() => input.current?.click()}
+          disabled={busy}
+          aria-busy={busy || undefined}
+        >
           {busy ? <span className="spinner" aria-hidden /> : <Upload size={15} aria-hidden />}
           {busy ? 'Duke ngarkuar…' : done ? 'Shto faqe tjetër' : 'Ngarko skedarin'}
         </button>
@@ -152,8 +180,9 @@ function DocSlot({
 
 export function StepDocuments({ values, err, detail, docs, setDocs }: DocsProps) {
   const required = requiredDocs(values, detail.serviceType);
+  const optional = optionalDocs(values, detail.serviceType);
   // Dokumente të ngarkuara më parë që nuk kërkohen më pas ndryshimit të përgjigjeve
-  const shown = new Set<RequestDocType>(['FLETE_SHTESE', ...required.flatMap((d) => d.types)]);
+  const shown = new Set<RequestDocType>([...required, ...optional].flatMap((d) => d.types));
   const orphans = docs.filter((d) => !shown.has(d.type));
   const removeOrphan = async (d: RequestDocument) => {
     await api.deleteDocument(detail.id, d.id).catch(() => undefined);
@@ -180,16 +209,19 @@ export function StepDocuments({ values, err, detail, docs, setDocs }: DocsProps)
             required
           />
         ))}
-        <DocSlot
-          field="doc.shtese"
-          requestId={detail.id}
-          title="Fletë shtesë"
-          why="Çdo dokument tjetër që ndihmon kërkimin: dëftesë e vjetër, librezë pune, fotokopje."
-          types={['FLETE_SHTESE']}
-          docs={docs}
-          setDocs={setDocs}
-          required={false}
-        />
+        {optional.map((d) => (
+          <DocSlot
+            key={d.key}
+            field={`doc.${d.key}`}
+            requestId={detail.id}
+            title={d.label}
+            why={d.why}
+            types={d.types}
+            docs={docs}
+            setDocs={setDocs}
+            required={false}
+          />
+        ))}
       </div>
 
       {orphans.length > 0 && (
@@ -201,7 +233,13 @@ export function StepDocuments({ values, err, detail, docs, setDocs }: DocsProps)
                 <Paperclip size={15} aria-hidden />
                 <span className="file__name">{d.originalName}</span>
                 <span className="file__meta">{requestDocLabels[d.type]}</span>
-                <button type="button" className="icon-btn" onClick={() => removeOrphan(d)} aria-label={`Hiq ${d.originalName}`} title="Hiq">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => removeOrphan(d)}
+                  aria-label={`Hiq ${d.originalName}`}
+                  title="Hiq"
+                >
                   <Trash2 size={15} />
                 </button>
               </li>

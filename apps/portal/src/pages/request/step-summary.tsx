@@ -13,7 +13,6 @@ import { Alert } from '../../components/form';
 import { ChoiceCards } from '../../components/choice';
 import { setter, type DocsProps } from './types';
 
-
 function Block({ title, onEdit, rows }: { title: string; onEdit: () => void; rows: [string, string][] }) {
   return (
     <div className="review">
@@ -35,7 +34,14 @@ function Block({ title, onEdit, rows }: { title: string; onEdit: () => void; row
   );
 }
 
-export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsProps & { goTo: (step: number) => void }) {
+export function StepSummary({
+  form,
+  values: v,
+  err,
+  detail,
+  docs,
+  goTo,
+}: DocsProps & { goTo: (step: number) => void }) {
   const set = setter(form);
   const a = detail.account;
   const school = onlySchool(v);
@@ -58,7 +64,8 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
           <div className="facts__row">
             <dt>Shërbimi</dt>
             <dd>
-              {v.priority === 'PERSHPEJTUAR' ? 'I përshpejtuar' : 'Normal'} · {v.priority && formatLek(fees[v.priority])}
+              {v.priority === 'PERSHPEJTUAR' ? 'I përshpejtuar' : 'Normal'} ·{' '}
+              {v.priority && formatLek(fees[v.priority])}
             </dd>
           </div>
         </dl>
@@ -88,8 +95,10 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
       )}
       <p className="note" style={{ marginTop: 12 }}>
         <Clock size={15} aria-hidden />
-        Afati fillon kur konfirmohet pagesa. Nëse gjenden dokumente, fotokopjet paguhen më vete:{' '}
-        {formatLek(fees.copy)} për fletë.
+        Afati fillon kur konfirmohet pagesa. Nëse gjenden dokumente, fotokopjet paguhen më vete: {formatLek(
+          fees.copy,
+        )}{' '}
+        për fletë.
       </p>
 
       <h3 className="section-label">Kontrolloni kërkesën</h3>
@@ -99,7 +108,9 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
           onEdit={() => goTo(0)}
           rows={[
             ['Kërkuesi', applicant],
-            ...(proxy ? ([['I autorizuari', `${a.firstName} ${a.lastName} (me prokurë)`]] as [string, string][]) : []),
+            ...(proxy
+              ? ([['I autorizuari', `${a.firstName} ${a.lastName} (me prokurë / autorizim)`]] as [string, string][])
+              : []),
             ['Lidhja', relationLabel(v.relation)],
             [property ? 'Pronari' : 'Personi', subject.replace(/\s+/g, ' ').trim()],
             ['Ndryshime gjeneralitetesh', v.hasNameChange ? 'Po' : 'Jo'],
@@ -123,22 +134,26 @@ export function StepSummary({ form, values: v, err, detail, docs, goTo }: DocsPr
 
       <h3 className="section-label">Para se ta dërgoni</h3>
       <ul className="rules-list">
-        <li>Pas dërgimit, kërkesa merr një kod. Paguani tarifën në çdo bankë dhe shkruani kodin në përshkrimin e pagesës.</li>
+        <li>
+          Pas dërgimit, kërkesa merr një kod. Paguani tarifën në çdo bankë dhe shkruani kodin në përshkrimin e pagesës.
+        </li>
         <li>Ngarkoni mandatin e pagesës në llogari. Afati i përgjigjes fillon kur punonjësi e konfirmon pagesën.</li>
         <li>Nëse mungon diçka, kërkesa ju kthehet për plotësim me shpjegim, pa humbur pagesën.</li>
         {property && (
           <>
             <li>
-              Dokumentet e pronësisë u shërbehen trashëgimtarëve të pronës, përfaqësuesve të tyre ligjorë dhe institucioneve
-              shtetërore që kanë kompetenca vendimmarrëse për trashëgiminë e pronave (neni 64 i ligjit nr. 9154, „Për arkivat”).
+              Dokumentet e pronësisë u shërbehen trashëgimtarëve të pronës, përfaqësuesve të tyre ligjorë dhe
+              institucioneve shtetërore që kanë kompetenca vendimmarrëse për trashëgiminë e pronave (neni 64 i ligjit
+              nr. 9154, „Për arkivat”).
             </li>
             <li>
-              Nuk lejohet të aplikojnë personat që janë në konflikt gjyqësor me trashëgimtarët e pronarëve. Në këtë rast të dhënat
-              merren nëpërmjet gjykatës ose institucionit përkatës. Nuk aplikohet për të dhëna pronësie për kufitarët.
+              Nuk lejohet të aplikojnë personat që janë në konflikt gjyqësor me trashëgimtarët e pronarëve. Në këtë rast
+              të dhënat merren nëpërmjet gjykatës ose institucionit përkatës. Nuk aplikohet për të dhëna pronësie për
+              kufitarët.
             </li>
           </>
         )}
-        <li>Përgjigjja vjen në llogarinë tuaj. Brenda {APPEAL_DAYS} ditëve kalendarike mund të bëni ankim për rishikim.</li>
+        <li>Përgjigjja vjen në llogarinë tuaj. Brenda {APPEAL_DAYS} ditëve kalendarike mund të kërkoni rishikim.</li>
       </ul>
       <label className="check" data-invalid={!!err('acceptedRules') || undefined} style={{ marginTop: 18 }}>
         <input type="checkbox" {...form.register('acceptedRules')} />

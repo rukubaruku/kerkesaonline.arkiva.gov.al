@@ -1,5 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import type {
+  AppealInput,
   BiographicForm,
   BiographicRequestDetail,
   IdVerificationResponse,
@@ -85,8 +86,8 @@ export const api = {
     request<void>(`/requests/${id}/documents/${docId}`, { method: 'DELETE' }),
   documentUrl: (id: string, docId: string) => `/api/requests/${id}/documents/${docId}`,
   /** Ankimi për përgjigjen */
-  appeal: (id: string, reason: string) =>
-    request<BiographicRequestDetail>(`/requests/${id}/appeal`, json('POST', { reason })),
+  appeal: (id: string, input: AppealInput) =>
+    request<BiographicRequestDetail>(`/requests/${id}/appeal`, json('POST', input)),
   /** Mandati i tarifës ose, me kind 'fletet', ai i fletëve të përgjigjes */
   uploadSlip: (id: string, file: File, kind: InvoiceKind = 'tarifa') => {
     const form = new FormData();

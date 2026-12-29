@@ -29,36 +29,80 @@ export function StepApplicant({ form, values, err, detail }: StepProps) {
         options={[
           {
             value: 'KERKUES',
-            label: 'Për veten ose për një paraardhës',
+            label: 'Për veten',
             desc: 'Ju jeni kërkuesi. Të dhënat tuaja merren nga karta e verifikuar.',
           },
           {
             value: 'I_AUTORIZUAR',
-            label: 'Me prokurë',
-            desc: 'Aplikoni në emër të një personi tjetër. Prokura është e detyrueshme.',
+            label: 'Për dikë tjetër',
+            desc: 'Aplikoni në emër të një personi tjetër. Prokura ose autorizimi është i detyrueshëm.',
           },
         ]}
       />
 
       {proxy ? (
         <>
-          <h3 className="section-label">Kërkuesi: personi që ju ka dhënë prokurën</h3>
+          <h3 className="section-label">Kërkuesi: personi që ju ka dhënë prokurën ose autorizimin</h3>
           <div className="grid grid--3">
             <Field label="Emri" error={err('applicantFirstName')}>
-              {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} maxLength={60} autoComplete="off" {...register('applicantFirstName')} />}
+              {(p) => (
+                <Input
+                  id={p.id}
+                  aria-describedby={p.describedBy}
+                  invalid={p.invalid}
+                  maxLength={60}
+                  autoComplete="off"
+                  {...register('applicantFirstName')}
+                />
+              )}
             </Field>
             <Field label="Atësia" error={err('applicantFatherName')}>
-              {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} maxLength={60} autoComplete="off" {...register('applicantFatherName')} />}
+              {(p) => (
+                <Input
+                  id={p.id}
+                  aria-describedby={p.describedBy}
+                  invalid={p.invalid}
+                  maxLength={60}
+                  autoComplete="off"
+                  {...register('applicantFatherName')}
+                />
+              )}
             </Field>
             <Field label="Mbiemri" error={err('applicantLastName')}>
-              {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} maxLength={60} autoComplete="off" {...register('applicantLastName')} />}
+              {(p) => (
+                <Input
+                  id={p.id}
+                  aria-describedby={p.describedBy}
+                  invalid={p.invalid}
+                  maxLength={60}
+                  autoComplete="off"
+                  {...register('applicantLastName')}
+                />
+              )}
             </Field>
             <Field label="Celulari" optional>
-              {(p) => <Input id={p.id} aria-describedby={p.describedBy} inputMode="tel" maxLength={30} autoComplete="off" {...register('applicantPhone')} />}
+              {(p) => (
+                <Input
+                  id={p.id}
+                  aria-describedby={p.describedBy}
+                  inputMode="tel"
+                  maxLength={30}
+                  autoComplete="off"
+                  {...register('applicantPhone')}
+                />
+              )}
             </Field>
             <div className="span-2">
               <Field label="Adresa" optional>
-                {(p) => <Input id={p.id} aria-describedby={p.describedBy} maxLength={190} autoComplete="off" {...register('applicantAddress')} />}
+                {(p) => (
+                  <Input
+                    id={p.id}
+                    aria-describedby={p.describedBy}
+                    maxLength={190}
+                    autoComplete="off"
+                    {...register('applicantAddress')}
+                  />
+                )}
               </Field>
             </div>
           </div>
@@ -80,10 +124,16 @@ export function StepApplicant({ form, values, err, detail }: StepProps) {
         </div>
       )}
 
-      <h3 className="section-label">{property ? 'Pronari: në emër të kujt ka qenë prona?' : 'Për kë kërkoni të dhëna?'}</h3>
+      <h3 className="section-label">
+        {property ? 'Pronari: në emër të kujt ka qenë prona?' : 'Për kë kërkoni të dhëna?'}
+      </h3>
       <ChoiceCards<RelationChoice>
         name="relation"
-        legend={property ? `Lidhja e ${proxy ? 'kërkuesit' : 'juaj'} me pronarin` : `Lidhja e personit me ${proxy ? 'kërkuesin' : 'ju'}`}
+        legend={
+          property
+            ? `Lidhja e ${proxy ? 'kërkuesit' : 'juaj'} me pronarin`
+            : `Lidhja e personit me ${proxy ? 'kërkuesin' : 'ju'}`
+        }
         columns={2}
         value={other ? 'TJETER' : values.relation}
         error={other ? undefined : err('relation')}
@@ -120,13 +170,39 @@ export function StepApplicant({ form, values, err, detail }: StepProps) {
       {values.relation && values.relation !== 'VETE_PERSONI' && (
         <div className="grid grid--3" style={{ marginTop: 22 }}>
           <Field label={property ? 'Emri i pronarit' : 'Emri i personit'} error={err('subjectFirstName')}>
-            {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} maxLength={60} autoComplete="off" {...register('subjectFirstName')} />}
+            {(p) => (
+              <Input
+                id={p.id}
+                aria-describedby={p.describedBy}
+                invalid={p.invalid}
+                maxLength={60}
+                autoComplete="off"
+                {...register('subjectFirstName')}
+              />
+            )}
           </Field>
           <Field label="Atësia" optional>
-            {(p) => <Input id={p.id} aria-describedby={p.describedBy} maxLength={60} autoComplete="off" {...register('subjectFatherName')} />}
+            {(p) => (
+              <Input
+                id={p.id}
+                aria-describedby={p.describedBy}
+                maxLength={60}
+                autoComplete="off"
+                {...register('subjectFatherName')}
+              />
+            )}
           </Field>
           <Field label="Mbiemri" error={err('subjectLastName')}>
-            {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} maxLength={60} autoComplete="off" {...register('subjectLastName')} />}
+            {(p) => (
+              <Input
+                id={p.id}
+                aria-describedby={p.describedBy}
+                invalid={p.invalid}
+                maxLength={60}
+                autoComplete="off"
+                {...register('subjectLastName')}
+              />
+            )}
           </Field>
         </div>
       )}

@@ -55,7 +55,6 @@ export class StaffMembersService {
         await this.audit(tx, admin, 'STAFF_CREATED', s, {
           email: s.email,
           rolet: input.roles.join(', '),
-          ...(input.institution && { institucioni: input.institution }),
         });
         return s;
       });

@@ -22,13 +22,14 @@ import {
   type RequestDocType,
   staffStatusLabels as requestStatusLabels,
   confirmPaymentSchema,
-  type Institution,
-  institutionLabel,
   type StaffAssignment,
   type StaffDocument,
   type QueueTab,
   queueTabsFor,
   APPEAL_DAYS,
+  revisionOutcomeLabels,
+  type RevisionOutcome,
+  type RevisionReason,
   type StaffQueueResponse,
   type StaffRequestDetail,
   type StaffRequestRow,
@@ -41,8 +42,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { FORM_INCLUDE, REQUEST_DOCS_WHERE, requestToForm, sniffMime } from '../requests/requests.service';
 import { isAdmin, staffName, staffRoles } from './staff-http';
-import { renderDossier, type DossierAttachment } from './dossier-pdf';
-import { notifyStaff, specialistIds, staffIdsWithRoles } from './staff-notify';
+import { renderDossier, renderRevisionCard, type DossierAttachment } from './dossier-pdf';
+import { notifyStaff, staffIdsWithRoles } from './staff-notify';
 import { feeInvoice, pagesFileName, pagesInvoice, pagesReference, renderPagesInvoice } from '../requests/page-invoice';
 import type { InvoiceLang } from '../requests/invoice-pdf';
 import type { MailAttachment } from '../mail/mail.service';
@@ -51,12 +52,13 @@ import type { MailAttachment } from '../mail/mail.service';
 const ID_CARD_TYPES: readonly string[] = ['KARTE_ID_PARA', 'KARTE_ID_MBRAPA', 'KARTE_ID_SELFIE', 'KARTE_IDENTITETI'];
 /** Kartën e identitetit e shohin vetëm superadmini dhe Informacioni, që kontrollon kërkuesin */
 const seesIdCard = (staff?: Staff) => !!staff && staffRoles(staff).some((r) => r === 'ADMIN' || r === 'INFORMACION');
-/** Specialisti (pa role të tjera) sheh vetëm kërkesat e institucionit të vet */
-const onlySpecialist = (staff?: Staff) => {
-  const roles = staff ? staffRoles(staff) : [];
-  return roles.includes('SPECIALIST') && !roles.some((r) => r !== 'SPECIALIST');
-};
-const institutionList = (list: string[]) => list.map(institutionLabel).join(', ');
+/** Arsyet e kartelës së rishikimit; ankimet e vjetra me tekst të lirë dalin si "Tjetër" */
+const appealReasons = (a: { reason: string; reasons: Prisma.JsonValue }): RevisionReason[] =>
+  Array.isArray(a.reasons)
+    ? (a.reasons as unknown as RevisionReason[])
+    : a.reason
+      ? [{ type: 'TJETER', detail: a.reason }]
+      : [];
 
 import { deadlineFrom, holidaySet } from './work-days';
 
@@ -86,6 +88,7 @@ const DETAIL_INCLUDE = {
   },
   statusHistory: { orderBy: { createdAt: 'desc' }, include: { changedBy: true } },
   appeals: { orderBy: { createdAt: 'desc' }, take: 1, include: { decidedBy: true } },
+  sectorDownloadedBy: true,
   notes: { orderBy: { createdAt: 'desc' }, include: { staff: true } },
   citizen: {
     include: {
@@ -96,7 +99,7 @@ const DETAIL_INCLUDE = {
 
 type Detail = Prisma.RequestGetPayload<{ include: typeof DETAIL_INCLUDE }>;
 
-/** Raundi aktual: 1 në fillim, rritet kur ankimi u kthehet specialistëve */
+/** Raundi aktual i caktimeve të vjetra te specialistët (para rrjedhës me Sektorin); vetëm për historik */
 const currentRound = (r: { assignments: { round: number }[] }) => Math.max(0, ...r.assignments.map((a) => a.round));
 const roundAssignments = <T extends { round: number }>(r: { assignments: T[] }) => {
   const round = currentRound(r);
@@ -155,7 +158,7 @@ export class StaffRequestsService {
   /* ───────────── Radha ───────────── */
 
   /** Kushti i secilës menu */
-  private tabWhere(tab: QueueTab, staff: Staff): Prisma.RequestWhereInput {
+  private tabWhere(tab: QueueTab): Prisma.RequestWhereInput {
     switch (tab) {
       case 'te-gjitha':
         return { status: { not: 'DRAFT' } };
@@ -163,54 +166,21 @@ export class StaffRequestsService {
         return { status: 'NE_VERIFIKIM' };
       case 'pret-pagesen':
         return { status: 'PRET_PAGESEN' };
-      case 'per-specialistet':
-        return { status: 'PRANUAR' };
+      case 'te-sektori':
+        return { status: { in: ['PRANUAR', 'NE_SHQYRTIM'] } };
       case 'plotesim':
         return { status: 'PER_PLOTESIM' };
-      case 'te-specialistet':
-        return { status: 'NE_SHQYRTIM' };
-      case 'per-zgjidhje':
-        return {
-          status: 'NE_SHQYRTIM',
-          assignments: {
-            some: {
-              submittedAt: null,
-              ...(staff.institution && !isAdmin(staff) && { institution: staff.institution }),
-            },
-          },
-        };
-      case 'te-pergjigjura':
-        return {
-          status: { in: ['NE_SHQYRTIM', 'PRET_FOTOKOPJET', 'PER_DERGIM', 'RISHIKIM'] },
-          NOT: this.tabWhere('per-zgjidhje', staff),
-          assignments: {
-            some: {
-              submittedAt: { not: null },
-              ...(staff.institution && !isAdmin(staff) && { institution: staff.institution }),
-            },
-          },
-        };
       case 'pagese-pergjigje':
         return { status: 'PRET_FOTOKOPJET' };
-      case 'per-nenshkrim':
+      case 'pret-pergjigjen':
         return { status: 'PER_DERGIM' };
-      // Ankimet që pret vendimin e Informacionit
-      case 'ankime':
-        return { status: 'RISHIKIM', appeals: { some: { status: 'HAPUR', forwardedAt: null } } };
-      // Ankimet e pranuara, që Përgjegjësi i sektorit cakton specialistët
-      case 'ankime-caktim':
-        return { status: 'RISHIKIM', appeals: { some: { status: 'HAPUR', forwardedAt: { not: null } } } };
+      case 'rishikime':
+        return { status: 'RISHIKIM' };
       case 'perfunduar':
         return { status: 'PERFUNDUAR' };
       case 'refuzuar':
         return { status: 'REFUZUAR' };
     }
-  }
-
-  /** Specialisti sheh vetëm kërkesat e dërguara institucionit të vet */
-  private scope(staff: Staff): Prisma.RequestWhereInput {
-    if (!onlySpecialist(staff)) return {};
-    return staff.institution ? { assignments: { some: { institution: staff.institution } } } : { id: '' };
   }
 
   /** Radha e një menuje; me kërkim, kërkohet në të gjitha menutë e rolit */
@@ -219,14 +189,13 @@ export class StaffRequestsService {
     const tab = tabs.find((t) => t === tabKey) ?? tabs[0];
     const term = q?.trim().slice(0, 60);
     const scope: Prisma.RequestWhereInput = term
-      ? { OR: tabs.map((t) => this.tabWhere(t, staff)) }
+      ? { OR: tabs.map((t) => this.tabWhere(t)) }
       : tab
-        ? this.tabWhere(tab, staff)
+        ? this.tabWhere(tab)
         : { id: '' };
     const where: Prisma.RequestWhereInput = {
       AND: [
         scope,
-        this.scope(staff),
         ...(term
           ? [
               {
@@ -255,15 +224,7 @@ export class StaffRequestsService {
           assignments: { select: { institution: true, round: true, submittedAt: true } },
         },
       }),
-      Promise.all(
-        tabs.map(
-          async (t) =>
-            [
-              t,
-              await this.prisma.request.count({ where: { AND: [this.tabWhere(t, staff), this.scope(staff)] } }),
-            ] as const,
-        ),
-      ),
+      Promise.all(tabs.map(async (t) => [t, await this.prisma.request.count({ where: this.tabWhere(t) })] as const)),
     ]);
 
     // Të përshpejtuarat dhe ato me afat më të afërt dalin të parat; të mbyllurat në fund
@@ -300,6 +261,7 @@ export class StaffRequestsService {
               : !!r.invoices.find((i) => i.type === 'TARIFE')?.paymentSlipId,
           institutions: roundAssignments(r).map((a) => ({ institution: a.institution, done: !!a.submittedAt })),
           appealForwarded: r.appealForwarded,
+          sectorDownloadedAt: r.sectorDownloadedAt?.toISOString() ?? null,
         }),
       ),
       counts: Object.fromEntries(counts),
@@ -324,7 +286,7 @@ export class StaffRequestsService {
       rejectionReason: r.rejectionReason,
       response: this.responseDto(r),
       round: currentRound(r),
-      assignments: roundAssignments(r).map((a) => this.assignmentDto(a, staff)),
+      assignments: roundAssignments(r).map((a) => this.assignmentDto(a)),
       form: requestToForm(r),
       account: seesIdCard(staff)
         ? {
@@ -357,6 +319,8 @@ export class StaffRequestsService {
         ? {
             id: r.appeals[0].id,
             reason: r.appeals[0].reason,
+            reasons: appealReasons(r.appeals[0]),
+            outcome: (r.appeals[0].outcome as RevisionOutcome | null) ?? null,
             status: r.appeals[0].status,
             createdAt: r.appeals[0].createdAt.toISOString(),
             forwardedAt: r.appeals[0].forwardedAt?.toISOString() ?? null,
@@ -366,6 +330,8 @@ export class StaffRequestsService {
           }
         : null,
       appealForwarded: r.appealForwarded,
+      sectorDownloadedAt: r.sectorDownloadedAt?.toISOString() ?? null,
+      sectorDownloadedBy: r.sectorDownloadedBy ? staffName(r.sectorDownloadedBy) : null,
       history: r.statusHistory.map((h) => ({
         id: h.id,
         fromStatus: h.fromStatus,
@@ -390,20 +356,6 @@ export class StaffRequestsService {
     if (!doc) throw new NotFoundException({ message: 'Dokumenti nuk u gjet' });
     if (ID_CARD_TYPES.includes(doc.type) && !seesIdCard(staff))
       throw new ForbiddenException({ message: 'Nuk keni të drejtë të hapni këtë dokument' });
-    if (onlySpecialist(staff)) {
-      // Specialisti hap dokumentet e kërkesave të institucionit të vet, dhe nga përgjigjet vetëm të institucionit të vet
-      const own = doc.assignmentId
-        ? await this.prisma.assignment.count({
-            where: { id: doc.assignmentId, institution: staff.institution ?? undefined },
-          })
-        : doc.requestId
-          ? await this.prisma.assignment.count({
-              where: { requestId: doc.requestId, institution: staff.institution ?? undefined },
-            })
-          : 0;
-      if (!own || !staff.institution)
-        throw new ForbiddenException({ message: 'Nuk keni të drejtë të hapni këtë dokument' });
-    }
     await this.prisma.auditLog.create({
       data: {
         actorType: 'PUNONJES',
@@ -423,7 +375,7 @@ export class StaffRequestsService {
   }
 
   /** Dosja PDF: formulari i plotësuar, rregullat, lista e pranimit dhe dokumentet e qytetarit */
-  async dossier(staff: Staff, id: string, ip?: string) {
+  async dossier(staff: Staff, id: string, ip?: string, download = false) {
     const r = await this.load(id, staff);
     const inv = feeInvoice(r);
     if (!r.paymentConfirmedAt || !inv || inv.status !== 'E_KONFIRMUAR')
@@ -492,13 +444,22 @@ export class StaffRequestsService {
       generatedBy: staffName(staff),
       attachments,
     });
-    await this.audit(this.prisma, staff, 'DOSSIER_DOWNLOADED', r, undefined, ip);
+    // Sektori e shkarkon kërkesën për ta dërguar me email te ata që e zgjidhin
+    const sector = download && staffRoles(staff).includes('SEKTORI');
+    await this.prisma.$transaction(async (tx) => {
+      if (sector)
+        await tx.request.update({
+          where: { id: r.id },
+          data: { sectorDownloadedAt: new Date(), sectorDownloadedById: staff.id },
+        });
+      await this.audit(tx, staff, sector ? 'REQUEST_DOWNLOADED' : 'DOSSIER_DOWNLOADED', r, undefined, ip);
+    });
     return { pdf, fileName: `Kerkesa-${r.code}.pdf` };
   }
 
   /* ───────────── Veprimet ───────────── */
 
-  /** Informacioni: pagesa në rregull, kërkesa pranohet dhe kalon për dërgim te specialistët; fillon afati */
+  /** Informacioni: pagesa në rregull, kërkesa pranohet dhe kalon te Sektori; fillon afati */
   async confirmPayment(staff: Staff, id: string, input: z.output<typeof confirmPaymentSchema>) {
     const r = await this.load(id);
     const inv = feeInvoice(r);
@@ -540,7 +501,7 @@ export class StaffRequestsService {
             rejectionNote: null,
           },
         });
-        await this.transition(tx, r, ['PRET_PAGESEN', 'NE_VERIFIKIM'], 'PRANUAR', staff, {
+        await this.transition(tx, r, ['PRET_PAGESEN', 'NE_VERIFIKIM'], 'NE_SHQYRTIM', staff, {
           message: 'Pagesa u konfirmua. Kërkesa u pranua dhe po trajtohet.',
           data: { paymentConfirmedAt: now, deadlineAt },
         });
@@ -550,9 +511,9 @@ export class StaffRequestsService {
         });
         await notifyStaff(
           tx,
-          await staffIdsWithRoles(tx, ['PERGJEGJES_SEKTORI']),
+          await staffIdsWithRoles(tx, ['SEKTORI']),
           r.id,
-          `Kërkesë e re për caktim: ${r.code}. Pagesa u konfirmua.`,
+          `Kërkesë e re për trajtim: ${r.code}. Pagesa u konfirmua.`,
           staff.id,
         );
       });
@@ -564,7 +525,7 @@ export class StaffRequestsService {
 
     this.notify(r, `Kërkesa ${r.code}: pagesa u konfirmua`, [
       `Pagesa për kërkesën ${r.code} u konfirmua dhe kërkesa juaj u pranua.`,
-      'Kërkesa po trajtohet nga specialistët e arkivit. Nëse nevojiten dokumente shtesë, do t’ju njoftojmë me email.',
+      'Kërkesa po trajtohet nga Sektori i Shërbimit ndaj Qytetarëve. Nëse nevojiten dokumente shtesë, do t’ju njoftojmë me email.',
     ]);
     return this.get(id, staff);
   }
@@ -590,13 +551,13 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /* ───────────── Përgjegjësi i sektorit: caktimi i specialistëve ───────────── */
+  /* ───────────── Sektori ───────────── */
 
-  /** Mungojnë dokumente: qytetari i plotëson dhe e ridërgon pa paguar sërish; kërkesa kthehet për caktim */
+  /** Mungojnë dokumente: qytetari i plotëson dhe e ridërgon pa paguar sërish; kërkesa kthehet te Sektori */
   async returnForCompletion(staff: Staff, id: string, message: string) {
     const r = await this.load(id);
     await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, r, ['PRANUAR'], 'PER_PLOTESIM', staff, { message });
+      await this.transition(tx, r, ['PRANUAR', 'NE_SHQYRTIM'], 'PER_PLOTESIM', staff, { message });
       await this.audit(tx, staff, 'REQUEST_RETURNED', r, { mesazhi: message });
     });
     this.notify(r, `Kërkesa ${r.code}: nevojiten dokumente shtesë`, [
@@ -607,169 +568,59 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /** Përgjegjësi i sektorit cakton specialistët e një ose disa institucioneve për kërkesën e paguar */
-  async forward(staff: Staff, id: string, institutions: Institution[]) {
-    const r = await this.load(id);
-    const round = currentRound(r) + 1;
-    await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, r, ['PRANUAR'], 'NE_SHQYRTIM', staff, {
-        message: null,
-        internalNote: `${staffName(staff)} caktoi specialistët: ${institutionList(institutions)}`,
-      });
-      await tx.assignment.createMany({
-        data: institutions.map((institution) => ({ requestId: r.id, institution, round })),
-      });
-      await this.audit(tx, staff, 'REQUEST_FORWARDED', r, { institucionet: institutionList(institutions) });
-      await notifyStaff(
-        tx,
-        await specialistIds(tx, institutions),
-        r.id,
-        `Kërkesë e re për zgjidhje: ${r.code}${institutions.length > 1 ? ` (bashkë me ${institutionList(institutions)})` : ''}.`,
-        staff.id,
-      );
-    });
-    return this.get(id, staff);
-  }
-
-  /* ───────────── Specialisti ───────────── */
-
-  /** Pjesa e institucionit të specialistit në raundin aktual, ende e padërguar */
-  private openAssignment(r: Detail, staff: Staff, institution?: Institution) {
-    if (r.status !== 'NE_SHQYRTIM')
-      throw new ConflictException({
-        message: `Ky veprim nuk lejohet kur kërkesa është "${requestStatusLabels[r.status]}"`,
-      });
-    // Superadmini mund të veprojë për çdo institucion; specialisti vetëm për të vetin
-    const inst = isAdmin(staff) ? (institution ?? staff.institution) : staff.institution;
-    const a = roundAssignments(r).find((x) => x.institution === inst);
-    if (!a) throw new ForbiddenException({ message: 'Kjo kërkesë nuk i është dërguar institucionit tuaj' });
-    return a;
-  }
-
-  /** Specialisti ngarkon përgjigjen e institucionit të vet (PDF) */
-  async addAssignmentFile(staff: Staff, id: string, file: Express.Multer.File | undefined, institution?: Institution) {
-    const r = await this.load(id, staff);
-    const a = this.openAssignment(r, staff, institution);
-    if (a.submittedAt) throw new ConflictException({ message: 'Përgjigjja është dërguar. Rihapeni për ta ndryshuar.' });
-    const doc = await this.storeResponsePdf(file);
-    if (a.files.length >= RESPONSE_MATERIALS_MAX)
-      throw new BadRequestException({ message: `Deri në ${RESPONSE_MATERIALS_MAX} skedarë për një përgjigje` });
-    await this.prisma.$transaction(async (tx) => {
-      await tx.document.create({
-        data: {
-          ...doc,
-          type: 'PERGJIGJE_SPECIALISTI',
-          requestId: r.id,
-          assignmentId: a.id,
-          uploadedByStaffId: staff.id,
-        },
-      });
-      await this.audit(tx, staff, 'RESPONSE_FILE_UPLOADED', r, {
-        institucioni: institutionLabel(a.institution),
-        skedari: doc.originalName,
-      });
-    });
-    return this.get(id, staff);
-  }
-
-  async removeAssignmentFile(staff: Staff, id: string, docId: string, institution?: Institution) {
-    const r = await this.load(id, staff);
-    const a = this.openAssignment(r, staff, institution);
-    if (a.submittedAt) throw new ConflictException({ message: 'Përgjigjja është dërguar. Rihapeni për ta ndryshuar.' });
-    const doc = a.files.find((f) => f.id === docId);
-    if (!doc) throw new NotFoundException({ message: 'Skedari nuk u gjet' });
-    await this.prisma.$transaction(async (tx) => {
-      await tx.document.update({ where: { id: doc.id }, data: { deletedAt: new Date() } });
-      await this.audit(tx, staff, 'RESPONSE_FILE_REMOVED', r, {
-        institucioni: institutionLabel(a.institution),
-        skedari: doc.originalName,
-      });
-    });
-    return this.get(id, staff);
-  }
+  /* ───────────── Informacioni: fletët dhe përgjigjja ───────────── */
 
   /**
-   * Specialisti dërgon përgjigjen e institucionit me numrin e fletëve.
-   * Specialisti i fundit i kërkesës i dërgon qytetarit faturën e përbashkët (fletët e të gjitha institucioneve);
-   * pa fletë, ose pas ankimit, kërkesa kalon direkt te Nënshkruesi.
+   * Përgjigjja erdhi me protokoll: Informacioni vendos numrin e fletëve.
+   * Me fletë, qytetarit i shkon fatura; pa fletë, pritet vetëm përgjigjja e nënshkruar.
+   * Fletët mund të ndryshohen derisa qytetari të mos ketë ngarkuar mandatin.
    */
-  async submitAssignment(staff: Staff, id: string, pages: number, institution?: Institution) {
-    const r = await this.load(id, staff);
-    const a = this.openAssignment(r, staff, institution);
-    if (a.submittedAt) throw new ConflictException({ message: 'Përgjigjja e institucionit është dërguar tashmë' });
-    if (!a.files.length) throw new BadRequestException({ message: 'Ngarkoni përgjigjen para se ta dërgoni' });
+  async setPages(staff: Staff, id: string, pages: number) {
+    const r = await this.load(id);
     if (!r.code) throw new ConflictException({ message: 'Kërkesa nuk ka kod' });
-
-    const all = roundAssignments(r);
-    const last = all.every((x) => x.id === a.id || !!x.submittedAt);
-    const parts = all.map((x) => ({ institution: x.institution, pages: x.id === a.id ? pages : (x.pages ?? 0) }));
-    const total = parts.reduce((n, x) => n + x.pages, 0);
-    const appeal = r.appealForwarded;
+    const old = pagesInvoice(r);
+    const reissue = r.status === 'PRET_FOTOKOPJET';
+    if (reissue && old && (old.status === 'MANDAT_I_NGARKUAR' || old.status === 'E_KONFIRMUAR'))
+      throw new ConflictException({
+        message: 'Qytetari ka ngarkuar mandatin. Verifikoni pagesën ose refuzoni mandatin para se të ndryshoni fletët.',
+      });
+    if (r.status !== 'NE_SHQYRTIM' && !reissue)
+      throw new ConflictException({
+        message: `Fletët vendosen kur kërkesa është te Sektori (tani: "${requestStatusLabels[r.status]}")`,
+      });
     const price = pagePrice(r.serviceType);
-    const amountLek = total * price;
-    const breakdown = parts.map((x) => `${institutionLabel(x.institution)} ${x.pages}`).join(' + ');
+    const amountLek = pages * price;
     const now = new Date();
+    // Te rishikimi lëshohet faturë e re; fatura e paguar e përgjigjes së parë mbetet
+    const revision = r.appealForwarded;
+    const replace = old && old.status !== 'E_KONFIRMUAR' ? old : undefined;
+    const round = r.invoices.filter((i) => i.type === 'FOTOKOPJE' && i.status === 'E_KONFIRMUAR').length;
+    const reference = pagesReference(r.code) + (round ? String(round + 1) : '');
 
     const invoice = await this.prisma.$transaction(async (tx) => {
-      const moved = await tx.assignment.updateMany({
-        where: { id: a.id, submittedAt: null },
-        data: { pages, submittedAt: now, submittedById: staff.id },
-      });
-      if (moved.count !== 1)
-        throw new ConflictException({ message: 'Përgjigjja u dërgua nga dikush tjetër. Rifreskoni faqen.' });
-      await this.audit(tx, staff, 'SPECIALIST_SUBMITTED', r, {
-        institucioni: institutionLabel(a.institution),
-        fletë: String(pages),
-      });
-      if (!last) return null;
-
-      // Specialisti i fundit: fatura e përbashkët, ose direkt te Nënshkruesi
-      if (appeal || total === 0) {
-        await this.transition(tx, r, ['NE_SHQYRTIM'], 'PER_DERGIM', staff, {
+      if (replace) await tx.invoice.delete({ where: { id: replace.id } });
+      if (pages === 0) {
+        await this.transition(tx, r, ['NE_SHQYRTIM', 'PRET_FOTOKOPJET'], 'PER_DERGIM', staff, {
           message: null,
-          internalNote: appeal
-            ? 'Përgjigjet e rishikuara pas ankimit janë gati për nënshkrim'
-            : `Përgjigjet janë gati për nënshkrim, pa fletë për t’u paguar (${breakdown})`,
-          data: { pagesFound: appeal ? r.pagesFound : 0 },
+          internalNote: 'Përgjigjja nuk ka fletë për t’u paguar',
+          data: { pagesFound: 0 },
         });
-        await notifyStaff(
-          tx,
-          await staffIdsWithRoles(tx, ['NENSHKRUES']),
-          r.id,
-          `Kërkesa ${r.code}: ${appeal ? 'përgjigjja e rishikuar pas ankimit' : 'përgjigjja'} është gati për nënshkrim.`,
-          staff.id,
-        );
+        await this.audit(tx, staff, 'PAGES_SET', r, { fletë: '0' });
         return null;
       }
-      const old = pagesInvoice(r);
-      if (old) await tx.invoice.delete({ where: { id: old.id } });
       const saved = await tx.invoice.create({
-        data: {
-          requestId: r.id,
-          type: 'FOTOKOPJE',
-          referenceCode: pagesReference(r.code!),
-          pages: total,
-          amountLek,
-          issuedAt: now,
-        },
+        data: { requestId: r.id, type: 'FOTOKOPJE', referenceCode: reference, pages, amountLek, issuedAt: now },
       });
-      await this.transition(tx, r, ['NE_SHQYRTIM'], 'PRET_FOTOKOPJET', staff, {
-        message: `Përgjigjja është gati. Paguani ${formatLek(amountLek)} për ${total} fletë sipas faturës ${saved.referenceCode} dhe ngarkoni mandatin.`,
-        internalNote: `Fatura e përbashkët: ${breakdown} = ${total} fletë × ${formatLek(price)} = ${formatLek(amountLek)}`,
-        data: { pagesFound: total },
+      await this.transition(tx, r, ['NE_SHQYRTIM', 'PRET_FOTOKOPJET'], 'PRET_FOTOKOPJET', staff, {
+        message: `Përgjigjja ${revision ? 'e rishikuar ' : ''}është gati. Paguani ${formatLek(amountLek)} për ${pages} fletë sipas faturës ${saved.referenceCode} dhe ngarkoni mandatin.`,
+        internalNote: `${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}`,
+        data: { pagesFound: pages },
       });
       await this.audit(tx, staff, 'PAGES_INVOICE_ISSUED', r, {
-        fletë: `${breakdown} = ${total}`,
+        fletë: String(pages),
         shuma: formatLek(amountLek),
         faturë: saved.referenceCode,
       });
-      await notifyStaff(
-        tx,
-        await staffIdsWithRoles(tx, ['NENSHKRUES']),
-        r.id,
-        `Kërkesa ${r.code}: përgjigjet e specialistëve janë gati. Qytetari po paguan fletët; mund ta përgatisni nënshkrimin.`,
-        staff.id,
-      );
       return saved;
     });
 
@@ -783,8 +634,8 @@ export class StaffRequestsService {
         r,
         `Kërkesa ${r.code}: përgjigjja juaj është gati`,
         [
-          `Përgjigjja juaj për kërkesën ${r.code} është gati.`,
-          `Kryeni pagesën për kopjet e përgjigjes sipas faturës bashkëngjitur, të cilën mund ta gjeni edhe në profilin tuaj: ${total} fletë × ${formatLek(price)} = ${formatLek(amountLek)}.`,
+          `Përgjigjja ${revision ? 'e rishikuar ' : ''}për kërkesën ${r.code} është gati.`,
+          `Kryeni pagesën për kopjet e përgjigjes sipas faturës bashkëngjitur, të cilën mund ta gjeni edhe në profilin tuaj: ${pages} fletë × ${formatLek(price)} = ${formatLek(amountLek)}.`,
           `Në përshkrimin e pagesës shkruani kodin ${invoice.referenceCode}. Pas pagesës, ngarkoni mandatin te kërkesa në llogarinë tuaj. Përgjigjja ju dërgohet pasi të konfirmohet pagesa.`,
         ],
         attachments,
@@ -793,26 +644,7 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /** Specialisti e rihap përgjigjen e dërguar, derisa specialistët e tjerë nuk kanë përfunduar */
-  async reopenAssignment(staff: Staff, id: string, institution?: Institution) {
-    const r = await this.load(id, staff);
-    const a = this.openAssignment(r, staff, institution);
-    if (!a.submittedAt) return this.get(id, staff);
-    await this.prisma.$transaction(async (tx) => {
-      const moved = await tx.assignment.updateMany({
-        where: { id: a.id, submittedAt: { not: null }, request: { status: 'NE_SHQYRTIM' } },
-        data: { submittedAt: null, submittedById: null },
-      });
-      if (moved.count !== 1)
-        throw new ConflictException({ message: 'Kërkesa u ndryshua nga dikush tjetër. Rifreskoni faqen.' });
-      await this.audit(tx, staff, 'SPECIALIST_REOPENED', r, { institucioni: institutionLabel(a.institution) });
-    });
-    return this.get(id, staff);
-  }
-
-  /* ───────────── Nënshkruesi ───────────── */
-
-  /** Përgjigjja e nënshkruar elektronikisht jashtë sistemit (PDF); ngarkohet që gjatë pagesës së fletëve */
+  /** Përgjigjja e nënshkruar elektronikisht jashtë sistemit (PDF); qytetari e merr vetëm pasi të paguajë fletët */
   async addResponseFile(staff: Staff, id: string, type: ResponseFileType, file?: Express.Multer.File) {
     const r = await this.load(id);
     this.assertSigning(r);
@@ -864,10 +696,14 @@ export class StaffRequestsService {
   async removeResponseFile(staff: Staff, id: string, docId: string) {
     const r = await this.load(id);
     this.assertSigning(r);
-    const doc = r.responses[0]?.files.find((f) => f.id === docId);
-    if (!doc || r.responses[0]?.publishedAt) throw new NotFoundException({ message: 'Skedari nuk u gjet' });
+    const response = r.responses[0];
+    const doc = response?.files.find((f) => f.id === docId);
+    if (!response || !doc || response.publishedAt) throw new NotFoundException({ message: 'Skedari nuk u gjet' });
     await this.prisma.$transaction(async (tx) => {
       await tx.document.update({ where: { id: doc.id }, data: { deletedAt: new Date() } });
+      // Pa shkresë, përgjigjja nuk është më gati
+      if (doc.type === 'SHKRESE_PERCJELLESE')
+        await tx.response.update({ where: { id: response.id }, data: { submittedAt: null } });
       await this.audit(tx, staff, 'RESPONSE_FILE_REMOVED', r, {
         lloji: responseFileLabels[doc.type as ResponseFileType],
         skedari: doc.originalName,
@@ -876,146 +712,140 @@ export class StaffRequestsService {
     return this.get(id, staff);
   }
 
-  /** Nënshkruesi i dërgon qytetarit përgjigjen e nënshkruar, pasi të paguhen fletët; qytetari mund të ankohet brenda 14 ditëve */
-  async sendResponse(staff: Staff, id: string) {
+  /**
+   * Informacioni e shënon përgjigjen e ngarkuar si gati. Qytetari e merr automatikisht sapo
+   * të konfirmohet pagesa e fletëve (ose menjëherë, kur pagesa është konfirmuar ose nuk ka fletë).
+   */
+  async markResponseReady(staff: Staff, id: string, outcome?: RevisionOutcome) {
     const r = await this.load(id);
-    if (r.status === 'PRET_FOTOKOPJET')
-      throw new ConflictException({
-        message: 'Përgjigjja dërgohet pasi Informacioni të konfirmojë pagesën për fletët',
-      });
     this.assertSigning(r);
     const response = r.responses[0];
-    if (!response || response.publishedAt || !response.files.length)
-      throw new BadRequestException({ message: 'Ngarkoni shkresën e nënshkruar para se t’ia dërgoni qytetarit' });
+    if (!response || response.publishedAt || !response.files.some((f) => f.type === 'SHKRESE_PERCJELLESE'))
+      throw new BadRequestException({ message: 'Ngarkoni shkresën e nënshkruar para se ta shënoni gati' });
+    if (response.submittedAt) throw new ConflictException({ message: 'Përgjigjja është shënuar gati tashmë' });
+    const appeal = r.appeals[0]?.status === 'HAPUR' ? r.appeals[0] : undefined;
+    if (appeal && !outcome) throw fieldError('outcome', 'Zgjidhni rezultatin e rishikimit: pozitive ose negative');
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.response.update({ where: { id: response.id }, data: { submittedAt: now, preparedById: staff.id } });
+      if (appeal) await tx.appeal.update({ where: { id: appeal.id }, data: { outcome } });
+      await this.audit(tx, staff, 'RESPONSE_READY', r, {
+        skedarë: String(response.files.length),
+        ...(outcome && { rezultati: revisionOutcomeLabels[outcome] }),
+      });
+    });
+    if (r.status === 'PER_DERGIM') await this.publish(id, staff);
+    return this.get(id, staff);
+  }
+
+  /** Përgjigjja gati dhe fletët e paguara (ose pa fletë): qytetari e merr në llogari */
+  private async publish(id: string, staff: Staff) {
+    const r = await this.load(id);
+    const response = r.responses[0];
+    if (r.status !== 'PER_DERGIM' || !response?.submittedAt || response.publishedAt) return;
     const appeal = r.appeals[0]?.status === 'HAPUR' ? r.appeals[0] : undefined;
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, r, ['PER_DERGIM'], 'PERFUNDUAR', staff, {
         message: appeal
-          ? 'Përgjigjja u rishikua pas ankimit. E gjeni në llogarinë tuaj.'
+          ? 'Kërkesa u rishikua dhe u kthye përgjigje. E gjeni në llogarinë tuaj.'
           : 'Përgjigjja u dërgua. E gjeni në llogarinë tuaj.',
         data: { completedAt: now, appealForwarded: false },
       });
       await tx.response.update({
         where: { id: response.id },
-        data: { submittedAt: response.submittedAt ?? now, approvedById: staff.id, approvedAt: now, publishedAt: now },
+        data: { approvedById: staff.id, approvedAt: now, publishedAt: now },
       });
-      // Qytetari merr shkresën e nënshkruar dhe dokumentet që ngarkuan specialistët në këtë raund
-      const assignmentIds = roundAssignments(r).map((a) => a.id);
-      if (assignmentIds.length)
-        await tx.document.updateMany({
-          where: { assignmentId: { in: assignmentIds }, deletedAt: null },
-          data: { responseId: response.id },
-        });
       if (appeal)
         await tx.appeal.update({
           where: { id: appeal.id },
-          data: { status: 'PRANUAR', decidedById: staff.id, decidedAt: now },
+          data: { status: 'PRANUAR', decidedAt: appeal.decidedAt ?? now, responseVersion: response.version },
         });
       await this.audit(tx, staff, 'RESPONSE_SENT', r, { skedarë: String(response.files.length) });
     });
+    const outcome = appeal?.outcome as RevisionOutcome | null | undefined;
     this.notify(r, appeal ? `Kërkesa ${r.code}: përgjigjja e rishikuar` : `Kërkesa ${r.code}: përgjigjja juaj`, [
       appeal
-        ? `Pas ankimit tuaj, përgjigjja për kërkesën ${r.code} u rishikua.`
+        ? `Kërkesa ${r.code} u rishikua dhe u kthye përgjigje${outcome ? ` ${revisionOutcomeLabels[outcome].toLowerCase()}` : ''}.`
         : `Përgjigjja për kërkesën ${r.code} ju është dërguar.`,
       'Shkresën e nënshkruar elektronikisht dhe dokumentet e përgjigjes i gjeni në llogarinë tuaj në Arkiva Online.',
-      `Nëse nuk jeni dakord me përgjigjen, mund të bëni ankim nga faqja e kërkesës brenda ${APPEAL_DAYS} ditëve kalendarike.`,
+      `Nëse nuk jeni dakord me përgjigjen, mund të kërkoni rishikim nga faqja e kërkesës brenda ${APPEAL_DAYS} ditëve kalendarike.`,
     ]);
-    return this.get(id, staff);
   }
 
-  /* ───────────── Ankimi ───────────── */
+  /* ───────────── Rishikimi ───────────── */
 
-  /** Ankimi nuk qëndron: përgjigjja mbetet ajo e dërguar */
+  /** Kartela e rishikimit, për t'u printuar dhe protokolluar */
+  async revisionCardPdf(staff: Staff, id: string, ip?: string) {
+    const r = await this.load(id);
+    const appeal = r.appeals[0];
+    if (!appeal) throw new NotFoundException({ message: 'Kërkesa nuk ka kartelë rishikimi' });
+    const pdf = await renderRevisionCard({
+      code: r.code ?? r.id,
+      applicant: fullName(r.applicantFirstName, null, r.applicantLastName),
+      createdAt: appeal.createdAt,
+      reasons: appealReasons(appeal),
+      outcome: (appeal.outcome as RevisionOutcome | null) ?? null,
+    });
+    await this.audit(this.prisma, staff, 'APPEAL_PRINTED', r, undefined, ip);
+    return { pdf, fileName: `Rishikim-${r.code}.pdf` };
+  }
+
+  /** Kartela nuk pranohet: përgjigjja mbetet ajo e dërguar */
   async rejectAppeal(staff: Staff, id: string, message: string) {
     const r = await this.load(id);
     const appeal = this.openAppeal(r);
-    if (appeal.forwardedAt)
-      throw new ConflictException({ message: 'Ankimi u pranua për rishqyrtim dhe është te Përgjegjësi i sektorit' });
     await this.prisma.$transaction(async (tx) => {
-      await this.transition(tx, r, ['RISHIKIM'], 'PERFUNDUAR', staff, { message: `Ankimi nuk u pranua: ${message}` });
+      await this.transition(tx, r, ['RISHIKIM'], 'PERFUNDUAR', staff, {
+        message: `Kërkesa për rishikim nuk u pranua: ${message}`,
+      });
       await tx.appeal.update({
         where: { id: appeal.id },
         data: { status: 'REFUZUAR', decidedById: staff.id, decidedAt: new Date(), decisionNote: message },
       });
       await this.audit(tx, staff, 'APPEAL_REJECTED', r, { arsyeja: message });
     });
-    this.notify(r, `Kërkesa ${r.code}: ankimi juaj nuk u pranua`, [
-      `Ankimi juaj për përgjigjen e kërkesës ${r.code} u shqyrtua dhe nuk u pranua.`,
+    this.notify(r, `Kërkesa ${r.code}: kërkesa për rishikim nuk u pranua`, [
+      `Kërkesa juaj për rishikimin e përgjigjes së kërkesës ${r.code} u shqyrtua dhe nuk u pranua.`,
       `Arsyeja: ${message}`,
     ]);
     return this.get(id, staff);
   }
 
-  /** Ankimi qëndron: Informacioni ia kalon Përgjegjësit të sektorit, që zgjedh specialistët për rishqyrtim */
-  async escalateAppeal(staff: Staff, id: string) {
+  /** Kartela u protokollua: kërkesa i kalon sërish Sektorit; përgjigjja e rishikuar paguhet sipas fletëve */
+  async acceptAppeal(staff: Staff, id: string) {
     const r = await this.load(id);
     const appeal = this.openAppeal(r);
-    await this.prisma.$transaction(async (tx) => {
-      const moved = await tx.appeal.updateMany({
-        where: { id: appeal.id, status: 'HAPUR', forwardedAt: null },
-        data: { forwardedAt: new Date() },
-      });
-      if (moved.count !== 1) throw new ConflictException({ message: 'Ankimi është kaluar tashmë' });
-      await tx.statusHistory.create({
-        data: {
-          requestId: r.id,
-          fromStatus: 'RISHIKIM',
-          toStatus: 'RISHIKIM',
-          messageToCitizen: 'Ankimi juaj u pranua për rishqyrtim.',
-          internalNote: `${staffName(staff)} ia kaloi ankimin Përgjegjësit të sektorit`,
-          changedById: staff.id,
-          changedByActor: 'PUNONJES',
-        },
-      });
-      await this.audit(tx, staff, 'APPEAL_ESCALATED', r);
-      await notifyStaff(
-        tx,
-        await staffIdsWithRoles(tx, ['PERGJEGJES_SEKTORI']),
-        r.id,
-        `Ankim për caktim: ${r.code}. Zgjidhni specialistët që e rishqyrtojnë.`,
-        staff.id,
-      );
-    });
-    this.notify(r, `Kërkesa ${r.code}: ankimi u pranua për rishqyrtim`, [
-      `Ankimi juaj për përgjigjen e kërkesës ${r.code} u pranua për rishqyrtim nga specialistët e arkivit.`,
-      'Përgjigjja e rishikuar do t’ju dërgohet në llogari, pa pagesë shtesë.',
-    ]);
-    return this.get(id, staff);
-  }
-
-  /** Përgjegjësi i sektorit cakton specialistët për ankimin e pranuar (raund i ri, pa pagesë të re) */
-  async forwardAppeal(staff: Staff, id: string, institutions?: Institution[]) {
-    const r = await this.load(id);
-    const appeal = this.openAppeal(r);
-    if (!appeal.forwardedAt)
-      throw new ConflictException({ message: 'Informacioni nuk e ka pranuar ende ankimin për rishqyrtim' });
-    const previous = roundAssignments(r).map((a) => a.institution);
-    const list = institutions?.length ? institutions : previous;
-    if (!list.length) throw fieldError('institutions', 'Zgjidhni të paktën një institucion');
-    const round = currentRound(r) + 1;
+    const now = new Date();
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, r, ['RISHIKIM'], 'NE_SHQYRTIM', staff, {
-        message: 'Ankimi juaj iu kalua specialistëve për rishqyrtim.',
-        internalNote: `${staffName(staff)} caktoi specialistët për ankimin: ${institutionList(list)}`,
-        data: { appealForwarded: true },
+        message: 'Kërkesa juaj për rishikim u pranua dhe po trajtohet.',
+        internalNote: `${staffName(staff)} e pranoi kartelën e rishikimit dhe ia kaloi Sektorit`,
+        data: { appealForwarded: true, sectorDownloadedAt: null, sectorDownloadedById: null },
       });
-      await tx.assignment.createMany({ data: list.map((institution) => ({ requestId: r.id, institution, round })) });
-      await this.audit(tx, staff, 'APPEAL_FORWARDED', r, { institucionet: institutionList(list) });
+      await tx.appeal.update({
+        where: { id: appeal.id },
+        data: { forwardedAt: now, decidedById: staff.id, decidedAt: now },
+      });
+      await this.audit(tx, staff, 'APPEAL_FORWARDED', r);
       await notifyStaff(
         tx,
-        await specialistIds(tx, list),
+        await staffIdsWithRoles(tx, ['SEKTORI']),
         r.id,
-        `Ankim për përgjigjen e kërkesës ${r.code}: rishqyrtojeni dhe ngarkoni përgjigjen e rishikuar.`,
+        `Rishikim për trajtim: ${r.code}. Shkarkoni kërkesën dhe kartelën e rishikimit.`,
         staff.id,
       );
     });
+    this.notify(r, `Kërkesa ${r.code}: kërkesa për rishikim u pranua`, [
+      `Kërkesa juaj për rishikimin e përgjigjes së kërkesës ${r.code} u pranua dhe po trajtohet.`,
+      'Kur përgjigjja e rishikuar të jetë gati, do t’ju dërgohet fatura për fletët e saj.',
+    ]);
     return this.get(id, staff);
   }
 
   /* ───────────── Fletët e përgjigjes ───────────── */
 
-  /** Mandati i fletëve në rregull: përgjigjja kalon te Nënshkruesi */
+  /** Mandati i fletëve në rregull: nëse përgjigjja është gati, qytetari e merr menjëherë */
   async confirmPagesPayment(staff: Staff, id: string, input: z.output<typeof confirmPaymentSchema>) {
     const r = await this.load(id);
     const inv = pagesInvoice(r);
@@ -1024,6 +854,7 @@ export class StaffRequestsService {
     if (inv.status === 'E_KONFIRMUAR') throw new ConflictException({ message: 'Pagesa është konfirmuar tashmë' });
     if (input.paidAmountLek !== undefined && input.paidAmountLek < inv.amountLek)
       throw fieldError('paidAmountLek', `Shuma e paguar është më e vogël se fatura (${formatLek(inv.amountLek)})`);
+    const ready = !!r.responses[0]?.submittedAt && !r.responses[0]?.publishedAt;
     try {
       await this.prisma.$transaction(async (tx) => {
         await tx.invoice.update({
@@ -1040,15 +871,8 @@ export class StaffRequestsService {
           },
         });
         await this.transition(tx, r, ['PRET_FOTOKOPJET'], 'PER_DERGIM', staff, {
-          message: 'Pagesa për kopjet u konfirmua. Përgjigjja do t’ju dërgohet së shpejti në llogari.',
+          message: ready ? null : 'Pagesa për kopjet u konfirmua. Përgjigjja do t’ju dërgohet së shpejti në llogari.',
         });
-        await notifyStaff(
-          tx,
-          await staffIdsWithRoles(tx, ['NENSHKRUES']),
-          r.id,
-          `Kërkesa ${r.code}: pagesa për fletët u konfirmua. Nënshkruani dhe dërgojani përgjigjen qytetarit.`,
-          staff.id,
-        );
         await this.audit(tx, staff, 'PAGES_PAYMENT_CONFIRMED', r, {
           faturë: inv.referenceCode,
           shuma: formatLek(inv.amountLek),
@@ -1059,10 +883,12 @@ export class StaffRequestsService {
         throw fieldError('bankTransactionNr', 'Ky transaksion është përdorur tashmë për një pagesë tjetër');
       throw e;
     }
-    this.notify(r, `Kërkesa ${r.code}: pagesa për kopjet u konfirmua`, [
-      `Pagesa për kopjet e kërkesës ${r.code} u konfirmua.`,
-      'Përgjigjja do t’ju dërgohet së shpejti në llogarinë tuaj.',
-    ]);
+    if (ready) await this.publish(id, staff);
+    else
+      this.notify(r, `Kërkesa ${r.code}: pagesa për kopjet u konfirmua`, [
+        `Pagesa për kopjet e kërkesës ${r.code} u konfirmua.`,
+        'Përgjigjja do t’ju dërgohet së shpejti në llogarinë tuaj.',
+      ]);
     return this.get(id, staff);
   }
 
@@ -1095,11 +921,12 @@ export class StaffRequestsService {
     return { pdf: await renderPagesInvoice(r, inv, lang), fileName: pagesFileName(inv.referenceCode, lang) };
   }
 
-  /** Superadmini (në çdo fazë) ose Informacioni para se t'ua dërgojë specialistëve: mbyll kërkesën pa përgjigje */
+  /** Superadmini (në çdo fazë) ose Informacioni para se të vendosë fletët e përgjigjes: mbyll kërkesën pa përgjigje */
   async reject(staff: Staff, id: string, message: string) {
     const r = await this.load(id);
-    if (!isAdmin(staff) && !['PRET_PAGESEN', 'NE_VERIFIKIM', 'PRANUAR'].includes(r.status))
-      throw new ConflictException({ message: 'Kërkesa refuzohet para se t’u dërgohet specialistëve' });
+    const early = ['PRET_PAGESEN', 'NE_VERIFIKIM', 'PER_PLOTESIM', 'PRANUAR'].includes(r.status);
+    if (!isAdmin(staff) && !early && !(r.status === 'NE_SHQYRTIM' && !r.appealForwarded))
+      throw new ConflictException({ message: 'Kërkesa refuzohet para se të vendosen fletët e përgjigjes' });
     await this.prisma.$transaction(async (tx) => {
       await this.transition(
         tx,
@@ -1122,13 +949,7 @@ export class StaffRequestsService {
       await this.audit(tx, staff, 'REQUEST_REJECTED', r, { arsyeja: message });
       await notifyStaff(
         tx,
-        [
-          ...(await staffIdsWithRoles(tx, ['INFORMACION'])),
-          ...(await specialistIds(
-            tx,
-            roundAssignments(r).map((a) => a.institution),
-          )),
-        ],
+        await staffIdsWithRoles(tx, ['INFORMACION', 'SEKTORI']),
         r.id,
         `Kërkesa ${r.code} u refuzua nga ${staffName(staff)}: ${message}`,
         staff.id,
@@ -1149,19 +970,16 @@ export class StaffRequestsService {
 
   /* ───────────── Ndihmëse ───────────── */
 
-  /** Me punonjësin e dhënë, specialisti nuk gjen dot kërkesat e institucioneve të tjera */
-  private async load(id: string, staff?: Staff): Promise<Detail> {
+  private async load(id: string, _staff?: Staff): Promise<Detail> {
     const r = await this.prisma.request.findFirst({
-      where: { AND: [{ id, status: { not: 'DRAFT' } }, staff ? this.scope(staff) : {}] },
+      where: { id, status: { not: 'DRAFT' } },
       include: DETAIL_INCLUDE,
     });
     if (!r) throw new NotFoundException({ message: 'Kërkesa nuk u gjet' });
     return r;
   }
 
-  private assignmentDto(a: Detail['assignments'][number], staff?: Staff): StaffAssignment {
-    // Specialisti sheh skedarët vetëm të institucionit të vet; të tjerët vetëm gjendjen dhe fletët
-    const own = !onlySpecialist(staff) || a.institution === staff?.institution;
+  private assignmentDto(a: Detail['assignments'][number]): StaffAssignment {
     return {
       id: a.id,
       institution: a.institution,
@@ -1169,17 +987,15 @@ export class StaffRequestsService {
       pages: a.pages,
       submittedAt: a.submittedAt?.toISOString() ?? null,
       submittedBy: a.submittedBy ? staffName(a.submittedBy) : null,
-      files: own
-        ? a.files.map((f) => ({
-            id: f.id,
-            type: 'PERGJIGJE_SPECIALISTI',
-            originalName: f.originalName,
-            mimeType: f.mimeType,
-            sizeBytes: f.sizeBytes,
-            uploadedBy: f.uploadedByStaff ? staffName(f.uploadedByStaff) : null,
-            createdAt: f.createdAt.toISOString(),
-          }))
-        : [],
+      files: a.files.map((f) => ({
+        id: f.id,
+        type: 'PERGJIGJE_SPECIALISTI',
+        originalName: f.originalName,
+        mimeType: f.mimeType,
+        sizeBytes: f.sizeBytes,
+        uploadedBy: f.uploadedByStaff ? staffName(f.uploadedByStaff) : null,
+        createdAt: f.createdAt.toISOString(),
+      })),
     };
   }
 
@@ -1230,9 +1046,9 @@ export class StaffRequestsService {
     };
   }
 
-  /** Nënshkruesi ngarkon përgjigjen kur fletët janë faturuar ose paguar */
+  /** Informacioni ngarkon përgjigjen e nënshkruar derisa t'i dërgohet qytetarit */
   private assertSigning(r: Detail) {
-    if (r.status !== 'PER_DERGIM' && r.status !== 'PRET_FOTOKOPJET')
+    if (!['NE_SHQYRTIM', 'PRET_FOTOKOPJET', 'PER_DERGIM'].includes(r.status))
       throw new ConflictException({
         message: `Përgjigjja nuk ndryshohet kur kërkesa është "${requestStatusLabels[r.status]}"`,
       });
@@ -1241,7 +1057,7 @@ export class StaffRequestsService {
   private openAppeal(r: Detail) {
     const appeal = r.appeals[0];
     if (r.status !== 'RISHIKIM' || appeal?.status !== 'HAPUR')
-      throw new ConflictException({ message: 'Nuk ka ankim në shqyrtim për këtë kërkesë' });
+      throw new ConflictException({ message: 'Nuk ka kartelë rishikimi në shqyrtim për këtë kërkesë' });
     return appeal;
   }
 

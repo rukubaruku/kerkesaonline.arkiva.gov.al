@@ -22,12 +22,3 @@ export async function notifyStaff(
   const ids = [...new Set(staffIds.filter((x): x is string => !!x && x !== exceptId))];
   if (ids.length) await db.staffNotification.createMany({ data: ids.map((staffId) => ({ staffId, requestId, text })) });
 }
-
-/** Specialistët aktivë të institucioneve të dhëna */
-export async function specialistIds(db: Db, institutions: string[]): Promise<string[]> {
-  const all = await db.staff.findMany({
-    where: { active: true, institution: { in: institutions as never[] } },
-    select: { id: true, roles: true },
-  });
-  return all.filter((s) => Array.isArray(s.roles) && (s.roles as string[]).includes('SPECIALIST')).map((s) => s.id);
-}

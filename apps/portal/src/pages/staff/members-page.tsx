@@ -3,11 +3,8 @@ import { Navigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Check, CheckCircle2, Copy, KeyRound, Pencil, UserPlus, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Copy, KeyRound, Pencil, UserPlus, X } from 'lucide-react';
 import {
-  INSTITUTIONS,
-  institutionLabel,
-  institutionLabels,
   STAFF_ROLES,
   staffMemberSchema,
   staffRoleDescriptions,
@@ -88,7 +85,6 @@ function MemberDialog({
       : { email: '', firstName: '', lastName: '', roles: [], institution: null },
   });
   const roles = watch('roles');
-  const institution = watch('institution');
 
   useEffect(() => {
     ref.current?.showModal();
@@ -178,35 +174,6 @@ function MemberDialog({
                       <small>{locked ? 'Nuk mund t’ia hiqni vetes këtë rol.' : staffRoleDescriptions[r]}</small>
                     </span>
                   </label>
-                  {r === 'SPECIALIST' && checked && (
-                    <div
-                      className="role-sub enter"
-                      role="radiogroup"
-                      aria-label="Institucioni"
-                      aria-invalid={!!errors.institution || undefined}
-                    >
-                      <div className="chips__list">
-                        {INSTITUTIONS.map((i) => (
-                          <label key={i} className="chip" data-checked={institution === i || undefined}>
-                            <input
-                              type="radio"
-                              name="institution"
-                              checked={institution === i}
-                              onChange={() => setValue('institution', i, { shouldValidate: !!errors.institution })}
-                            />
-                            <Check size={14} aria-hidden className="chip__tick" />
-                            {institutionLabels[i]}
-                          </label>
-                        ))}
-                      </div>
-                      {errors.institution && (
-                        <p className="field__error" role="alert">
-                          <AlertCircle size={14} aria-hidden />
-                          {errors.institution.message}
-                        </p>
-                      )}
-                    </div>
-                  )}
                 </Fragment>
               );
             })}
@@ -375,7 +342,6 @@ export function MembersPage() {
                       {m.roles.map((r) => (
                         <span key={r} className="role-tag" data-role={r}>
                           {staffRoleLabels[r]}
-                          {r === 'SPECIALIST' && m.institution && ` · ${institutionLabel(m.institution)}`}
                         </span>
                       ))}
                     </div>

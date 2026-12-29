@@ -99,9 +99,9 @@ export class RequestsController {
   appeal(
     @CitizenId() citizenId: string,
     @Param('id', uuid) id: string,
-    @Body(new ZodPipe(appealSchema)) body: z.infer<typeof appealSchema>,
+    @Body(new ZodPipe(appealSchema)) body: z.output<typeof appealSchema>,
   ) {
-    return this.service.appeal(citizenId, id, body.reason);
+    return this.service.appeal(citizenId, id, body.reasons);
   }
 
   @Post(':id/documents')
