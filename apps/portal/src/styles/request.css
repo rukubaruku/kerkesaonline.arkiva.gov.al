@@ -538,6 +538,20 @@
   margin-top: 32px;
 }
 
+/* Vite pune: institucioni dhe emërimi në rreshtin e parë; vendi dhe vitet në të dytin */
+.row__grid--work {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.row__grid--work > :nth-child(1),
+.row__grid--work > :nth-child(2) {
+  grid-column: span 3;
+}
+
+.row__grid--work > :nth-child(n + 3) {
+  grid-column: span 2;
+}
+
 @media (max-width: 640px) {
   .row {
     grid-template-columns: minmax(0, 1fr) 32px;
@@ -552,6 +566,12 @@
   }
   .row__grid:not(.row__grid--4) > :first-child {
     grid-column: 1 / -1;
+  }
+  .row__grid--work > :nth-child(-n + 3) {
+    grid-column: 1 / -1;
+  }
+  .row__grid--work > :nth-child(n + 4) {
+    grid-column: auto;
   }
 }
 

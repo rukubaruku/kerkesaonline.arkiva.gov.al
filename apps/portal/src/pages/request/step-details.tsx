@@ -324,7 +324,7 @@ export function StepDetails({ form, values, err }: StepProps) {
                 <span className="row__n" aria-hidden>
                   {i + 1}
                 </span>
-                <div className="row__grid">
+                <div className="row__grid row__grid--work">
                   <Field label="Institucioni / ndërmarrja" error={err(`workPeriods.${i}.institution`)}>
                     {(p) => (
                       <Input
@@ -337,7 +337,7 @@ export function StepDetails({ form, values, err }: StepProps) {
                       />
                     )}
                   </Field>
-                  <Field label="Institucioni që ka dhënë emërimin" optional hint="Nëse e dini">
+                  <Field label="Institucioni i emërimit" optional hint="Institucioni që ka dhënë emërimin, nëse e dini">
                     {(p) => (
                       <Input
                         id={p.id}
