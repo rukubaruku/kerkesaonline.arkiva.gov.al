@@ -5,8 +5,26 @@ import { useStaffMe } from '../../lib/staff-api';
 /** Materialet e panelit, në portal/public/udhezime-stafi: një manual dhe një video për çdo rol */
 const BASE = '/udhezime-stafi';
 
-// Manuali dhe videoja e Informacionit ribëhen sipas rrjedhës së re (Informacioni → Sektori → Informacioni)
 const MATERIALS: { role: StaffRole; file: string; title: string; topics: string[] }[] = [
+  {
+    role: 'INFORMACION',
+    file: 'informacioni',
+    title: 'Pagesat, protokolli, fletët dhe përgjigjja',
+    topics: [
+      'Verifikimi i mandatit të tarifës',
+      'Printimi i kërkesës për protokoll',
+      'Fletët e përgjigjes dhe fatura',
+      'Ngarkimi i përgjigjes së nënshkruar',
+      'Pagesa e fletëve dhe dërgimi automatik',
+      'Kartela e rishikimit',
+    ],
+  },
+  {
+    role: 'SEKTORI',
+    file: 'sektori',
+    title: 'Marrja, shkarkimi dhe dërgimi për zgjidhje',
+    topics: ['Kërkesat për trajtim', 'Shkarkimi i kërkesës', 'Kërkimi i dokumenteve shtesë', 'Rishikimet'],
+  },
   {
     role: 'ADMIN',
     file: 'superadmini',
